@@ -98,7 +98,7 @@ import androidx.navigation.toRoute
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.example.movique.di.sharedModule
-import org.jetbrains.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.Preview
 import org.example.movique.theme.MoviqueTheme
 import org.example.movique.theme.thememode.ThemeMode
 import org.example.movique.theme.thememode.ThemeRepository

@@ -86,7 +86,7 @@ class MediaListViewModel(
 			val result = tmdbRepository.getPopularTvShows(page)
 			val old = (_getPopularTvShows.value as? Result.Success)?.data?.results.orEmpty()
 			_getPopularTvShows.value = result.map { resp ->
-				resp.copy(results = if (append) old + (resp.results ?: emptyList()) else resp.results)
+				resp.copy(results = if (append) old + resp.results else resp.results)
 			}
 			if (result.isSuccess) {
 				tvPage++
@@ -107,7 +107,7 @@ class MediaListViewModel(
 			val result = tmdbRepository.getTrendingAllWeek(page)
 			val old = (_getTrendingThisWeek.value as? Result.Success)?.data?.results.orEmpty()
 			_getTrendingThisWeek.value = result.map { resp ->
-				resp.copy(results = if (append) old + (resp.results ?: emptyList()) else resp.results)
+				resp.copy(results = if (append) old + resp.results else resp.results)
 			}
 			if (result.isSuccess) {
 				trendingPage++
