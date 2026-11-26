@@ -89,7 +89,9 @@ buildConfig {
         localProps.load(FileInputStream(localPropertiesFile))
     }
 
-    val tmdbApiKey = localProps.getProperty("tmdbApiKey") ?: ""
+    val tmdbApiKey = localProps.getProperty("tmdbApiKey")?.takeIf { it.isNotBlank() }
+        ?: System.getenv("TMDB_API_KEY")?.takeIf { it.isNotBlank() }
+        ?: throw GradleException("TMDB API key missing: add tmdbApiKey=<key> to local.properties or set the TMDB_API_KEY environment variable.")
     buildConfigField("String", "TMDB_API_KEY", "\"$tmdbApiKey\"")
 }
 
