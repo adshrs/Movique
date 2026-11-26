@@ -104,6 +104,7 @@ import org.example.movique.data.models.mediadetails.MovieDetailsResponseModel
 import org.example.movique.data.models.mediadetails.TvSeriesDetailsResponseModel
 import org.example.movique.theme.titleRegular
 import org.example.movique.ui.components.mediadetailssection.MediaBackdrop
+import org.example.movique.ui.components.mediadetailssection.backdropOverlayBrush
 import org.example.movique.ui.components.mediadetailssection.MediaMainInfoSection
 import org.example.movique.ui.components.mediadetailssection.SimilarMediaSection
 import org.example.movique.ui.components.mediadetailssection.TrailerPlayer
@@ -111,7 +112,6 @@ import org.example.movique.ui.components.mediadetailssection.multipletabssection
 import org.example.movique.ui.components.tab.NoRippleTab
 import org.example.movique.util.Result
 import org.example.movique.util.tools.Constants.NA
-import org.example.movique.util.tools.smoothCinematicVerticalGradientBrush
 import org.example.movique.viewmodel.MediaDetailsViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -193,7 +193,13 @@ fun MediaDetailsScreen(
 					modifier = Modifier.fillMaxSize()
 				) {
 					// Backdrop Background
-					MediaBackdrop(mediaType, movie, tvSeries)
+					MediaBackdrop(
+						mediaType = mediaType,
+						movie = movie,
+						tvSeries = tvSeries,
+						scrollOffset = { listState.value },
+						topBarVisible = showTopBar
+					)
 					Box(
 						modifier = Modifier
 							.fillMaxSize()
@@ -205,16 +211,7 @@ fun MediaDetailsScreen(
 								modifier = Modifier
 									.fillMaxWidth()
 									.aspectRatio(16f / 9f)
-									.background(
-										smoothCinematicVerticalGradientBrush(
-											baseColor = MaterialTheme.colorScheme.background,
-											topAlpha = 0.2f,
-											midAlpha = 0.1f,
-											bottomAlpha = 1f,
-											midPosition = 0.35f,
-											steps = 500
-										)
-									)
+									.background(backdropOverlayBrush())
 							)
 							Box(
 								modifier = Modifier
