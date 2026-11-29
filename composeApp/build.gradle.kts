@@ -5,7 +5,7 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidApplication)
+    alias(libs.plugins.androidKotlinMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlin.serialization)
@@ -13,7 +13,12 @@ plugins {
 }
 
 kotlin {
-    androidTarget {
+    androidLibrary {
+        namespace = "org.example.movique.composeapp"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        // Compose Multiplatform resources (composeResources) need Android resources enabled.
+        androidResources { enable = true }
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
         }
@@ -36,6 +41,7 @@ kotlin {
 
             implementation(libs.koin.android)
             implementation(libs.koin.androidx.compose)
+            implementation(libs.compose.ui.tooling.preview)
 
             implementation(libs.ktor.client.okhttp)
 
@@ -94,35 +100,3 @@ buildConfig {
         ?: throw GradleException("TMDB API key missing: add tmdbApiKey=<key> to local.properties or set the TMDB_API_KEY environment variable.")
     buildConfigField("String", "TMDB_API_KEY", "\"$tmdbApiKey\"")
 }
-
-android {
-    namespace = "org.example.movique"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
-
-    defaultConfig {
-        applicationId = "org.example.movique"
-        minSdk = libs.versions.android.minSdk.get().toInt()
-        targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0"
-    }
-    packaging {
-        resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        }
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
-    }
-	buildTypes {
-		getByName("release") {
-			signingConfig = signingConfigs.getByName("debug")
-		}
-	}
-}
-
-dependencies {
-    debugImplementation(libs.compose.ui.tooling)
-}
-
