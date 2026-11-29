@@ -9,7 +9,7 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlin.serialization)
-    id("com.github.gmazzo.buildconfig") version "5.6.8"
+    id("com.github.gmazzo.buildconfig") version "6.1.2"
 }
 
 kotlin {
