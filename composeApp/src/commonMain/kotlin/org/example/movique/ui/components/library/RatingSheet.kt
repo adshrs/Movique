@@ -39,7 +39,6 @@ import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -78,7 +77,7 @@ import org.example.movique.data.local.MediaSummary
 import org.example.movique.data.local.MediaType
 import org.example.movique.data.local.SavedMedia
 import org.example.movique.theme.extraColors
-import org.example.movique.ui.components.sheet.FilmStripDragHandle
+import org.example.movique.ui.components.sheet.MoviqueBottomSheet
 import org.example.movique.util.tools.rememberStepHaptics
 import org.example.movique.viewmodel.formatRating
 import kotlin.math.ceil
@@ -128,13 +127,7 @@ fun RatingSheet(
 		}
 	}
 
-	ModalBottomSheet(
-		onDismissRequest = onDismiss,
-		sheetState = sheetState,
-		containerColor = MaterialTheme.colorScheme.surfaceContainer,
-		shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-		dragHandle = { FilmStripDragHandle(sheetState) }
-	) {
+	MoviqueBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
