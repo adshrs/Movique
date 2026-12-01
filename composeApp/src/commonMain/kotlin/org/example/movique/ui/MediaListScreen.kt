@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.theme.barColor
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -241,8 +243,8 @@ fun MediaListScreen(
 				.background(
 					Brush.verticalGradient(
 						listOf(
-							BottomAppBarDefaults.containerColor,
-							BottomAppBarDefaults.containerColor.copy(0.9f)
+							MaterialTheme.barColor,
+							MaterialTheme.barColor.copy(0.9f)
 						)
 					)
 				),

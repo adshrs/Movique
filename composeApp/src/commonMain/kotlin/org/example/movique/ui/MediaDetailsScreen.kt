@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.theme.barColor
+
 import androidx.compose.animation.animateColorAsState
 import org.example.movique.theme.LocalIsDarkTheme
 import org.example.movique.util.tools.tintedWith
@@ -215,12 +217,12 @@ fun MediaDetailsScreen(
 
 	val detailsResult = if (mediaType == "tv") getTvSeriesDetails.value else getMovieDetails.value
 
-	// Light theme: the page and its cards take a pale tint of the backdrop's dominant hue, so every
-	// title feels its own. The dark theme keeps its colours.
+	// The page and its cards take a tint of the backdrop's dominant hue, so every title feels its own
+	// (pale in the light theme, deep in the dark theme).
 	var posterHue by remember(mediaId, mediaType) { mutableStateOf<Float?>(null) }
 	val baseScheme = MaterialTheme.colorScheme
 	val isDarkTheme = LocalIsDarkTheme.current
-	val targetScheme = posterHue?.takeUnless { isDarkTheme }?.let { baseScheme.tintedWith(it) } ?: baseScheme
+	val targetScheme = posterHue?.let { baseScheme.tintedWith(it, isDarkTheme) } ?: baseScheme
 	val tintSpec = tween<Color>(durationMillis = 600)
 	val pageColor by animateColorAsState(targetScheme.background, tintSpec, label = "page")
 	val surfaceColor by animateColorAsState(targetScheme.surface, tintSpec, label = "surface")
@@ -423,8 +425,8 @@ fun MediaDetailsScreen(
 							.background(
 								Brush.verticalGradient(
 									listOf(
-										BottomAppBarDefaults.containerColor,
-										BottomAppBarDefaults.containerColor.copy(0.9f)
+										MaterialTheme.barColor,
+										MaterialTheme.barColor.copy(0.9f)
 									)
 								)
 							),
