@@ -79,7 +79,7 @@ fun LibraryActionBar(
 		Row(
 			// Less padding on top than bottom on purpose: the icons' built-in transparent margin adds
 			// space above, so this makes the visible gap above the icons equal the gap below the labels.
-			modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
+			modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp),
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.spacedBy(12.dp)
 		) {
@@ -89,6 +89,7 @@ fun LibraryActionBar(
 				activeIcon = Icons.Rounded.Favorite,
 				inactiveIcon = Icons.Rounded.FavoriteBorder,
 				iconSize = 28.dp,
+				activeColor = MaterialTheme.extraColors.heartRed,
 				label = "Favorite",
 				description = if (isFavorite) "Remove from favorites" else "Add to favorites",
 				onClick = onToggleFavorite
