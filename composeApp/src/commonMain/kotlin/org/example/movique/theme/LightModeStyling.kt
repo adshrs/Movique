@@ -43,16 +43,16 @@ val MaterialTheme.barColor: Color
 private val LightBarColor = Color(0xFFBDC8D0)
 
 /**
- * Metallic gold for the "Movique" wordmark: a diagonal highlight → gold → deep-gold sweep, like
- * gold foil on a film title. Brighter in dark mode; deeper in light mode so it holds up on the
- * light steel bar.
+ * Metallic copper / rose gold for the "Movique" wordmark: a diagonal highlight -> copper -> bronze
+ * sweep. Kept apart from the rating gold and the heart red so the logo has its own colour.
+ * Lighter in dark mode; deeper in light mode so it reads on the light steel bar.
  */
 val MaterialTheme.logoBrush: Brush
 	@Composable get() = Brush.linearGradient(
-		colors = if (LocalIsDarkTheme.current) DarkLogoGold else LightLogoGold,
+		colors = if (LocalIsDarkTheme.current) DarkLogoCopper else LightLogoCopper,
 		start = Offset.Zero,
 		end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
 	)
 
-private val DarkLogoGold = listOf(Color(0xFFFFE9A6), Color(0xFFF2C24F), Color(0xFFC9932A))
-private val LightLogoGold = listOf(Color(0xFFE0B445), Color(0xFFC6961F), Color(0xFF9E7614))
+private val DarkLogoCopper = listOf(Color(0xFFF8CDB0), Color(0xFFDB8E62), Color(0xFFA95C37))
+private val LightLogoCopper = listOf(Color(0xFFD88B5E), Color(0xFFBA6A3F), Color(0xFF8E4A28))
