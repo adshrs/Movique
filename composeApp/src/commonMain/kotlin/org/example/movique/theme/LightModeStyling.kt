@@ -55,4 +55,4 @@ val MaterialTheme.logoBrush: Brush
 	)
 
 private val DarkLogoGold = listOf(Color(0xFFFFE9A6), Color(0xFFF2C24F), Color(0xFFC9932A))
-private val LightLogoGold = listOf(Color(0xFFC99A2E), Color(0xFFA8780F), Color(0xFF7A5608))
+private val LightLogoGold = listOf(Color(0xFFE0B445), Color(0xFFC6961F), Color(0xFF9E7614))
