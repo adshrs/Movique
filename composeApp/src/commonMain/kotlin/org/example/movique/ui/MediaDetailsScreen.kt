@@ -114,6 +114,17 @@ import org.example.movique.util.Result
 import org.example.movique.ui.components.errorstate.ErrorState
 import org.example.movique.util.tools.Constants.NA
 import org.example.movique.viewmodel.MediaDetailsViewModel
+import org.example.movique.data.local.MediaType
+import org.example.movique.data.local.toMediaSummary
+import org.example.movique.ui.components.library.LibraryActionBar
+import org.example.movique.ui.components.library.LibrarySnackbar
+import org.example.movique.ui.components.library.RatingDialog
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -141,6 +152,31 @@ fun MediaDetailsScreen(
 	var showTopBar by remember { mutableStateOf(false) }
 
 	var showTrailerPlayer by rememberSaveable { mutableStateOf(false) }
+	var showRatingDialog by rememberSaveable { mutableStateOf(false) }
+
+	// User library: saved state from Room, and snackbars ("Added to Watchlist", with Undo)
+	val savedMedia by mediaDetailsViewModel.savedMedia.collectAsStateWithLifecycle()
+	val mediaSummary = remember(movie, tvSeries, mediaType) {
+		if (mediaType == MediaType.TV) tvSeries?.toMediaSummary() else movie?.toMediaSummary()
+	}
+	val snackbarHostState = remember { SnackbarHostState() }
+
+	LaunchedEffect(mediaId, mediaType) {
+		mediaDetailsViewModel.observeLibrary(mediaId, mediaType)
+	}
+	LaunchedEffect(Unit) {
+		mediaDetailsViewModel.libraryEvents.collect { event ->
+			snackbarHostState.currentSnackbarData?.dismiss() // newest message replaces the old one
+			launch {
+				val result = snackbarHostState.showSnackbar(
+					message = event.message,
+					actionLabel = if (event.undo != null) "Undo" else null,
+					duration = SnackbarDuration.Short
+				)
+				if (result == SnackbarResult.ActionPerformed) event.undo?.invoke()
+			}
+		}
+	}
 
 
 	// Show Top Bar Logic (Show only when scroll reaches the media title text)
@@ -277,7 +313,7 @@ fun MediaDetailsScreen(
 								tvSeries = tvSeries
 							)
 
-							Spacer(Modifier.height(84.dp))
+							Spacer(Modifier.height(96.dp)) // room for the action bar
 							Spacer(modifier = Modifier.padding(WindowInsets.navigationBars.asPaddingValues()))
 						}
 					}
@@ -297,76 +333,37 @@ fun MediaDetailsScreen(
 								targetOffsetY = { 120 },
 							)
 						) {
-							Card(
-								modifier = Modifier
-									.padding(vertical = 4.dp),
-								border = BorderStroke(
-									0.5.dp,
-									MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-								),
-								shape = MaterialTheme.shapes.extraLarge,
-								colors = CardDefaults.cardColors(
-									containerColor = BottomAppBarDefaults.containerColor.copy(0.9f)
-								)
-							) {
-								Row(
-									modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
-									verticalAlignment = Alignment.CenterVertically,
-									horizontalArrangement = Arrangement.spacedBy(28.dp)
-								) {
-									Icon(
-										imageVector = Icons.Rounded.FavoriteBorder,
-										contentDescription = "Like",
-										modifier = Modifier
-											.size(32.dp)
-											.clickable(
-												interactionSource = remember { MutableInteractionSource() },
-												indication = null,
-												onClick = { }
-											),
-										tint = MaterialTheme.colorScheme.primary
-									)
-									Icon(
-										imageVector = Icons.Outlined.Visibility,
-										contentDescription = "Watch",
-										modifier = Modifier
-											.size(36.dp)
-											.clickable(
-												interactionSource = remember { MutableInteractionSource() },
-												indication = null,
-												onClick = { }
-											),
-										tint = MaterialTheme.colorScheme.primary
-									)
-									Icon(
-										imageVector = Icons.Rounded.StarOutline,
-										contentDescription = "Rate",
-										modifier = Modifier
-											.size(38.dp)
-											.clickable(
-												interactionSource = remember { MutableInteractionSource() },
-												indication = null,
-												onClick = { }
-											),
-										tint = MaterialTheme.colorScheme.primary
-									)
-									Icon(
-										imageVector = Icons.Rounded.MoreTime,
-										contentDescription = "Watchlist",
-										modifier = Modifier
-											.size(34.dp)
-											.clickable(
-												interactionSource = remember { MutableInteractionSource() },
-												indication = null,
-												onClick = { }
-											),
-										tint = MaterialTheme.colorScheme.primary
-									)
-								}
-							}
+							LibraryActionBar(
+								saved = savedMedia,
+								onToggleFavorite = { mediaSummary?.let(mediaDetailsViewModel::toggleFavorite) },
+								onToggleWatched = { mediaSummary?.let(mediaDetailsViewModel::toggleWatched) },
+								onRateClick = { if (mediaSummary != null) showRatingDialog = true },
+								onToggleWatchlist = { mediaSummary?.let(mediaDetailsViewModel::toggleWatchlist) }
+							)
 						}
 					}
+
+					// Above the action bar so the bar stays tappable while a message shows.
+					SnackbarHost(
+						hostState = snackbarHostState,
+						modifier = Modifier
+							.align(Alignment.BottomCenter)
+							.padding(WindowInsets.navigationBars.asPaddingValues())
+							.padding(bottom = 76.dp)
+					) { data -> LibrarySnackbar(data) }
 				}
+			}
+
+			if (showRatingDialog && mediaSummary != null) {
+				RatingDialog(
+					title = mediaSummary.title,
+					currentRating = savedMedia?.userRating,
+					onSave = { rating ->
+						mediaDetailsViewModel.setRating(mediaSummary, rating)
+						showRatingDialog = false
+					},
+					onDismiss = { showRatingDialog = false }
+				)
 			}
 
 			// Static Top Bar (Only Icon Buttons)
