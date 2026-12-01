@@ -57,6 +57,8 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import org.example.movique.MediaDetailsScreen
 import org.example.movique.ui.components.card.MediaCard
+import org.example.movique.ui.components.errorstate.ErrorState
+import org.example.movique.ui.components.errorstate.LoadMoreError
 import org.example.movique.util.Result
 import org.example.movique.viewmodel.MediaListViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -68,6 +70,7 @@ fun MediaListScreen(
 ) {
 	val mediaListViewModel = koinViewModel<MediaListViewModel>(key = category)
 	val isLoading by mediaListViewModel.isLoading.collectAsState()
+	val loadMoreError by mediaListViewModel.loadMoreError.collectAsState()
 	val getPopularMovies = mediaListViewModel.getPopularMovies.collectAsState()
 	val getPopularTvShows = mediaListViewModel.getPopularTvShows.collectAsState()
 	val getTrendingThisWeek = mediaListViewModel.getTrendingThisWeek.collectAsState()
@@ -113,12 +116,9 @@ fun MediaListScreen(
 			.collect { visible ->
 				val lastVisible = visible.lastOrNull()?.index ?: return@collect
 				val total = listState.layoutInfo.totalItemsCount
-				if (lastVisible >= total - 4 && !isLoading) {
-					when (category) {
-						"popular_movies" -> mediaListViewModel.fetchPopularMovies(append = true)
-						"popular_tv" -> mediaListViewModel.fetchPopularTvShows(append = true)
-						"trending_this_week" -> mediaListViewModel.fetchTrendingThisWeek(append = true)
-					}
+				// After a failed page, wait for the user to tap Retry instead of re-requesting on every scroll.
+				if (lastVisible >= total - 4 && !isLoading && !mediaListViewModel.loadMoreError.value) {
+					fetch(mediaListViewModel, category, append = true)
 				}
 			}
 	}
@@ -149,10 +149,22 @@ fun MediaListScreen(
 		else -> emptyList()
 	}
 
+	val firstPageError = when (category) {
+		"popular_movies" -> getPopularMovies.value
+		"popular_tv" -> getPopularTvShows.value
+		"trending_this_week" -> getTrendingThisWeek.value
+		else -> null
+	} as? Result.Error
+
 	Box(Modifier.fillMaxHeight()) {
 		// Screen content
 		Scaffold {
-			LazyVerticalGrid(
+			if (firstPageError != null) {
+				ErrorState(
+					error = firstPageError.error,
+					onRetry = { fetch(mediaListViewModel, category, append = false) }
+				)
+			} else LazyVerticalGrid(
 				state = listState,
 				modifier = Modifier
 					.fillMaxSize()
@@ -195,7 +207,11 @@ fun MediaListScreen(
 					)
 				}
 
-				if (isLoading) {
+				if (loadMoreError) {
+					item(span = { GridItemSpan(maxLineSpan) }) {
+						LoadMoreError(onRetry = { fetch(mediaListViewModel, category, append = true) })
+					}
+				} else if (isLoading) {
 					item(span = { GridItemSpan(maxLineSpan) }) {
 						Column(
 							modifier = Modifier
@@ -264,6 +280,14 @@ fun MediaListScreen(
 	}
 }
 
+
+private fun fetch(viewModel: MediaListViewModel, category: String, append: Boolean) {
+	when (category) {
+		"popular_movies" -> viewModel.fetchPopularMovies(append = append)
+		"popular_tv" -> viewModel.fetchPopularTvShows(append = append)
+		"trending_this_week" -> viewModel.fetchTrendingThisWeek(append = append)
+	}
+}
 
 private fun getTitleFromCategory(category: String) = when (category) {
 	"popular_movies" -> "Popular Movies"

@@ -15,9 +15,6 @@ import org.example.movique.util.Result
 class HomeViewModel(
 	private val tmdbRepository: TmdbRepository
 ) : ViewModel() {
-	private val _isLoading = MutableStateFlow(false)
-	val isLoading: StateFlow<Boolean> get() = _isLoading
-
 	private val _getTrendingThisWeek =
 		MutableStateFlow<Result<MultiSearchResponseModel, NetworkError>?>(null)
 	val getTrendingThisWeek: StateFlow<Result<MultiSearchResponseModel, NetworkError>?> =
@@ -35,31 +32,25 @@ class HomeViewModel(
 
 	fun fetchTrendingThisWeek(page: Int = 1) {
 		viewModelScope.launch {
-			_isLoading.value = true
 			_getTrendingThisWeek.value = null // clear old data first
 			val result = tmdbRepository.getTrendingAllWeek(page)
 			_getTrendingThisWeek.value = result
-			_isLoading.value = false
 		}
 	}
 
 	fun fetchPopularTvShows(page: Int = 1) {
 		viewModelScope.launch {
-			_isLoading.value = true
 			_getPopularTvShows.value = null
 			val result = tmdbRepository.getPopularTvShows(page)
 			_getPopularTvShows.value = result
-			_isLoading.value = false
 		}
 	}
 
 	fun fetchPopularMovies(page: Int = 1) {
 		viewModelScope.launch {
-			_isLoading.value = true
 			_getPopularMovies.value = null // clear old data first
 			val result = tmdbRepository.getPopularMovies(page)
 			_getPopularMovies.value = result
-			_isLoading.value = false
 		}
 	}
 }
