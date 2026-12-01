@@ -3,7 +3,7 @@ package org.example.movique.ui.components.hero
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Duration of the card ↔ details transition (the poster flight and the page fade). */
-const val HERO_DURATION_MS = 380
+const val HERO_DURATION_MS = 450
 
 /** Provided around the NavHost by SharedTransitionLayout. */
 val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
@@ -28,8 +28,11 @@ val LocalNavAnimatedVisibilityScope = staticCompositionLocalOf<AnimatedVisibilit
 fun heroPosterKey(origin: String, mediaType: String?, id: Int?): String =
 	"poster-$origin-${mediaType ?: "movie"}-${id ?: 0}"
 
+/** Material 3 "emphasized" curve: quick start, long gentle settle. */
+val HeroEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
 private val HeroBoundsTransform = BoundsTransform { _, _ ->
-	tween(durationMillis = HERO_DURATION_MS, easing = FastOutSlowInEasing)
+	tween(durationMillis = HERO_DURATION_MS, easing = HeroEasing)
 }
 
 /**

@@ -140,7 +140,7 @@ fun MediaBackdrop(
 		// Backdrop Image
 		AsyncImage(
 			model = ImageRequest.Builder(LocalPlatformContext.current)
-				.data("https://image.tmdb.org/t/p/original$backdropPath")
+				.data("https://image.tmdb.org/t/p/w1280$backdropPath") // full width on phones, far lighter than "original" (often 4K)
 				.crossfade(true)
 				.precision(Precision.INEXACT)
 				.build(),

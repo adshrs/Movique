@@ -2,6 +2,14 @@
 
 package org.example.movique.ui
 
+import org.example.movique.util.tools.PageHueCache
+
+import androidx.compose.animation.core.snap
+
+import androidx.compose.animation.core.AnimationSpec
+
+import org.example.movique.ui.components.hero.LocalNavAnimatedVisibilityScope
+
 import org.example.movique.theme.barColor
 
 import androidx.compose.animation.animateColorAsState
@@ -204,10 +212,11 @@ fun MediaDetailsScreen(
 	// Show Top Bar Logic (Show only when scroll reaches the media title text)
 	LaunchedEffect(listState) {
 		snapshotFlow { titleTopPx to listState.value }
-			.map { (titleY, _) ->
-				// When title's top is at or above the trigger Y, show top bar
-				// add small fudge (e.g. 2 px) if needed
-				titleY.isFinite() && titleY <= topTriggerPx + 2f
+			.map { (titleY, scrolled) ->
+				// When title's top is at or above the trigger Y, show top bar (2px fudge).
+				// Only once the page is scrolled: while it is still being laid out (opening, data
+				// arriving) the title can briefly report a position of 0, which would flash the bar.
+				scrolled > 0 && titleY.isFinite() && titleY <= topTriggerPx + 2f
 			}
 			.distinctUntilChanged()
 			.collect { showTopBar = it }
@@ -234,11 +243,23 @@ fun MediaDetailsScreen(
 
 	// The page and its cards take a tint of the backdrop's dominant hue, so every title feels its own
 	// (pale in the light theme, deep in the dark theme).
-	var posterHue by remember(mediaId, mediaType) { mutableStateOf<Float?>(null) }
+	// The tint changes colours read by the whole page, so animating it rebuilds the page every frame.
+	// To keep the hero animation smooth: a hue seen before is applied from the first frame; a new hue
+	// that arrives while the page is still fading in is applied in one step (hidden by the fade);
+	// only a hue that arrives after the page has landed fades in.
+	val backdropKey = previewBackdropPath ?: loadedMovie?.backdropPath ?: loadedTvSeries?.backdropPath
+	var posterHue by remember(mediaId, mediaType) { mutableStateOf(backdropKey?.let { PageHueCache[it] }) }
 	val baseScheme = MaterialTheme.colorScheme
 	val isDarkTheme = LocalIsDarkTheme.current
+	val navTransitionRunning = LocalNavAnimatedVisibilityScope.current?.transition?.isRunning == true
+	var snapTint by remember(mediaId, mediaType) { mutableStateOf(true) }
+	val onHue: (Float?) -> Unit = { hue ->
+		if (hue != null && backdropKey != null) PageHueCache[backdropKey] = hue
+		snapTint = navTransitionRunning
+		posterHue = hue
+	}
 	val targetScheme = posterHue?.let { baseScheme.tintedWith(it, isDarkTheme) } ?: baseScheme
-	val tintSpec = tween<Color>(durationMillis = 600)
+	val tintSpec: AnimationSpec<Color> = if (snapTint) snap() else tween(durationMillis = 600)
 	val pageColor by animateColorAsState(targetScheme.background, tintSpec, label = "page")
 	val surfaceColor by animateColorAsState(targetScheme.surface, tintSpec, label = "surface")
 	val containerLow by animateColorAsState(targetScheme.surfaceContainerLow, tintSpec, label = "containerLow")
@@ -298,7 +319,7 @@ fun MediaDetailsScreen(
 							tvSeries = tvSeries,
 							scrollOffset = { listState.value },
 							topBarVisible = showTopBar,
-							onDominantHue = { posterHue = it }
+							onDominantHue = onHue
 						)
 						Box(
 							modifier = Modifier

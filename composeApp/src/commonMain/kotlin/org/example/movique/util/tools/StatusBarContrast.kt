@@ -115,3 +115,10 @@ fun ColorScheme.tintedWith(hue: Float, isDark: Boolean): ColorScheme =
 		surfaceContainerHighest = Color.hsl(hue, 0.22f, 0.97f),
 		surfaceVariant = Color.hsl(hue, 0.20f, 0.82f)
 	)
+
+/** Dominant hue per backdrop path, remembered for the session so revisits are tinted from frame one. */
+object PageHueCache {
+	private val hues = mutableMapOf<String, Float>()
+	operator fun get(backdropPath: String): Float? = hues[backdropPath]
+	operator fun set(backdropPath: String, hue: Float) { hues[backdropPath] = hue }
+}
