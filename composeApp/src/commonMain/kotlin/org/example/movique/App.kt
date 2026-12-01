@@ -4,6 +4,7 @@ package org.example.movique
 
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -184,7 +185,8 @@ private fun MoviqueAppContent(
 						// Details fades in over the previous screen while its poster flies in from the card;
 						// going back (button or predictive swipe) fades it out while the poster flies back.
 						// Every other navigation stays instant.
-						enterTransition = { if (targetState.isDetails()) fadeIn(tween(HERO_DURATION_MS * 2 / 3, easing = HeroEasing)) else EnterTransition.None },
+						// The page background replaces the previous screen quickly; its content then cascades in (staggeredEnter).
+						enterTransition = { if (targetState.isDetails()) fadeIn(tween(200, easing = LinearOutSlowInEasing)) else EnterTransition.None },
 						exitTransition = { ExitTransition.None },
 						popEnterTransition = { EnterTransition.None },
 						popExitTransition = { if (initialState.isDetails()) fadeOut(tween(HERO_DURATION_MS, easing = HeroEasing)) else ExitTransition.None },

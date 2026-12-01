@@ -1,5 +1,9 @@
 package org.example.movique.ui.components.mediadetailssection
 
+import org.example.movique.ui.components.hero.DetailsStagger
+
+import org.example.movique.ui.components.hero.staggeredEnter
+
 import org.example.movique.ui.components.hero.heroPoster
 
 import androidx.compose.ui.draw.alpha
@@ -120,7 +124,7 @@ fun MediaMainInfoSection(
 		modifier = modifier
 	) {
 		Card(
-			modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).alpha(revealAlpha),
+			modifier = Modifier.staggeredEnter(DetailsStagger.CHIPS).fillMaxWidth().padding(horizontal = 16.dp).alpha(revealAlpha),
 			shape = MaterialTheme.shapes.large,
 			colors = CardDefaults.cardColors(
 				containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(0.4f),
@@ -280,7 +284,7 @@ fun MediaMainInfoSection(
 				Button(
 					onClick = { onTrailerClick() },
 					enabled = !preview,
-					modifier = Modifier.width(112.dp).height(28.dp).alpha(revealAlpha),
+					modifier = Modifier.staggeredEnter(DetailsStagger.TRAILER).width(112.dp).height(28.dp).alpha(revealAlpha),
 					contentPadding = PaddingValues(0.dp),
 					colors = ButtonDefaults.buttonColors(
 						containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -304,7 +308,7 @@ fun MediaMainInfoSection(
 
 			// Main Info
 			Column(
-				modifier = Modifier.weight(1f).alpha(revealAlpha),
+				modifier = Modifier.weight(1f).staggeredEnter(DetailsStagger.TITLE_BLOCK).alpha(revealAlpha),
 				verticalArrangement = Arrangement.spacedBy(4.dp)
 			) {
 				val title = when (mediaType) {
@@ -409,7 +413,7 @@ fun MediaMainInfoSection(
 
 		// Tagline & Overview
 		Column(
-			modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp).alpha(revealAlpha)
+			modifier = Modifier.staggeredEnter(DetailsStagger.OVERVIEW).fillMaxWidth().padding(horizontal = 2.dp).alpha(revealAlpha)
 		) {
 			val tagline = when (mediaType) {
 				"movie" -> movie?.tagline

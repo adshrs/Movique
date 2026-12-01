@@ -1,6 +1,13 @@
 package org.example.movique.ui.components.hero
 
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
@@ -53,4 +60,47 @@ fun Modifier.heroPoster(key: String?, cornerRadius: Dp = 12.dp): Modifier {
 			clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(cornerRadius))
 		)
 	}
+}
+
+/**
+ * Staggered entrance for the details page's own elements, tied to the navigation transition: the
+ * element slides up [slide] and fades in, starting [delayMillis] after the page opens, so the page
+ * builds up in steps around the hero poster instead of fading in as one layer. On the way back it
+ * fades out quickly. Position and alpha only, so it runs on the GPU without rebuilding the page.
+ * Never apply it to an ancestor of the hero poster: it would move the poster's landing spot.
+ */
+@Composable
+fun Modifier.staggeredEnter(delayMillis: Int, slide: Dp = 20.dp): Modifier {
+	val scope = LocalNavAnimatedVisibilityScope.current ?: return this
+	val slidePx = with(LocalDensity.current) { slide.roundToPx() }
+	return with(scope) {
+		this@staggeredEnter.animateEnterExit(
+			enter = fadeIn(tween(durationMillis = 280, delayMillis = delayMillis, easing = LinearOutSlowInEasing)) +
+				slideInVertically(tween(durationMillis = 420, delayMillis = delayMillis, easing = HeroEasing)) { slidePx },
+			exit = fadeOut(tween(durationMillis = 140, easing = FastOutLinearInEasing))
+		)
+	}
+}
+
+/** The backdrop: fades in and settles from slightly enlarged, like a camera easing back. */
+@Composable
+fun Modifier.backdropEnter(): Modifier {
+	val scope = LocalNavAnimatedVisibilityScope.current ?: return this
+	return with(scope) {
+		this@backdropEnter.animateEnterExit(
+			enter = fadeIn(tween(durationMillis = 320, easing = LinearOutSlowInEasing)) +
+				scaleIn(tween(durationMillis = 700, easing = HeroEasing), initialScale = 1.08f),
+			exit = fadeOut(tween(durationMillis = 220, easing = FastOutLinearInEasing))
+		)
+	}
+}
+
+/** Delays of the cascade, in milliseconds after the details page starts opening. */
+object DetailsStagger {
+	const val CHIPS = 60
+	const val TITLE_BLOCK = 120
+	const val TRAILER = 170
+	const val OVERVIEW = 210
+	const val TABS = 270
+	const val SIMILAR = 330
 }

@@ -1,5 +1,7 @@
 package org.example.movique.ui.components.mediadetailssection
 
+import org.example.movique.ui.components.hero.backdropEnter
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -132,6 +134,7 @@ fun MediaBackdrop(
 
 	Box(
 		modifier = Modifier
+			.backdropEnter()
 			.fillMaxWidth()
 			.aspectRatio(16f / 9f)
 			.onSizeChanged { containerSize = it },
