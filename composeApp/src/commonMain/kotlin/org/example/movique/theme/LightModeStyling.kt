@@ -7,42 +7,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /** Whether the app is currently in its dark theme (after applying the System / Light / Dark setting). */
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
-
-/**
- * The app's "chrome" (top bars, the bottom navigation bar, the floating action bar) is always drawn
- * in the dark theme. In dark mode this is a no-op; in light mode it gives the light content a dark
- * cinematic frame, with every colour inside the bar (icons, selection, gold, heart red) exactly as
- * in dark mode.
- *
- * @param ownsStatusBar set for a bar drawn behind the status bar: requests light status bar icons.
- * @param ownsNavigationBar set for a bar drawn behind the navigation bar: requests light icons there.
- */
-@Composable
-fun ChromeTheme(
-	ownsStatusBar: Boolean = false,
-	ownsNavigationBar: Boolean = false,
-	content: @Composable () -> Unit
-) {
-	if (LocalIsDarkTheme.current) {
-		content()
-		return
-	}
-	if (ownsStatusBar) OverrideStatusBarIcons(darkIcons = false)
-	if (ownsNavigationBar) OverrideNavigationBarIcons(darkIcons = false)
-	CompositionLocalProvider(LocalExtraColors provides DarkExtraColors) {
-		MaterialTheme(
-			colorScheme = moviqueDarkColorScheme(),
-			typography = MaterialTheme.typography,
-			shapes = MaterialTheme.shapes,
-			content = content
-		)
-	}
-}
 
 /**
  * Light theme only: a soft, navy-tinted shadow under cards. Dark themes show depth with lighter

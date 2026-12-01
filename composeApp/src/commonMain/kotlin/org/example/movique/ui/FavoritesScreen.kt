@@ -2,8 +2,6 @@
 
 package org.example.movique.ui
 
-import org.example.movique.theme.ChromeTheme
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,52 +71,50 @@ fun FavoritesScreen(navController: NavHostController, innerPadding: PaddingValue
 		}
 
 		// Top Bar
-		ChromeTheme(ownsStatusBar = true) {
-			TopAppBar(
-				modifier = Modifier
-	//				.height(80.dp)
-					.background(
-						Brush.verticalGradient(
-							colors = listOf(
-								BottomAppBarDefaults.containerColor,
-								BottomAppBarDefaults.containerColor.copy(0.9f)
-							)
+		TopAppBar(
+			modifier = Modifier
+//				.height(80.dp)
+				.background(
+					Brush.verticalGradient(
+						colors = listOf(
+							BottomAppBarDefaults.containerColor,
+							BottomAppBarDefaults.containerColor.copy(0.9f)
 						)
-					),
-				title = {
-					Box(
-						modifier = Modifier,
-						contentAlignment = Alignment.Center
-					) {
-						Text(
-							text = "Favorites",
-							style = MaterialTheme.typography.titleLarge,
-							color = MaterialTheme.colorScheme.onSurface
+					)
+				),
+			title = {
+				Box(
+					modifier = Modifier,
+					contentAlignment = Alignment.Center
+				) {
+					Text(
+						text = "Favorites",
+						style = MaterialTheme.typography.titleLarge,
+						color = MaterialTheme.colorScheme.onSurface
+					)
+				}
+			},
+			navigationIcon = {
+				Box(
+					modifier = Modifier
+						.fillMaxHeight()
+						.wrapContentWidth(),
+					contentAlignment = Alignment.Center
+				) {
+					IconButton(onClick = { }) {
+						Icon(
+							imageVector = Icons.Rounded.Favorite,
+							contentDescription = "Favorites",
+							tint = MaterialTheme.colorScheme.onSurface
 						)
 					}
-				},
-				navigationIcon = {
-					Box(
-						modifier = Modifier
-							.fillMaxHeight()
-							.wrapContentWidth(),
-						contentAlignment = Alignment.Center
-					) {
-						IconButton(onClick = { }) {
-							Icon(
-								imageVector = Icons.Rounded.Favorite,
-								contentDescription = "Favorites",
-								tint = MaterialTheme.colorScheme.onSurface
-							)
-						}
-					}
-				},
-				colors = TopAppBarDefaults.topAppBarColors(
-					containerColor = Color.Transparent,
-					titleContentColor = MaterialTheme.colorScheme.onSurface,
-					actionIconContentColor = MaterialTheme.colorScheme.onSurface
-				)
+				}
+			},
+			colors = TopAppBarDefaults.topAppBarColors(
+				containerColor = Color.Transparent,
+				titleContentColor = MaterialTheme.colorScheme.onSurface,
+				actionIconContentColor = MaterialTheme.colorScheme.onSurface
 			)
-		}
+		)
 	}
 }

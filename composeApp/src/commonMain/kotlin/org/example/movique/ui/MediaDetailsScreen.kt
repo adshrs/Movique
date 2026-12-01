@@ -6,7 +6,6 @@ import androidx.compose.animation.animateColorAsState
 import org.example.movique.theme.LocalIsDarkTheme
 import org.example.movique.util.tools.tintedWith
 
-import org.example.movique.theme.ChromeTheme
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -366,15 +365,13 @@ fun MediaDetailsScreen(
 									targetOffsetY = { 120 },
 								)
 							) {
-								ChromeTheme {
-									LibraryActionBar(
-										saved = savedMedia,
-										onToggleFavorite = { mediaSummary?.let(mediaDetailsViewModel::toggleFavorite) },
-										onToggleWatched = { mediaSummary?.let(mediaDetailsViewModel::toggleWatched) },
-										onRateClick = { if (mediaSummary != null) showRatingSheet = true },
-										onToggleWatchlist = { mediaSummary?.let(mediaDetailsViewModel::toggleWatchlist) }
-									)
-								}
+								LibraryActionBar(
+									saved = savedMedia,
+									onToggleFavorite = { mediaSummary?.let(mediaDetailsViewModel::toggleFavorite) },
+									onToggleWatched = { mediaSummary?.let(mediaDetailsViewModel::toggleWatched) },
+									onRateClick = { if (mediaSummary != null) showRatingSheet = true },
+									onToggleWatchlist = { mediaSummary?.let(mediaDetailsViewModel::toggleWatchlist) }
+								)
 							}
 						}
 
@@ -420,61 +417,59 @@ fun MediaDetailsScreen(
 						animationSpec = tween(durationMillis = 400, easing = FastOutLinearInEasing)
 					)
 				) {
-					ChromeTheme(ownsStatusBar = true) {
-						TopAppBar(
-							modifier = Modifier
-		//						.height(80.dp)
-								.background(
-									Brush.verticalGradient(
-										listOf(
-											BottomAppBarDefaults.containerColor,
-											BottomAppBarDefaults.containerColor.copy(0.9f)
-										)
+					TopAppBar(
+						modifier = Modifier
+	//						.height(80.dp)
+							.background(
+								Brush.verticalGradient(
+									listOf(
+										BottomAppBarDefaults.containerColor,
+										BottomAppBarDefaults.containerColor.copy(0.9f)
 									)
-								),
-							title = {
-								Box(
-									modifier = Modifier,
-									contentAlignment = Alignment.Center
-								) {
-									Text(
-										modifier = Modifier
-											.fillMaxWidth()
-											.basicMarquee(
-												iterations = Int.MAX_VALUE,
-												velocity = 50.dp
-											),
-										text = when (mediaType) {
-											"movie" -> movie?.title ?: "Movie Title"
-											"tv" -> tvSeries?.name ?: "Tv Series Title"
-											else -> ""
-										},
-										style = MaterialTheme.typography.titleRegular,
-										color = MaterialTheme.colorScheme.onSurface,
-										maxLines = 1
+								)
+							),
+						title = {
+							Box(
+								modifier = Modifier,
+								contentAlignment = Alignment.Center
+							) {
+								Text(
+									modifier = Modifier
+										.fillMaxWidth()
+										.basicMarquee(
+											iterations = Int.MAX_VALUE,
+											velocity = 50.dp
+										),
+									text = when (mediaType) {
+										"movie" -> movie?.title ?: "Movie Title"
+										"tv" -> tvSeries?.name ?: "Tv Series Title"
+										else -> ""
+									},
+									style = MaterialTheme.typography.titleRegular,
+									color = MaterialTheme.colorScheme.onSurface,
+									maxLines = 1
+								)
+							}
+						},
+						navigationIcon = {
+							Box(
+								modifier = Modifier.fillMaxHeight(),
+								contentAlignment = Alignment.Center
+							) {
+								IconButton(onClick = { navController.popBackStack() }) {
+									Icon(
+										imageVector = Icons.Rounded.ChevronLeft,
+										contentDescription = "Back",
+										tint = MaterialTheme.colorScheme.onSurface,
+										modifier = Modifier.size(30.dp)
 									)
 								}
-							},
-							navigationIcon = {
-								Box(
-									modifier = Modifier.fillMaxHeight(),
-									contentAlignment = Alignment.Center
-								) {
-									IconButton(onClick = { navController.popBackStack() }) {
-										Icon(
-											imageVector = Icons.Rounded.ChevronLeft,
-											contentDescription = "Back",
-											tint = MaterialTheme.colorScheme.onSurface,
-											modifier = Modifier.size(30.dp)
-										)
-									}
-								}
-							},
-							colors = TopAppBarDefaults.topAppBarColors(
-								containerColor = Color.Transparent
-							)
+							}
+						},
+						colors = TopAppBarDefaults.topAppBarColors(
+							containerColor = Color.Transparent
 						)
-					}
+					)
 				}
 			}
 			if (showTrailerPlayer) {

@@ -93,15 +93,22 @@ fun dominantHue(image: Image): Float? {
 }
 
 /**
- * Light-theme surfaces carrying [hue]: a pale tint for the page and slightly lighter tints for
- * cards above it, at the warm paper's lightness so text contrast stays the same.
+ * Light-theme surfaces nudged towards [hue]: each colour keeps its own lightness (so the slate
+ * ladder and text contrast are unchanged) and moves only partway towards the movie's hue, so the
+ * page still reads as the app's slate, just warmer or cooler per title.
  */
-fun ColorScheme.tintedWith(hue: Float): ColorScheme = copy(
-	background = Color.hsl(hue, 0.30f, 0.86f),
-	surface = Color.hsl(hue, 0.28f, 0.89f),
-	surfaceContainerLow = Color.hsl(hue, 0.28f, 0.89f),
-	surfaceContainer = Color.hsl(hue, 0.26f, 0.93f),
-	surfaceContainerHigh = Color.hsl(hue, 0.24f, 0.95f),
-	surfaceContainerHighest = Color.hsl(hue, 0.22f, 0.97f),
-	surfaceVariant = Color.hsl(hue, 0.20f, 0.82f)
-)
+fun ColorScheme.tintedWith(hue: Float, strength: Float = 0.35f): ColorScheme {
+	fun Color.nudged(): Color {
+		val lightness = (maxOf(red, green, blue) + minOf(red, green, blue)) / 2f
+		return androidx.compose.ui.graphics.lerp(this, Color.hsl(hue, 0.32f, lightness), strength)
+	}
+	return copy(
+		background = background.nudged(),
+		surface = surface.nudged(),
+		surfaceContainerLow = surfaceContainerLow.nudged(),
+		surfaceContainer = surfaceContainer.nudged(),
+		surfaceContainerHigh = surfaceContainerHigh.nudged(),
+		surfaceContainerHighest = surfaceContainerHighest.nudged(),
+		surfaceVariant = surfaceVariant.nudged()
+	)
+}
