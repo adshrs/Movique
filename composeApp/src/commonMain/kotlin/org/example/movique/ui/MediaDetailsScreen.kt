@@ -111,6 +111,7 @@ import org.example.movique.ui.components.mediadetailssection.TrailerPlayer
 import org.example.movique.ui.components.mediadetailssection.multipletabssection.MultipleTabsSection
 import org.example.movique.ui.components.tab.NoRippleTab
 import org.example.movique.util.Result
+import org.example.movique.ui.components.errorstate.ErrorState
 import org.example.movique.util.tools.Constants.NA
 import org.example.movique.viewmodel.MediaDetailsViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -171,8 +172,21 @@ fun MediaDetailsScreen(
 		}
 	}
 
+	val detailsResult = if (mediaType == "tv") getTvSeriesDetails.value else getMovieDetails.value
+
 	Box(Modifier.fillMaxSize()) {
-		if (isLoading) {
+		if (detailsResult is Result.Error) {
+			Scaffold {
+				ErrorState(
+					error = detailsResult.error,
+					onRetry = {
+						if (mediaType == "tv") mediaDetailsViewModel.fetchTvSeriesDetails(mediaId)
+						else mediaDetailsViewModel.fetchMovieDetails(mediaId)
+					}
+				)
+			}
+			DetailsBackBar(onBack = { navController.popBackStack() })
+		} else if (isLoading || detailsResult == null) {
 			// Loading Indicator
 			Scaffold(
 				modifier = Modifier.fillMaxSize()
@@ -186,6 +200,7 @@ fun MediaDetailsScreen(
 					)
 				}
 			}
+			DetailsBackBar(onBack = { navController.popBackStack() })
 		} else {
 			// Screen Content
 			Scaffold {
@@ -355,35 +370,7 @@ fun MediaDetailsScreen(
 			}
 
 			// Static Top Bar (Only Icon Buttons)
-			TopAppBar(
-				modifier = Modifier
-//					.height(80.dp)
-					.background(Color.Transparent),
-				title = { },
-				navigationIcon = {
-					Box(
-						modifier = Modifier.fillMaxHeight(),
-						contentAlignment = Alignment.Center
-					) {
-						IconButton(
-							onClick = { navController.popBackStack() },
-							colors = IconButtonDefaults.iconButtonColors(
-								containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(0.4f),
-							)
-						) {
-							Icon(
-								imageVector = Icons.Rounded.ChevronLeft,
-								contentDescription = "Back",
-								tint = MaterialTheme.colorScheme.onSurface,
-								modifier = Modifier.size(30.dp)
-							)
-						}
-					}
-				},
-				colors = TopAppBarDefaults.topAppBarColors(
-					containerColor = Color.Transparent
-				)
-			)
+			DetailsBackBar(onBack = { navController.popBackStack() })
 
 			// Animated Top Bar (Icon Buttons + Title)
 			AnimatedVisibility(
@@ -483,4 +470,36 @@ fun MediaDetailsScreen(
 			}
 		}
 	}
+}
+
+/** Transparent top bar with only the round Back button, drawn over the backdrop, loading and error states. */
+@Composable
+private fun DetailsBackBar(onBack: () -> Unit) {
+	TopAppBar(
+		modifier = Modifier.background(Color.Transparent),
+		title = { },
+		navigationIcon = {
+			Box(
+				modifier = Modifier.fillMaxHeight(),
+				contentAlignment = Alignment.Center
+			) {
+				IconButton(
+					onClick = onBack,
+					colors = IconButtonDefaults.iconButtonColors(
+						containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(0.4f),
+					)
+				) {
+					Icon(
+						imageVector = Icons.Rounded.ChevronLeft,
+						contentDescription = "Back",
+						tint = MaterialTheme.colorScheme.onSurface,
+						modifier = Modifier.size(30.dp)
+					)
+				}
+			}
+		},
+		colors = TopAppBarDefaults.topAppBarColors(
+			containerColor = Color.Transparent
+		)
+	)
 }

@@ -19,6 +19,10 @@ class SearchViewModel(
 	private val _isLoading = MutableStateFlow(false)
 	val isLoading: StateFlow<Boolean> get() = _isLoading
 
+	// A later page failed: the results already shown stay, with a "Couldn't load more" footer.
+	private val _loadMoreError = MutableStateFlow(false)
+	val loadMoreError: StateFlow<Boolean> get() = _loadMoreError
+
 	private val _getMultiSearchResults = MutableStateFlow<Result<MultiSearchResponseModel, NetworkError>?>(null)
 	val getMultiSearchResults: StateFlow<Result<MultiSearchResponseModel, NetworkError>?> = _getMultiSearchResults
 
@@ -57,8 +61,11 @@ class SearchViewModel(
 				currentPage = 1
 				currentQuery = query
 			}
+			_loadMoreError.value = false
+			val isNextPage = _searchResults.value.isNotEmpty()
 			val result = tmdbRepository.multiSearch(query, currentPage)
-			_getMultiSearchResults.value = result.map { response ->
+			if (isNextPage && result is Result.Error) _loadMoreError.value = true
+			else _getMultiSearchResults.value = result.map { response ->
 				response.copy(
 					results = response.results
 						.filter { it.mediaType == "movie" || it.mediaType == "tv" }
@@ -86,5 +93,6 @@ class SearchViewModel(
 		currentQuery = ""
 		totalPages = Int.MAX_VALUE
 		_isLoading.value = false
+		_loadMoreError.value = false
 	}
 }

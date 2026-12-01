@@ -42,7 +42,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -84,6 +83,8 @@ import org.example.movique.theme.extraColors
 import org.example.movique.ui.components.card.MultiSearchResultCard
 import org.example.movique.ui.components.searchbar.CustomSearchBar
 import org.example.movique.util.Result
+import org.example.movique.ui.components.errorstate.ErrorState
+import org.example.movique.ui.components.errorstate.LoadMoreError
 import org.example.movique.util.tools.Constants.NA
 import org.example.movique.viewmodel.SearchViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -96,8 +97,8 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 	val state by searchViewModel.getMultiSearchResults.collectAsState()
 	val searchResults by searchViewModel.searchResults.collectAsState()
 	val isLoading by searchViewModel.isLoading.collectAsState()
+	val loadMoreError by searchViewModel.loadMoreError.collectAsState()
 	val listState = rememberLazyListState()
-	val snackbarHostState = remember { SnackbarHostState() }
 	var query by rememberSaveable { mutableStateOf("") }
 	var activeCardId by rememberSaveable { mutableStateOf<Int?>(null) }
 
@@ -127,7 +128,7 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 			.debounce(300L)
 			.collect { visibleItems ->
 				val lastVisibleItem = visibleItems.lastOrNull()?.index
-				if (lastVisibleItem != null && lastVisibleItem >= searchResults.size - 2 && !isLoading && query.isNotBlank()) {
+				if (lastVisibleItem != null && lastVisibleItem >= searchResults.size - 2 && !isLoading && !searchViewModel.loadMoreError.value && query.isNotBlank()) {
 					searchViewModel.fetchMultiSearchResults(query, append = true)
 				}
 			}
@@ -176,28 +177,13 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 							}
 						}
 					}
-					state?.isError == true -> {
+					state?.isError == true && searchResults.isEmpty() -> {
 						item {
-							LaunchedEffect(state) {
-								snackbarHostState.showSnackbar("Error: ${(state as Result.Error).error}")
-							}
-							Column(
-								modifier = Modifier
-									.fillMaxSize()
-									.padding(16.dp),
-								horizontalAlignment = Alignment.CenterHorizontally,
-								verticalArrangement = Arrangement.Center
-							) {
-								Text(
-									text = "Error: ${(state as Result.Error).error}",
-									style = MaterialTheme.typography.bodyLarge,
-									color = MaterialTheme.colorScheme.error
-								)
-								Spacer(modifier = Modifier.height(8.dp))
-								Button(onClick = { searchViewModel.fetchMultiSearchResults(query) }) {
-									Text("Retry")
-								}
-							}
+							ErrorState(
+								error = (state as Result.Error).error,
+								onRetry = { searchViewModel.fetchMultiSearchResults(query) },
+								modifier = Modifier.fillParentMaxHeight(0.7f)
+							)
 						}
 					}
 					state?.isSuccess == true || searchResults.isNotEmpty() -> {
@@ -238,7 +224,14 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 									}
 								)
 							}
-							if (isLoading || state?.isLoading == true) {
+							if (loadMoreError) {
+								item {
+									LoadMoreError(
+										onRetry = { searchViewModel.fetchMultiSearchResults(query, append = true) },
+										modifier = Modifier.padding(top = 8.dp, bottom = 40.dp)
+									)
+								}
+							} else if (isLoading || state?.isLoading == true) {
 								item {
 									Column(
 										modifier = Modifier

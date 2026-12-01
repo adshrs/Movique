@@ -98,6 +98,7 @@ import org.example.movique.theme.extraColors
 import org.example.movique.ui.components.card.MediaCard
 import org.example.movique.ui.components.cardshimmer.ShimmerLoadingRow
 import org.example.movique.util.Result
+import org.example.movique.ui.components.errorstate.SectionErrorRow
 import org.example.movique.util.tools.Constants.NA
 import org.example.movique.viewmodel.HomeViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -117,7 +118,6 @@ fun HomeScreen(
 	val popularTvShows = (getPopularTvShows.value as? Result.Success)?.data?.results ?: emptyList()
 	val getTrendingThisWeek = homeViewModel.getTrendingThisWeek.collectAsState()
 	val trending = (getTrendingThisWeek.value as? Result.Success)?.data?.results ?: emptyList()
-	val isLoading by homeViewModel.isLoading.collectAsState()
 	var activeCardId by rememberSaveable { mutableStateOf<Int?>(null) }
 
 	val localDensity = LocalDensity.current
@@ -205,7 +205,10 @@ fun HomeScreen(
 								}
 							}
 						}
-						if (isLoading || popularMovies.isEmpty()) {
+						val sectionState = getPopularMovies.value
+						if (sectionState is Result.Error) {
+							SectionErrorRow(error = sectionState.error, onRetry = { homeViewModel.fetchPopularMovies() })
+						} else if (sectionState !is Result.Success) {
 							ShimmerLoadingRow()
 						} else {
 							LazyRow(
@@ -299,7 +302,10 @@ fun HomeScreen(
 								}
 							}
 						}
-						if (isLoading || popularTvShows.isEmpty()) {
+						val sectionState = getPopularTvShows.value
+						if (sectionState is Result.Error) {
+							SectionErrorRow(error = sectionState.error, onRetry = { homeViewModel.fetchPopularTvShows() })
+						} else if (sectionState !is Result.Success) {
 							ShimmerLoadingRow()
 						} else {
 							LazyRow(
@@ -393,7 +399,10 @@ fun HomeScreen(
 								}
 							}
 						}
-						if (isLoading || popularMovies.isEmpty()) {
+						val sectionState = getTrendingThisWeek.value
+						if (sectionState is Result.Error) {
+							SectionErrorRow(error = sectionState.error, onRetry = { homeViewModel.fetchTrendingThisWeek() })
+						} else if (sectionState !is Result.Success) {
 							ShimmerLoadingRow()
 						} else {
 							LazyRow(

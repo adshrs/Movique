@@ -19,6 +19,10 @@ class MediaListViewModel(
 	private val _isLoading = MutableStateFlow(false)
 	val isLoading: StateFlow<Boolean> get() = _isLoading
 
+	// A later page failed: the pages already loaded stay, and the list shows a "Couldn't load more" footer.
+	private val _loadMoreError = MutableStateFlow(false)
+	val loadMoreError: StateFlow<Boolean> get() = _loadMoreError
+
 	private val _getTrendingThisWeek =
 		MutableStateFlow<Result<MultiSearchResponseModel, NetworkError>?>(null)
 	val getTrendingThisWeek: StateFlow<Result<MultiSearchResponseModel, NetworkError>?> =
@@ -47,6 +51,7 @@ class MediaListViewModel(
 		if (page > movieTotal) return
 		viewModelScope.launch {
 			_isLoading.value = true
+			_loadMoreError.value = false
 			if (!append) {
 				_getPopularMovies.value = null
 				moviePage = 1 // reset if not appending
@@ -57,7 +62,8 @@ class MediaListViewModel(
 				?.data?.results
 				.orEmpty()
 
-			_getPopularMovies.value = result.map { resp ->
+			if (append && result is Result.Error) _loadMoreError.value = true
+			else _getPopularMovies.value = result.map { resp ->
 				resp.copy(
 					results = if (append)
 						old + (resp.results ?: emptyList())
@@ -79,13 +85,15 @@ class MediaListViewModel(
 		if (page > tvTotal) return
 		viewModelScope.launch {
 			_isLoading.value = true
+			_loadMoreError.value = false
 			if (!append) {
 				_getPopularTvShows.value = null
 				tvPage = 1
 			}
 			val result = tmdbRepository.getPopularTvShows(page)
 			val old = (_getPopularTvShows.value as? Result.Success)?.data?.results.orEmpty()
-			_getPopularTvShows.value = result.map { resp ->
+			if (append && result is Result.Error) _loadMoreError.value = true
+			else _getPopularTvShows.value = result.map { resp ->
 				resp.copy(results = if (append) old + resp.results else resp.results)
 			}
 			if (result.isSuccess) {
@@ -100,13 +108,15 @@ class MediaListViewModel(
 		if (page > trendingTotal) return
 		viewModelScope.launch {
 			_isLoading.value = true
+			_loadMoreError.value = false
 			if (!append) {
 				_getTrendingThisWeek.value = null
 				trendingPage = 1
 			}
 			val result = tmdbRepository.getTrendingAllWeek(page)
 			val old = (_getTrendingThisWeek.value as? Result.Success)?.data?.results.orEmpty()
-			_getTrendingThisWeek.value = result.map { resp ->
+			if (append && result is Result.Error) _loadMoreError.value = true
+			else _getTrendingThisWeek.value = result.map { resp ->
 				resp.copy(results = if (append) old + resp.results else resp.results)
 			}
 			if (result.isSuccess) {
