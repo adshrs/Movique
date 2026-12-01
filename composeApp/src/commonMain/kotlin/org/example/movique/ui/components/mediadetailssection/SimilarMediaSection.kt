@@ -1,6 +1,5 @@
 package org.example.movique.ui.components.mediadetailssection
 
-import org.example.movique.theme.sectionMarkerColor
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +72,7 @@ fun SimilarMediaSection(
 				modifier = Modifier
 					.size(5.dp, 18.dp)
 					.background(
-						MaterialTheme.sectionMarkerColor,
+						MaterialTheme.colorScheme.primary,
 						shape = MaterialTheme.shapes.large
 					)
 			)
