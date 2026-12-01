@@ -31,10 +31,6 @@ fun Modifier.lightCardShadow(shape: Shape): Modifier =
 
 private val CardShadowColor = Color(0xFF1C252C) // navy, the chrome colour
 
-/** The little bar before section titles: steel blue in dark mode (unchanged), amber gold in light. */
-val MaterialTheme.sectionMarkerColor: Color
-	@Composable get() = if (LocalIsDarkTheme.current) colorScheme.primary else extraColors.ratingGold
-
 /**
  * Background of the top bars and the bottom navigation bar. Dark mode: the surface container, as
  * before. Light mode: a steel tint a little darker than the page, so the bars frame the content.

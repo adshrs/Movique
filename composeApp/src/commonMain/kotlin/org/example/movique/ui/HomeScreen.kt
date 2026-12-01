@@ -4,7 +4,6 @@ package org.example.movique.ui
 
 import org.example.movique.theme.barColor
 
-import org.example.movique.theme.sectionMarkerColor
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseInOutQuad
@@ -170,7 +169,7 @@ fun HomeScreen(
 								modifier = Modifier
 									.size(5.dp, 18.dp)
 									.background(
-										MaterialTheme.sectionMarkerColor,
+										MaterialTheme.colorScheme.primary,
 										shape = MaterialTheme.shapes.large
 									)
 							)
@@ -267,7 +266,7 @@ fun HomeScreen(
 								modifier = Modifier
 									.size(5.dp, 18.dp)
 									.background(
-										MaterialTheme.sectionMarkerColor,
+										MaterialTheme.colorScheme.primary,
 										shape = MaterialTheme.shapes.large
 									)
 							)
@@ -364,7 +363,7 @@ fun HomeScreen(
 								modifier = Modifier
 									.size(5.dp, 18.dp)
 									.background(
-										MaterialTheme.sectionMarkerColor,
+										MaterialTheme.colorScheme.primary,
 										shape = MaterialTheme.shapes.large
 									)
 							)
