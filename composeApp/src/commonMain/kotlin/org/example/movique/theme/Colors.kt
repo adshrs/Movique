@@ -16,9 +16,9 @@ import androidx.compose.ui.graphics.Color
 @Composable
 fun moviqueLightColorScheme(): ColorScheme = remember {
 	lightColorScheme(
-		primary = hexToColor("#455A64"), // Deep steel blue (dark theme's #90A4AE, darkened for contrast)
+		primary = hexToColor("#3E525C"), // Deep steel blue (dark theme's #90A4AE, darkened for contrast)
 		onPrimary = hexToColor("#FFFFFF"),
-		primaryContainer = hexToColor("#CFD9DF"), // Light steel pill (dark theme: charcoal blue)
+		primaryContainer = hexToColor("#B9C7D0"), // Steel pill (dark theme: charcoal blue)
 		onPrimaryContainer = hexToColor("#1C252C"), // Deep navy
 
 		inversePrimary = hexToColor("#D32F2F"), // Muted red for highlights
@@ -33,36 +33,36 @@ fun moviqueLightColorScheme(): ColorScheme = remember {
 		tertiaryContainer = hexToColor("#B7D4D1"), // Soft pastel teal
 		onTertiaryContainer = hexToColor("#1B3634"), // Deep teal
 
-		background = hexToColor("#E4EAEE"), // Slate mist: the page
+		background = hexToColor("#CFD8DE"), // Slate: the page
 		onBackground = hexToColor("#1C252C"), // Deep navy
-		surface = hexToColor("#EEF2F5"), // Pale slate
+		surface = hexToColor("#D5DDE2"), // Light slate
 		onSurface = hexToColor("#1C252C"), // Deep navy
 
-		surfaceVariant = hexToColor("#D3DCE2"), // Steel-tinted gray
-		onSurfaceVariant = hexToColor("#4B5A63"), // Slate gray
+		surfaceVariant = hexToColor("#C2CDD4"), // Steel-tinted gray
+		onSurfaceVariant = hexToColor("#435159"), // Slate gray (5.8:1 on the page)
 
-		surfaceTint = hexToColor("#455A64"),
+		surfaceTint = hexToColor("#3E525C"),
 		inverseSurface = hexToColor("#2C3338"), // Darker gray
-		inverseOnSurface = hexToColor("#E4EAEE"),
+		inverseOnSurface = hexToColor("#DCE3E8"),
 
 		error = hexToColor("#B3261E"), // Muted cinematic red
 		onError = hexToColor("#FFFFFF"), // White
 		errorContainer = hexToColor("#F2B8B5"), // Soft pink-red
 		onErrorContainer = hexToColor("#410002"), // Dark red
 
-		outline = hexToColor("#7A8A93"), // Steel gray
-		outlineVariant = hexToColor("#B6C3CA"), // Light steel gray
+		outline = hexToColor("#6E7F88"), // Steel gray
+		outlineVariant = hexToColor("#A7B5BD"), // Light steel gray
 
 		scrim = hexToColor("#000000"), // Black overlay
 
 		// Raised surfaces step lighter than the page, mirroring the dark theme's ladder.
-		surfaceDim = hexToColor("#D9E1E6"),
-		surfaceContainerLowest = hexToColor("#DDE4E9"),
-		surfaceContainerLow = hexToColor("#E9EEF1"),
-		surfaceContainer = hexToColor("#F2F5F7"), // Cards, bars
-		surfaceContainerHigh = hexToColor("#F7F9FA"),
-		surfaceContainerHighest = hexToColor("#FBFCFD"),
-		surfaceBright = hexToColor("#FBFCFD"),
+		surfaceDim = hexToColor("#C6D0D7"),
+		surfaceContainerLowest = hexToColor("#C6D0D7"),
+		surfaceContainerLow = hexToColor("#D5DDE2"),
+		surfaceContainer = hexToColor("#DCE3E8"), // Cards and the top/bottom bars
+		surfaceContainerHigh = hexToColor("#E2E8EC"),
+		surfaceContainerHighest = hexToColor("#E7ECEF"),
+		surfaceBright = hexToColor("#E7ECEF"),
 	)
 }
 
