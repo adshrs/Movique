@@ -389,15 +389,18 @@ fun MediaDetailsScreen(
 				}
 
 				if (showRatingSheet && mediaSummary != null) {
-					RatingSheet(
-						media = mediaSummary,
-						saved = savedMedia,
-						onSave = { rating ->
-							mediaDetailsViewModel.setRating(mediaSummary, rating)
-							showRatingSheet = false
-						},
-						onDismiss = { showRatingSheet = false }
-					)
+					// The sheet keeps the regular theme colours, not the per-title page tint.
+					MaterialTheme(colorScheme = baseScheme) {
+						RatingSheet(
+							media = mediaSummary,
+							saved = savedMedia,
+							onSave = { rating ->
+								mediaDetailsViewModel.setRating(mediaSummary, rating)
+								showRatingSheet = false
+							},
+							onDismiss = { showRatingSheet = false }
+						)
+					}
 				}
 
 				// Static Top Bar (Only Icon Buttons)
