@@ -75,7 +75,9 @@ fun LibraryActionBar(
 		)
 	) {
 		Row(
-			modifier = Modifier.padding(vertical = 6.dp, horizontal = 12.dp),
+			// Less padding on top than bottom on purpose: the icons' built-in transparent margin adds
+			// space above, so this makes the visible gap above the icons equal the gap below the labels.
+			modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 5.dp, bottom = 7.dp),
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.spacedBy(12.dp)
 		) {
@@ -152,7 +154,7 @@ private fun LibraryAction(
 			),
 		horizontalAlignment = Alignment.CenterHorizontally
 	) {
-		Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+		Box(modifier = Modifier.size(34.dp), contentAlignment = Alignment.Center) {
 			// Pops in when switched on, fades back to the outline when switched off.
 			AnimatedContent(
 				targetState = active,
