@@ -9,6 +9,8 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
     id("com.github.gmazzo.buildconfig") version "6.1.2"
 }
 
@@ -77,14 +79,28 @@ kotlin {
             implementation(libs.coil.compose)
 
             implementation(libs.chaintech.compose.multiplatform.media.player)
+
+            implementation(libs.room.runtime)
+            implementation(libs.sqlite.bundled)
         }
         nativeMain.dependencies {
             implementation(libs.ktor.client.darwin)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
+}
+
+// Room: exported schema JSON is committed so future migrations (e.g. adding cloud sync) can be verified.
+room3 {
+    schemaDirectory("$projectDir/schemas")
+}
+
+dependencies {
+    // Room's code generator, run once per platform target.
+    listOf("kspAndroid", "kspIosArm64", "kspIosSimulatorArm64").forEach { add(it, libs.room.compiler) }
 }
 
 buildConfig {
