@@ -118,7 +118,7 @@ import org.example.movique.data.local.MediaType
 import org.example.movique.data.local.toMediaSummary
 import org.example.movique.ui.components.library.LibraryActionBar
 import org.example.movique.ui.components.library.LibrarySnackbar
-import org.example.movique.ui.components.library.RatingDialog
+import org.example.movique.ui.components.library.RatingSheet
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -152,7 +152,7 @@ fun MediaDetailsScreen(
 	var showTopBar by remember { mutableStateOf(false) }
 
 	var showTrailerPlayer by rememberSaveable { mutableStateOf(false) }
-	var showRatingDialog by rememberSaveable { mutableStateOf(false) }
+	var showRatingSheet by rememberSaveable { mutableStateOf(false) }
 
 	// User library: saved state from Room, and snackbars ("Added to Watchlist", with Undo)
 	val savedMedia by mediaDetailsViewModel.savedMedia.collectAsStateWithLifecycle()
@@ -337,7 +337,7 @@ fun MediaDetailsScreen(
 								saved = savedMedia,
 								onToggleFavorite = { mediaSummary?.let(mediaDetailsViewModel::toggleFavorite) },
 								onToggleWatched = { mediaSummary?.let(mediaDetailsViewModel::toggleWatched) },
-								onRateClick = { if (mediaSummary != null) showRatingDialog = true },
+								onRateClick = { if (mediaSummary != null) showRatingSheet = true },
 								onToggleWatchlist = { mediaSummary?.let(mediaDetailsViewModel::toggleWatchlist) }
 							)
 						}
@@ -354,15 +354,15 @@ fun MediaDetailsScreen(
 				}
 			}
 
-			if (showRatingDialog && mediaSummary != null) {
-				RatingDialog(
-					title = mediaSummary.title,
-					currentRating = savedMedia?.userRating,
+			if (showRatingSheet && mediaSummary != null) {
+				RatingSheet(
+					media = mediaSummary,
+					saved = savedMedia,
 					onSave = { rating ->
 						mediaDetailsViewModel.setRating(mediaSummary, rating)
-						showRatingDialog = false
+						showRatingSheet = false
 					},
-					onDismiss = { showRatingDialog = false }
+					onDismiss = { showRatingSheet = false }
 				)
 			}
 
