@@ -2,7 +2,6 @@
 
 package org.example.movique.ui
 
-import org.example.movique.theme.searchBarColor
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -269,8 +268,8 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 				.background(
 					Brush.verticalGradient(
 						colors = listOf(
-							MaterialTheme.searchBarColor,
-							MaterialTheme.searchBarColor.copy(0.8f)
+							MaterialTheme.colorScheme.background,
+							MaterialTheme.colorScheme.background.copy(0.8f)
 						)
 					)
 				),

@@ -42,8 +42,4 @@ val MaterialTheme.sectionMarkerColor: Color
 val MaterialTheme.barColor: Color
 	@Composable get() = if (LocalIsDarkTheme.current) BottomAppBarDefaults.containerColor else LightBarColor
 
-/** The Search screen's top bar fades from the page colour in dark mode (unchanged); light uses [barColor]. */
-val MaterialTheme.searchBarColor: Color
-	@Composable get() = if (LocalIsDarkTheme.current) colorScheme.background else LightBarColor
-
 private val LightBarColor = Color(0xFFBDC8D0)
