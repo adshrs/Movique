@@ -1,5 +1,7 @@
 package org.example.movique.ui
 
+import org.example.movique.theme.logoBrush
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,10 +39,9 @@ fun SplashScreen(navController: NavHostController) {
 	) {
 		Text(
 			text = "Movique",
-			style = MaterialTheme.typography.displayLarge,
+			style = MaterialTheme.typography.displayLarge.copy(brush = MaterialTheme.logoBrush),
 			fontWeight = FontWeight.Bold,
-			fontSize = 48.sp,
-			color = MaterialTheme.colorScheme.primary
+			fontSize = 48.sp
 		)
 	}
 }

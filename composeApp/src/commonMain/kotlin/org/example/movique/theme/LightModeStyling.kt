@@ -4,6 +4,8 @@ import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
@@ -39,3 +41,18 @@ val MaterialTheme.barColor: Color
 	@Composable get() = if (LocalIsDarkTheme.current) BottomAppBarDefaults.containerColor else LightBarColor
 
 private val LightBarColor = Color(0xFFBDC8D0)
+
+/**
+ * Metallic gold for the "Movique" wordmark: a diagonal highlight → gold → deep-gold sweep, like
+ * gold foil on a film title. Brighter in dark mode; deeper in light mode so it holds up on the
+ * light steel bar.
+ */
+val MaterialTheme.logoBrush: Brush
+	@Composable get() = Brush.linearGradient(
+		colors = if (LocalIsDarkTheme.current) DarkLogoGold else LightLogoGold,
+		start = Offset.Zero,
+		end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+	)
+
+private val DarkLogoGold = listOf(Color(0xFFFFE9A6), Color(0xFFF2C24F), Color(0xFFC9932A))
+private val LightLogoGold = listOf(Color(0xFFC99A2E), Color(0xFFA8780F), Color(0xFF7A5608))
