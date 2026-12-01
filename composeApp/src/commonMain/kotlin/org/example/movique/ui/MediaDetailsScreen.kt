@@ -2,6 +2,10 @@
 
 package org.example.movique.ui
 
+import org.example.movique.ui.components.hero.DetailsStagger
+
+import org.example.movique.ui.components.hero.staggeredEnter
+
 import org.example.movique.util.tools.PageHueCache
 
 import androidx.compose.animation.core.snap
@@ -367,29 +371,38 @@ fun MediaDetailsScreen(
 
 								Spacer(modifier = Modifier.height(16.dp))
 
-								if (isPreview) {
-									// Cast, crew and similar titles arrive with the full details.
-									Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-										CircularProgressIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.primary)
+								// The containers exist from the first frame so their entrance always plays: content
+								// created mid-animation (when the details arrive) would otherwise skip it and pop in.
+								// Cast, crew and similar titles arrive with the full details.
+								Box(Modifier.staggeredEnter(DetailsStagger.TABS).fillMaxWidth()) {
+									if (isPreview) {
+										Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+											CircularProgressIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.primary)
+										}
+									} else {
+										MultipleTabsSection(
+											modifier = Modifier.fillMaxWidth(),
+											mediaType = mediaType,
+											movie = movie,
+											tvSeries = tvSeries
+										)
 									}
-								} else {
-									MultipleTabsSection(
-										modifier = Modifier.fillMaxWidth(),
-										mediaType = mediaType,
-										movie = movie,
-										tvSeries = tvSeries
-									)
+								}
 
-									Spacer(modifier = Modifier.height(16.dp))
-
-									SimilarMediaSection(
-										modifier = Modifier.fillMaxWidth(),
-										navController = navController,
-										isLoading = isLoading,
-										mediaType = mediaType,
-										movie = movie,
-										tvSeries = tvSeries
-									)
+								Box(Modifier.staggeredEnter(DetailsStagger.SIMILAR).fillMaxWidth()) {
+									if (!isPreview) {
+										Column {
+											Spacer(modifier = Modifier.height(16.dp))
+											SimilarMediaSection(
+												modifier = Modifier.fillMaxWidth(),
+												navController = navController,
+												isLoading = isLoading,
+												mediaType = mediaType,
+												movie = movie,
+												tvSeries = tvSeries
+											)
+										}
+									}
 								}
 
 								Spacer(Modifier.height(96.dp)) // room for the action bar
