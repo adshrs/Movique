@@ -32,13 +32,22 @@ class StatusBarIconsController {
 
 val LocalStatusBarIconsController = staticCompositionLocalOf { StatusBarIconsController() }
 
+/** Same mechanism for the navigation bar (gesture handle / buttons) at the bottom of the screen. */
+val LocalNavigationBarIconsController = staticCompositionLocalOf { StatusBarIconsController() }
+
 /**
  * Overrides the status bar icon color while this composable is in the composition.
  * Pass `null` to fall back to the theme's default.
  */
 @Composable
-fun OverrideStatusBarIcons(darkIcons: Boolean?) {
-	val controller = LocalStatusBarIconsController.current
+fun OverrideStatusBarIcons(darkIcons: Boolean?) = OverrideIcons(LocalStatusBarIconsController.current, darkIcons)
+
+/** Overrides the navigation bar icon color while this composable is in the composition. */
+@Composable
+fun OverrideNavigationBarIcons(darkIcons: Boolean?) = OverrideIcons(LocalNavigationBarIconsController.current, darkIcons)
+
+@Composable
+private fun OverrideIcons(controller: StatusBarIconsController, darkIcons: Boolean?) {
 	val owner = remember { Any() }
 	LaunchedEffect(controller, darkIcons) { controller.request(owner, darkIcons) }
 	DisposableEffect(controller) {

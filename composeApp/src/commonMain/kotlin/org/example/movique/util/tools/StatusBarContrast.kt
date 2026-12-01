@@ -1,5 +1,6 @@
 package org.example.movique.util.tools
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.IntSize
@@ -53,3 +54,54 @@ fun prefersDarkIcons(background: Color): Boolean {
 	val contrastWithWhite = 1.05f / (luminance + 0.05f)
 	return contrastWithBlack >= contrastWithWhite
 }
+
+/**
+ * The hue (0–360°) that best characterises [image]: colourful pixels are sorted into hue buckets,
+ * weighted towards saturated, mid-bright ones, and the strongest bucket wins. Picking a bucket
+ * instead of averaging keeps a red suit red next to a blue sky (an average would be grey-purple).
+ * Returns null for images with no real colour (black-and-white stills, very dark scenes).
+ */
+fun dominantHue(image: Image): Float? {
+	if (image.width <= 0 || image.height <= 0) return null
+	val sampleHeight = (SAMPLE_WIDTH * image.height / image.width).coerceAtLeast(1)
+	val pixels = image.toScaledArgbPixels(SAMPLE_WIDTH, sampleHeight) ?: return null
+	val bucketCount = 24
+	val weights = DoubleArray(bucketCount)
+	val hueSums = DoubleArray(bucketCount)
+	for (argb in pixels) {
+		val r = ((argb shr 16) and 0xFF) / 255f
+		val g = ((argb shr 8) and 0xFF) / 255f
+		val b = (argb and 0xFF) / 255f
+		val max = maxOf(r, g, b)
+		val min = minOf(r, g, b)
+		val chroma = max - min
+		if (max < 0.16f || chroma < 0.08f) continue // too dark or too grey to have a hue
+		val saturation = chroma / max
+		val weight = saturation * saturation * max * (1.15f - max)
+		val hue = when (max) {
+			r -> 60f * (((g - b) / chroma) % 6f)
+			g -> 60f * ((b - r) / chroma + 2f)
+			else -> 60f * ((r - g) / chroma + 4f)
+		}.let { if (it < 0f) it + 360f else it }
+		val bucket = (hue / 360f * bucketCount).toInt().coerceIn(0, bucketCount - 1)
+		weights[bucket] += weight.toDouble()
+		hueSums[bucket] += (hue * weight).toDouble()
+	}
+	val best = weights.indices.maxBy { weights[it] }
+	if (weights[best] < pixels.size * 0.004) return null
+	return (hueSums[best] / weights[best]).toFloat()
+}
+
+/**
+ * Light-theme surfaces carrying [hue]: a pale tint for the page and slightly lighter tints for
+ * cards above it, at the warm paper's lightness so text contrast stays the same.
+ */
+fun ColorScheme.tintedWith(hue: Float): ColorScheme = copy(
+	background = Color.hsl(hue, 0.30f, 0.86f),
+	surface = Color.hsl(hue, 0.28f, 0.89f),
+	surfaceContainerLow = Color.hsl(hue, 0.28f, 0.89f),
+	surfaceContainer = Color.hsl(hue, 0.26f, 0.93f),
+	surfaceContainerHigh = Color.hsl(hue, 0.24f, 0.95f),
+	surfaceContainerHighest = Color.hsl(hue, 0.22f, 0.97f),
+	surfaceVariant = Color.hsl(hue, 0.20f, 0.82f)
+)

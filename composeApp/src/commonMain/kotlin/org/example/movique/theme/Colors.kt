@@ -9,17 +9,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 
 /**
- * Light theme: a daylight version of the dark theme, built on the same cool slate / steel-blue hue
- * (not neutral greys and white). As in the dark theme, raised surfaces (cards, bars, sheets) are
- * lighter than the page, so they separate by tone, not only by their hairline border.
+ * Light theme, "ink & paper": content sits on warm paper (like a printed poster or a ticket stub),
+ * framed by the dark theme's navy chrome (see [ChromeTheme]). Accents are the dark theme's steel
+ * blue, deepened for contrast on paper; filled pills (Trailer, Save, the Movie chip) are navy.
+ * As in the dark theme, raised surfaces (cards, sheets) are lighter than the page.
  */
 @Composable
 fun moviqueLightColorScheme(): ColorScheme = remember {
 	lightColorScheme(
-		primary = hexToColor("#3E525C"), // Deep steel blue (dark theme's #90A4AE, darkened for contrast)
+		primary = hexToColor("#3E525C"), // Deep steel blue
 		onPrimary = hexToColor("#FFFFFF"),
-		primaryContainer = hexToColor("#B9C7D0"), // Steel pill (dark theme: charcoal blue)
-		onPrimaryContainer = hexToColor("#1C252C"), // Deep navy
+		primaryContainer = hexToColor("#2E3B42"), // Navy pill, matches the chrome
+		onPrimaryContainer = hexToColor("#E2E8F0"), // Light gray-blue
 
 		inversePrimary = hexToColor("#D32F2F"), // Muted red for highlights
 
@@ -33,36 +34,36 @@ fun moviqueLightColorScheme(): ColorScheme = remember {
 		tertiaryContainer = hexToColor("#B7D4D1"), // Soft pastel teal
 		onTertiaryContainer = hexToColor("#1B3634"), // Deep teal
 
-		background = hexToColor("#CFD8DE"), // Slate: the page
-		onBackground = hexToColor("#1C252C"), // Deep navy
-		surface = hexToColor("#D5DDE2"), // Light slate
-		onSurface = hexToColor("#1C252C"), // Deep navy
+		background = hexToColor("#E9E3D9"), // Warm paper: the page
+		onBackground = hexToColor("#1C252C"), // Deep navy ink
+		surface = hexToColor("#EEE9E1"),
+		onSurface = hexToColor("#1C252C"), // Deep navy ink
 
-		surfaceVariant = hexToColor("#C2CDD4"), // Steel-tinted gray
-		onSurfaceVariant = hexToColor("#435159"), // Slate gray (5.8:1 on the page)
+		surfaceVariant = hexToColor("#DDD5C9"), // Warm gray
+		onSurfaceVariant = hexToColor("#525C63"), // Slate ink (5.6:1 on the page)
 
 		surfaceTint = hexToColor("#3E525C"),
-		inverseSurface = hexToColor("#2C3338"), // Darker gray
-		inverseOnSurface = hexToColor("#DCE3E8"),
+		inverseSurface = hexToColor("#2C3338"),
+		inverseOnSurface = hexToColor("#EEE9E1"),
 
 		error = hexToColor("#B3261E"), // Muted cinematic red
 		onError = hexToColor("#FFFFFF"), // White
 		errorContainer = hexToColor("#F2B8B5"), // Soft pink-red
 		onErrorContainer = hexToColor("#410002"), // Dark red
 
-		outline = hexToColor("#6E7F88"), // Steel gray
-		outlineVariant = hexToColor("#A7B5BD"), // Light steel gray
+		outline = hexToColor("#837C72"), // Warm gray
+		outlineVariant = hexToColor("#C9C0B3"), // Light warm gray
 
 		scrim = hexToColor("#000000"), // Black overlay
 
 		// Raised surfaces step lighter than the page, mirroring the dark theme's ladder.
-		surfaceDim = hexToColor("#C6D0D7"),
-		surfaceContainerLowest = hexToColor("#C6D0D7"),
-		surfaceContainerLow = hexToColor("#D5DDE2"),
-		surfaceContainer = hexToColor("#DCE3E8"), // Cards and the top/bottom bars
-		surfaceContainerHigh = hexToColor("#E2E8EC"),
-		surfaceContainerHighest = hexToColor("#E7ECEF"),
-		surfaceBright = hexToColor("#E7ECEF"),
+		surfaceDim = hexToColor("#DED7CC"),
+		surfaceContainerLowest = hexToColor("#E1DACF"),
+		surfaceContainerLow = hexToColor("#EEE9E1"),
+		surfaceContainer = hexToColor("#F4F0EA"), // Cards
+		surfaceContainerHigh = hexToColor("#F8F5F0"),
+		surfaceContainerHighest = hexToColor("#FBF9F5"),
+		surfaceBright = hexToColor("#FBF9F5"),
 	)
 }
 
