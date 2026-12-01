@@ -2,7 +2,10 @@ package org.example.movique.di
 
 import com.russhwolf.settings.ObservableSettings
 import com.russhwolf.settings.Settings
+import org.example.movique.data.local.MoviqueDatabase
+import org.example.movique.data.local.buildMoviqueDatabase
 import org.example.movique.data.repository.TmdbRepository
+import org.example.movique.data.repository.UserLibraryRepository
 import org.example.movique.networking.TmdbClient
 import org.example.movique.networking.createHttpClient
 import org.example.movique.theme.thememode.ThemeRepository
@@ -28,8 +31,13 @@ val sharedModule = module {
 	// Provide Networking Clients
 	single { TmdbClient(get()) }
 
+	// Provide the local database (platformModule supplies the platform builder)
+	single { buildMoviqueDatabase(get()) }
+	single { get<MoviqueDatabase>().savedMediaDao() }
+
 	// Provide Repositories
 	single { TmdbRepository(get()) }
+	single { UserLibraryRepository(get()) }
 
 	// Provide ViewModels
 	viewModelOf(::HomeViewModel)
