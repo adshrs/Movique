@@ -2,6 +2,10 @@
 
 package org.example.movique.ui
 
+import org.example.movique.theme.sectionMarkerColor
+
+import org.example.movique.theme.ChromeTheme
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseInOutQuad
 import androidx.compose.animation.core.LinearEasing
@@ -166,7 +170,7 @@ fun HomeScreen(
 								modifier = Modifier
 									.size(5.dp, 18.dp)
 									.background(
-										MaterialTheme.colorScheme.primary,
+										MaterialTheme.sectionMarkerColor,
 										shape = MaterialTheme.shapes.large
 									)
 							)
@@ -263,7 +267,7 @@ fun HomeScreen(
 								modifier = Modifier
 									.size(5.dp, 18.dp)
 									.background(
-										MaterialTheme.colorScheme.primary,
+										MaterialTheme.sectionMarkerColor,
 										shape = MaterialTheme.shapes.large
 									)
 							)
@@ -360,7 +364,7 @@ fun HomeScreen(
 								modifier = Modifier
 									.size(5.dp, 18.dp)
 									.background(
-										MaterialTheme.colorScheme.primary,
+										MaterialTheme.sectionMarkerColor,
 										shape = MaterialTheme.shapes.large
 									)
 							)
@@ -455,51 +459,53 @@ fun HomeScreen(
 		}
 
 		// Top Bar
-		CenterAlignedTopAppBar(
-			modifier = Modifier
-//				.height(80.dp)
-				.background(
-					Brush.verticalGradient(
-						colors = listOf(
-							BottomAppBarDefaults.containerColor,
-							BottomAppBarDefaults.containerColor.copy(0.8f)
+		ChromeTheme(ownsStatusBar = true) {
+			CenterAlignedTopAppBar(
+				modifier = Modifier
+	//				.height(80.dp)
+					.background(
+						Brush.verticalGradient(
+							colors = listOf(
+								BottomAppBarDefaults.containerColor,
+								BottomAppBarDefaults.containerColor.copy(0.8f)
+							)
 						)
-					)
-				),
-			title = {
-				Box(
-					modifier = Modifier,
-					contentAlignment = Alignment.Center
-				) {
-					Text(
-						text = "Movique",
-						style = MaterialTheme.typography.titleLarge,
-						color = MaterialTheme.colorScheme.onSurface,
-						textAlign = TextAlign.Center
-					)
-				}
-			},
-			navigationIcon = {
-				Box(
-					modifier = Modifier
-						.fillMaxHeight(),
-					contentAlignment = Alignment.Center
-				) {
-					IconButton(onClick = { scope.launch { drawerState.open() } }) {
-						Icon(
-							imageVector = Icons.Rounded.Menu,
-							contentDescription = "Menu",
-							tint = MaterialTheme.colorScheme.onSurface
+					),
+				title = {
+					Box(
+						modifier = Modifier,
+						contentAlignment = Alignment.Center
+					) {
+						Text(
+							text = "Movique",
+							style = MaterialTheme.typography.titleLarge,
+							color = MaterialTheme.colorScheme.onSurface,
+							textAlign = TextAlign.Center
 						)
 					}
-				}
-			},
-			colors = TopAppBarDefaults.topAppBarColors(
-				containerColor = Color.Transparent,
-				titleContentColor = MaterialTheme.colorScheme.onSurface,
-				navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-				actionIconContentColor = MaterialTheme.colorScheme.onSurface
+				},
+				navigationIcon = {
+					Box(
+						modifier = Modifier
+							.fillMaxHeight(),
+						contentAlignment = Alignment.Center
+					) {
+						IconButton(onClick = { scope.launch { drawerState.open() } }) {
+							Icon(
+								imageVector = Icons.Rounded.Menu,
+								contentDescription = "Menu",
+								tint = MaterialTheme.colorScheme.onSurface
+							)
+						}
+					}
+				},
+				colors = TopAppBarDefaults.topAppBarColors(
+					containerColor = Color.Transparent,
+					titleContentColor = MaterialTheme.colorScheme.onSurface,
+					navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+					actionIconContentColor = MaterialTheme.colorScheme.onSurface
+				)
 			)
-		)
+		}
 	}
 }

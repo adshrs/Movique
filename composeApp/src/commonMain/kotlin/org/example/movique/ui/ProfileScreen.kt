@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.theme.ChromeTheme
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,64 +74,66 @@ fun ProfileScreen(navController: NavHostController, innerPadding: PaddingValues)
 		}
 
 		// Top Bar
-		TopAppBar(
-			modifier = Modifier
-//				.height(80.dp)
-				.background(
-					Brush.verticalGradient(
-						colors = listOf(
-							BottomAppBarDefaults.containerColor,
-							BottomAppBarDefaults.containerColor.copy(0.9f)
+		ChromeTheme(ownsStatusBar = true) {
+			TopAppBar(
+				modifier = Modifier
+	//				.height(80.dp)
+					.background(
+						Brush.verticalGradient(
+							colors = listOf(
+								BottomAppBarDefaults.containerColor,
+								BottomAppBarDefaults.containerColor.copy(0.9f)
+							)
 						)
-					)
-				),
-			title = {
-				Box(
-					modifier = Modifier,
-					contentAlignment = Alignment.Center
-				) {
-					Text(
-						text = "Profile",
-						style = MaterialTheme.typography.titleLarge,
-						color = MaterialTheme.colorScheme.onSurface
-					)
-				}
-			},
-			navigationIcon = {
-				Box(
-					modifier = Modifier
-						.fillMaxHeight(),
-					contentAlignment = Alignment.Center
-				) {
-					IconButton(onClick = { }) {
-						Icon(
-							imageVector = Icons.Rounded.Person,
-							contentDescription = "Profile",
-							tint = MaterialTheme.colorScheme.onSurface
+					),
+				title = {
+					Box(
+						modifier = Modifier,
+						contentAlignment = Alignment.Center
+					) {
+						Text(
+							text = "Profile",
+							style = MaterialTheme.typography.titleLarge,
+							color = MaterialTheme.colorScheme.onSurface
 						)
 					}
-				}
-			},
-			actions = {
-				Box(
-					modifier = Modifier
-						.fillMaxHeight(),
-					contentAlignment = Alignment.Center
-				) {
-					IconButton(onClick = { /* TODO: Open profile settings */ }) {
-						Icon(
-							imageVector = Icons.Rounded.MoreVert,
-							contentDescription = "Settings",
-							tint = MaterialTheme.colorScheme.onSurface
-						)
+				},
+				navigationIcon = {
+					Box(
+						modifier = Modifier
+							.fillMaxHeight(),
+						contentAlignment = Alignment.Center
+					) {
+						IconButton(onClick = { }) {
+							Icon(
+								imageVector = Icons.Rounded.Person,
+								contentDescription = "Profile",
+								tint = MaterialTheme.colorScheme.onSurface
+							)
+						}
 					}
-				}
-			},
-			colors = TopAppBarDefaults.topAppBarColors(
-				containerColor = Color.Transparent,
-				titleContentColor = MaterialTheme.colorScheme.onSurface,
-				actionIconContentColor = MaterialTheme.colorScheme.onSurface
+				},
+				actions = {
+					Box(
+						modifier = Modifier
+							.fillMaxHeight(),
+						contentAlignment = Alignment.Center
+					) {
+						IconButton(onClick = { /* TODO: Open profile settings */ }) {
+							Icon(
+								imageVector = Icons.Rounded.MoreVert,
+								contentDescription = "Settings",
+								tint = MaterialTheme.colorScheme.onSurface
+							)
+						}
+					}
+				},
+				colors = TopAppBarDefaults.topAppBarColors(
+					containerColor = Color.Transparent,
+					titleContentColor = MaterialTheme.colorScheme.onSurface,
+					actionIconContentColor = MaterialTheme.colorScheme.onSurface
+				)
 			)
-		)
+		}
 	}
 }

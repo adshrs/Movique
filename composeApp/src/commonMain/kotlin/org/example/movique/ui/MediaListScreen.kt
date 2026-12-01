@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.theme.ChromeTheme
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -235,48 +237,50 @@ fun MediaListScreen(
 		}
 
 		//Top Bar
-		TopAppBar(
-			modifier = Modifier
-//				.height(80.dp)
-				.background(
-					Brush.verticalGradient(
-						listOf(
-							BottomAppBarDefaults.containerColor,
-							BottomAppBarDefaults.containerColor.copy(0.9f)
+		ChromeTheme(ownsStatusBar = true) {
+			TopAppBar(
+				modifier = Modifier
+	//				.height(80.dp)
+					.background(
+						Brush.verticalGradient(
+							listOf(
+								BottomAppBarDefaults.containerColor,
+								BottomAppBarDefaults.containerColor.copy(0.9f)
+							)
 						)
-					)
-				),
-			title = {
-				Box(
-					modifier = Modifier,
-					contentAlignment = Alignment.Center
-				) {
-					Text(
-						text = getTitleFromCategory(category),
-						style = MaterialTheme.typography.titleLarge,
-						color = MaterialTheme.colorScheme.onSurface
-					)
-				}
-			},
-			navigationIcon = {
-				Box(
-					modifier = Modifier.fillMaxHeight(),
-					contentAlignment = Alignment.Center
-				) {
-					IconButton(onClick = { navController.popBackStack() }) {
-						Icon(
-							imageVector = Icons.Rounded.ChevronLeft,
-							contentDescription = "Back",
-							tint = MaterialTheme.colorScheme.onSurface,
-							modifier = Modifier.size(30.dp)
+					),
+				title = {
+					Box(
+						modifier = Modifier,
+						contentAlignment = Alignment.Center
+					) {
+						Text(
+							text = getTitleFromCategory(category),
+							style = MaterialTheme.typography.titleLarge,
+							color = MaterialTheme.colorScheme.onSurface
 						)
 					}
-				}
-			},
-			colors = TopAppBarDefaults.topAppBarColors(
-				containerColor = Color.Transparent
+				},
+				navigationIcon = {
+					Box(
+						modifier = Modifier.fillMaxHeight(),
+						contentAlignment = Alignment.Center
+					) {
+						IconButton(onClick = { navController.popBackStack() }) {
+							Icon(
+								imageVector = Icons.Rounded.ChevronLeft,
+								contentDescription = "Back",
+								tint = MaterialTheme.colorScheme.onSurface,
+								modifier = Modifier.size(30.dp)
+							)
+						}
+					}
+				},
+				colors = TopAppBarDefaults.topAppBarColors(
+					containerColor = Color.Transparent
+				)
 			)
-		)
+		}
 	}
 }
 

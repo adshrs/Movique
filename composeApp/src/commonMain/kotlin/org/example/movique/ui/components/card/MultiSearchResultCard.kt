@@ -1,5 +1,7 @@
 package org.example.movique.ui.components.card
 
+import org.example.movique.theme.lightCardShadow
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandHorizontally
@@ -76,6 +78,7 @@ fun MultiSearchResultCard(
 		OutlinedCard(
 			modifier = Modifier
 				.weight(1f)
+				.lightCardShadow(CardDefaults.outlinedShape)
 				.clickable(
 					indication = null,
 					interactionSource = null,

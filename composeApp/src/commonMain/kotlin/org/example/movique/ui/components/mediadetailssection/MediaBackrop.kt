@@ -41,6 +41,7 @@ import org.example.movique.theme.OverrideStatusBarIcons
 import org.example.movique.util.tools.averageColorUnderStatusBar
 import org.example.movique.util.tools.cinematicGradientAlpha
 import org.example.movique.util.tools.prefersDarkIcons
+import org.example.movique.util.tools.dominantHue
 import org.example.movique.util.tools.smoothCinematicVerticalGradientBrush
 
 // Shared by the fixed overlay here and the scrolling overlay in MediaDetailsScreen, so the status bar
@@ -78,7 +79,8 @@ fun MediaBackdrop(
 	movie: MovieDetailsResponseModel?,
 	tvSeries: TvSeriesDetailsResponseModel?,
 	scrollOffset: () -> Int,
-	topBarVisible: Boolean
+	topBarVisible: Boolean,
+	onDominantHue: (Float?) -> Unit = {}
 ) {
 	val backdropPath = when (mediaType) {
 		"movie" -> movie?.backdropPath
@@ -92,6 +94,12 @@ fun MediaBackdrop(
 	var containerSize by remember { mutableStateOf(IntSize.Zero) }
 	var loadedImage by remember(backdropPath) { mutableStateOf<Image?>(null) }
 	var colorUnderStatusBar by remember(backdropPath) { mutableStateOf<Color?>(null) }
+
+	// The backdrop's characteristic hue, for the light theme's tinted page.
+	LaunchedEffect(loadedImage) {
+		val image = loadedImage ?: return@LaunchedEffect
+		onDominantHue(withContext(Dispatchers.Default) { dominantHue(image) })
+	}
 
 	LaunchedEffect(loadedImage, containerSize, statusBarPx) {
 		val image = loadedImage ?: return@LaunchedEffect

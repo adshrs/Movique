@@ -1,5 +1,7 @@
 package org.example.movique.ui.components.card
 
+import org.example.movique.theme.lightCardShadow
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
@@ -72,6 +74,7 @@ fun MediaCard(
 		modifier = if (fixedWidth)
 			Modifier
 				.width(120.dp)
+				.lightCardShadow(RoundedCornerShape(12.dp))
 				.clip(RoundedCornerShape(12.dp))
 				.border(
 					border = BorderStroke(
@@ -82,6 +85,7 @@ fun MediaCard(
 				)
 		else
 			Modifier
+				.lightCardShadow(RoundedCornerShape(12.dp))
 				.clip(RoundedCornerShape(12.dp))
 				.border(
 					border = BorderStroke(

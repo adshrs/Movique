@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.theme.ChromeTheme
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -261,33 +263,35 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 		}
 
 		// Top Bar
-		CenterAlignedTopAppBar(
-			modifier = Modifier
-//				.height(96.dp)
-				.background(
-					Brush.verticalGradient(
-						colors = listOf(
-							MaterialTheme.colorScheme.background,
-							MaterialTheme.colorScheme.background.copy(0.8f)
+		ChromeTheme(ownsStatusBar = true) {
+			CenterAlignedTopAppBar(
+				modifier = Modifier
+	//				.height(96.dp)
+					.background(
+						Brush.verticalGradient(
+							colors = listOf(
+								MaterialTheme.colorScheme.background,
+								MaterialTheme.colorScheme.background.copy(0.8f)
+							)
 						)
-					)
-				),
-			title = {
-				Box(
-					modifier = Modifier.padding(end = 16.dp).padding(top = 4.dp),
-					contentAlignment = Alignment.Center
-				) {
-					CustomSearchBar(
-						query = query,
-						onQueryChange = { query = it },
-						onSearch = { searchViewModel.fetchMultiSearchResults(it) },
-						placeholder = "Search movies & TV series..."
-					)
-				}
-			},
-			colors = TopAppBarDefaults.topAppBarColors(
-				containerColor = Color.Transparent,
+					),
+				title = {
+					Box(
+						modifier = Modifier.padding(end = 16.dp).padding(top = 4.dp),
+						contentAlignment = Alignment.Center
+					) {
+						CustomSearchBar(
+							query = query,
+							onQueryChange = { query = it },
+							onSearch = { searchViewModel.fetchMultiSearchResults(it) },
+							placeholder = "Search movies & TV series..."
+						)
+					}
+				},
+				colors = TopAppBarDefaults.topAppBarColors(
+					containerColor = Color.Transparent,
+				)
 			)
-		)
+		}
 	}
 }
