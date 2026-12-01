@@ -33,7 +33,7 @@ fun moviqueLightColorScheme(): ColorScheme = remember {
 		tertiaryContainer = hexToColor("#B7D4D1"), // Soft pastel teal
 		onTertiaryContainer = hexToColor("#1B3634"), // Deep teal
 
-		background = hexToColor("#D6DEE3"), // Slate: the page
+		background = hexToColor("#DEE5E9"), // Slate: the page
 		onBackground = hexToColor("#1C252C"), // Deep navy
 		surface = hexToColor("#D5DDE2"), // Light slate
 		onSurface = hexToColor("#1C252C"), // Deep navy
@@ -59,10 +59,10 @@ fun moviqueLightColorScheme(): ColorScheme = remember {
 		surfaceDim = hexToColor("#C6D0D7"),
 		surfaceContainerLowest = hexToColor("#C6D0D7"),
 		surfaceContainerLow = hexToColor("#D5DDE2"),
-		surfaceContainer = hexToColor("#E2E8EC"), // Cards (kept one step lighter than the page)
-		surfaceContainerHigh = hexToColor("#E7ECEF"),
-		surfaceContainerHighest = hexToColor("#ECF0F3"),
-		surfaceBright = hexToColor("#ECF0F3"),
+		surfaceContainer = hexToColor("#E9EEF1"), // Cards (kept one step lighter than the page)
+		surfaceContainerHigh = hexToColor("#EEF2F4"),
+		surfaceContainerHighest = hexToColor("#F2F5F7"),
+		surfaceBright = hexToColor("#F2F5F7"),
 	)
 }
 
