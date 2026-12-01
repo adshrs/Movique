@@ -28,7 +28,7 @@ fun MediaTypeBadge(
 				MaterialTheme.colorScheme.tertiary.copy(0.9f),
 		contentColor =
 			if (mediaType == "movie")
-				Color.White.copy(0.9f)
+				MaterialTheme.colorScheme.onPrimaryContainer // light on the dark pill, navy on the light one
 			else
 				Color.White.copy(0.9f)
 	) {
