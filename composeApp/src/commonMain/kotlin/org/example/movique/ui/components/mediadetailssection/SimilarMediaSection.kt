@@ -1,5 +1,7 @@
 package org.example.movique.ui.components.mediadetailssection
 
+import org.example.movique.ui.components.hero.heroPosterKey
+
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -162,6 +164,7 @@ fun SimilarMediaSection(
 							else -> null
 						},
 						isActive = activeCardId == cardId,
+						heroKey = heroPosterKey("similar_${movie?.id ?: tvSeries?.id}", mediaType, item.id),
 						onCardClick = { clicked ->
 							activeCardId = if (activeCardId == clicked) null else clicked
 						},
@@ -170,7 +173,10 @@ fun SimilarMediaSection(
 							navController.navigate(
 								MediaDetailsScreen(
 									mediaId = item.id ?: 0,
-									mediaType = mediaType
+									mediaType = mediaType,
+									posterPath = item.posterPath,
+									backdropPath = item.backdropPath,
+									heroKey = heroPosterKey("similar_${movie?.id ?: tvSeries?.id}", mediaType, item.id)
 								)
 							)
 						}

@@ -1,5 +1,9 @@
 package org.example.movique.ui.components.mediadetailssection
 
+import org.example.movique.ui.components.hero.heroPoster
+
+import androidx.compose.ui.draw.alpha
+
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -105,13 +109,18 @@ fun MediaMainInfoSection(
 	movie: MovieDetailsResponseModel?,
 	tvSeries: TvSeriesDetailsResponseModel?,
 	retrieveTitleTopPx: (Float) -> Unit,
-	onTrailerClick: () -> Unit
+	onTrailerClick: () -> Unit,
+	preview: Boolean = false,
+	heroKey: String? = null
 ) {
+	// In preview (details still loading) only the poster shows, so it can fly in from the card;
+	// the rest keeps its space and fades in once the details arrive.
+	val revealAlpha by animateFloatAsState(if (preview) 0f else 1f, tween(durationMillis = 250), label = "reveal")
 	Column(
 		modifier = modifier
 	) {
 		Card(
-			modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+			modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).alpha(revealAlpha),
 			shape = MaterialTheme.shapes.large,
 			colors = CardDefaults.cardColors(
 				containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(0.4f),
@@ -224,6 +233,7 @@ fun MediaMainInfoSection(
 				) {
 					Box(
 						modifier = Modifier
+							.heroPoster(heroKey)
 							.fillMaxWidth()
 							.aspectRatio(2f / 3f)
 							.background(MaterialTheme.colorScheme.surfaceVariant),
@@ -269,7 +279,8 @@ fun MediaMainInfoSection(
 
 				Button(
 					onClick = { onTrailerClick() },
-					modifier = Modifier.width(112.dp).height(28.dp),
+					enabled = !preview,
+					modifier = Modifier.width(112.dp).height(28.dp).alpha(revealAlpha),
 					contentPadding = PaddingValues(0.dp),
 					colors = ButtonDefaults.buttonColors(
 						containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -293,7 +304,7 @@ fun MediaMainInfoSection(
 
 			// Main Info
 			Column(
-				modifier = Modifier.weight(1f),
+				modifier = Modifier.weight(1f).alpha(revealAlpha),
 				verticalArrangement = Arrangement.spacedBy(4.dp)
 			) {
 				val title = when (mediaType) {
@@ -398,7 +409,7 @@ fun MediaMainInfoSection(
 
 		// Tagline & Overview
 		Column(
-			modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)
+			modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp).alpha(revealAlpha)
 		) {
 			val tagline = when (mediaType) {
 				"movie" -> movie?.tagline

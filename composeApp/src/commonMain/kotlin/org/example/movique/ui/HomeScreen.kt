@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.ui.components.hero.heroPosterKey
+
 import org.example.movique.theme.logoBrush
 
 import org.example.movique.theme.barColor
@@ -232,6 +234,7 @@ fun HomeScreen(
 										voteAverage = item.voteAverage,
 										releaseDate = item.releaseDate,
 										isActive = activeCardId == cardId,
+										heroKey = heroPosterKey("home_movies", "movie", item.id),
 										onCardClick = { clicked ->
 											activeCardId = if (activeCardId == clicked) null else clicked
 										},
@@ -240,7 +243,10 @@ fun HomeScreen(
 											navController.navigate(
 												MediaDetailsScreen(
 													mediaId = item.id ?: 0,
-													mediaType = "movie"
+													mediaType = "movie",
+													posterPath = item.posterPath,
+													backdropPath = item.backdropPath,
+													heroKey = heroPosterKey("home_movies", "movie", item.id)
 												)
 											)
 										}
@@ -329,6 +335,7 @@ fun HomeScreen(
 										voteAverage = item.voteAverage,
 										releaseDate = item.firstAirDate,
 										isActive = activeCardId == cardId,
+										heroKey = heroPosterKey("home_tv", "tv", item.id),
 										onCardClick = { clicked ->
 											activeCardId = if (activeCardId == clicked) null else clicked
 										},
@@ -337,7 +344,10 @@ fun HomeScreen(
 											navController.navigate(
 												MediaDetailsScreen(
 													mediaId = item.id,
-													mediaType = "tv"
+													mediaType = "tv",
+													posterPath = item.posterPath,
+													backdropPath = item.backdropPath,
+													heroKey = heroPosterKey("home_tv", "tv", item.id)
 												)
 											)
 										}
@@ -428,6 +438,7 @@ fun HomeScreen(
 										voteAverage = item.voteAverage,
 										releaseDate = if (mediaType == "movie") item.releaseDate else item.firstAirDate,
 										isActive = activeCardId == cardId,
+										heroKey = heroPosterKey("home_trending", item.mediaType, item.id),
 										onCardClick = { clicked ->
 											activeCardId = if (activeCardId == clicked) null else clicked
 										},
@@ -436,7 +447,10 @@ fun HomeScreen(
 											navController.navigate(
 												MediaDetailsScreen(
 													mediaId = item.id,
-													mediaType = item.mediaType ?: "movie"
+													mediaType = item.mediaType ?: "movie",
+													posterPath = item.posterPath,
+													backdropPath = item.backdropPath,
+													heroKey = heroPosterKey("home_trending", item.mediaType, item.id)
 												)
 											)
 										}

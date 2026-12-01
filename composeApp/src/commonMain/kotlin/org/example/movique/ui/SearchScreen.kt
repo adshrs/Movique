@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.ui.components.hero.heroPosterKey
+
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -212,6 +214,7 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 									cardId = cardId,
 									result = item,
 									isActive = activeCardId == cardId,
+									heroKey = heroPosterKey("search", item.mediaType, item.id),
 									onCardClick = { clicked ->
 										activeCardId = if (activeCardId == clicked) null else clicked
 									},
@@ -220,7 +223,10 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 										navController.navigate(
 											MediaDetailsScreen(
 												mediaId = item.id,
-												mediaType = item.mediaType ?: "movie"
+												mediaType = item.mediaType ?: "movie",
+												posterPath = item.posterPath,
+												backdropPath = item.backdropPath,
+												heroKey = heroPosterKey("search", item.mediaType, item.id)
 											)
 										)
 									}

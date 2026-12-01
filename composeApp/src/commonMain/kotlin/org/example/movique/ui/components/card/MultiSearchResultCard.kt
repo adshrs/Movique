@@ -1,5 +1,7 @@
 package org.example.movique.ui.components.card
 
+import org.example.movique.ui.components.hero.heroPoster
+
 import org.example.movique.theme.lightCardShadow
 
 import androidx.compose.animation.AnimatedVisibility
@@ -64,6 +66,7 @@ import kotlin.math.round
 fun MultiSearchResultCard(
 	cardId: Int,
 	result: MultiSearchResponseModel.MultiResult,
+	heroKey: String? = null,
 	isActive: Boolean = false,
 	onCardClick: (Int?) -> Unit = {},
 	onAddActionClick: () -> Unit = {},
@@ -101,6 +104,7 @@ fun MultiSearchResultCard(
 				Box(
 					modifier = Modifier
 						.padding(6.dp)
+						.heroPoster(heroKey)
 						.width(64.dp)
 						.aspectRatio(2f / 3f)
 						.background(
