@@ -12,6 +12,7 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import org.example.movique.ui.components.hero.HERO_DURATION_MS
+import org.example.movique.ui.components.hero.HeroEasing
 import org.example.movique.ui.components.hero.LocalNavAnimatedVisibilityScope
 import org.example.movique.ui.components.hero.LocalSharedTransitionScope
 
@@ -183,12 +184,12 @@ private fun MoviqueAppContent(
 						// Details fades in over the previous screen while its poster flies in from the card;
 						// going back (button or predictive swipe) fades it out while the poster flies back.
 						// Every other navigation stays instant.
-						enterTransition = { if (targetState.isDetails()) fadeIn(tween(HERO_DURATION_MS)) else EnterTransition.None },
+						enterTransition = { if (targetState.isDetails()) fadeIn(tween(HERO_DURATION_MS * 2 / 3, easing = HeroEasing)) else EnterTransition.None },
 						exitTransition = { ExitTransition.None },
 						popEnterTransition = { EnterTransition.None },
-						popExitTransition = { if (initialState.isDetails()) fadeOut(tween(HERO_DURATION_MS)) else ExitTransition.None },
+						popExitTransition = { if (initialState.isDetails()) fadeOut(tween(HERO_DURATION_MS, easing = HeroEasing)) else ExitTransition.None },
 						predictivePopEnterTransition = { EnterTransition.None },
-						predictivePopExitTransition = { if (initialState.isDetails()) fadeOut(tween(HERO_DURATION_MS)) else ExitTransition.None }
+						predictivePopExitTransition = { if (initialState.isDetails()) fadeOut(tween(HERO_DURATION_MS, easing = HeroEasing)) else ExitTransition.None }
 					) {
 						heroComposable<MediaDetailsScreen> {
 							val args = it.toRoute<MediaDetailsScreen>()
