@@ -48,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,10 +57,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -79,6 +78,7 @@ import org.example.movique.data.local.MediaSummary
 import org.example.movique.data.local.MediaType
 import org.example.movique.data.local.SavedMedia
 import org.example.movique.theme.extraColors
+import org.example.movique.util.tools.rememberStepHaptics
 import org.example.movique.viewmodel.formatRating
 import kotlin.math.ceil
 import kotlin.math.round
@@ -115,6 +115,7 @@ fun RatingSheet(
 	onDismiss: () -> Unit
 ) {
 	val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+	val haptics = rememberStepHaptics()
 	val scope = rememberCoroutineScope()
 	val currentRating = saved?.userRating
 	var rating by remember { mutableFloatStateOf(currentRating ?: 0f) }
@@ -172,7 +173,7 @@ fun RatingSheet(
 					) { Text("Remove", style = MaterialTheme.typography.labelLarge) }
 				}
 				Button(
-					onClick = { close { onSave(rating) } },
+					onClick = { haptics.confirm(); close { onSave(rating) } },
 					enabled = rating > 0f && rating != currentRating,
 					modifier = Modifier.weight(if (currentRating != null) 2f else 1f).height(48.dp),
 					contentPadding = PaddingValues(horizontal = 16.dp),
@@ -324,21 +325,17 @@ private fun RulesHint(saved: SavedMedia?, rating: Float, currentRating: Float?) 
 
 @Composable
 private fun StarPicker(rating: Float, onRatingChange: (Float) -> Unit) {
-	val haptics = LocalHapticFeedback.current
+	val haptics = rememberStepHaptics()
 	val gold = MaterialTheme.extraColors.ratingGold
 	val empty = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+	// The gesture handlers below are created once, so they read these instead of stale captures.
+	val currentRating by rememberUpdatedState(rating)
+	val currentOnChange by rememberUpdatedState(onRatingChange)
 
 	// x position across the whole row -> rating, rounded up to the next half star.
 	fun ratingAt(x: Float, width: Int): Float {
 		val raw = (x / width * STAR_COUNT).coerceIn(0f, STAR_COUNT.toFloat())
 		return (ceil(raw * 2) / 2).coerceIn(0.5f, STAR_COUNT.toFloat())
-	}
-
-	fun update(new: Float) {
-		if (new != rating) {
-			haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-			onRatingChange(new)
-		}
 	}
 
 	Row(
@@ -348,13 +345,29 @@ private fun StarPicker(rating: Float, onRatingChange: (Float) -> Unit) {
 				// Screen-reader users adjust the rating with swipe up/down.
 				progressBarRangeInfo = ProgressBarRangeInfo(rating, 0f..STAR_COUNT.toFloat(), steps = STAR_COUNT * 2 - 1)
 				setProgress { value ->
-					update((round(value * 2) / 2).coerceIn(0.5f, STAR_COUNT.toFloat()))
+					val new = (round(value * 2) / 2).coerceIn(0.5f, STAR_COUNT.toFloat())
+					if (new != currentRating) { haptics.tick(); currentOnChange(new) }
 					true
 				}
 			}
-			.pointerInput(Unit) { detectTapGestures { update(ratingAt(it.x, size.width)) } }
+			// Tap: one firm click, even when re-tapping the same value (confirms the touch landed).
 			.pointerInput(Unit) {
-				detectHorizontalDragGestures { change, _ -> update(ratingAt(change.position.x, size.width)) }
+				detectTapGestures {
+					haptics.click()
+					currentOnChange(ratingAt(it.x, size.width))
+				}
+			}
+			// Slide: a light tick each time the rating crosses a half star, like a picker's detents.
+			.pointerInput(Unit) {
+				detectHorizontalDragGestures(
+					onDragStart = { offset ->
+						val new = ratingAt(offset.x, size.width)
+						if (new != currentRating) { haptics.tick(); currentOnChange(new) }
+					}
+				) { change, _ ->
+					val new = ratingAt(change.position.x, size.width)
+					if (new != currentRating) { haptics.tick(); currentOnChange(new) }
+				}
 			},
 		horizontalArrangement = Arrangement.spacedBy(StarGap)
 	) {

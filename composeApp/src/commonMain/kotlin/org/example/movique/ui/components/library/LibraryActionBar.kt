@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.example.movique.data.local.SavedMedia
+import org.example.movique.theme.extraColors
 import org.example.movique.viewmodel.formatRating
 
 /**
@@ -105,6 +107,7 @@ fun LibraryActionBar(
 				activeIcon = Icons.Rounded.Star,
 				inactiveIcon = Icons.Rounded.StarOutline,
 				iconSize = 32.dp,
+				activeColor = MaterialTheme.extraColors.ratingGold, // matches the ★ ratings on cards
 				label = rating?.let { "${formatRating(it)} / 5" } ?: "Rate",
 				description = rating?.let { "Your rating: ${formatRating(it)} of 5. Change rating" } ?: "Rate",
 				toggles = false,
@@ -132,7 +135,8 @@ private fun LibraryAction(
 	label: String,
 	description: String,
 	onClick: () -> Unit,
-	toggles: Boolean = true
+	toggles: Boolean = true,
+	activeColor: Color = MaterialTheme.colorScheme.primary
 ) {
 	val haptics = LocalHapticFeedback.current
 	Column(
@@ -172,7 +176,7 @@ private fun LibraryAction(
 					imageVector = if (isActive) activeIcon else inactiveIcon,
 					contentDescription = description,
 					modifier = Modifier.size(iconSize),
-					tint = MaterialTheme.colorScheme.primary
+					tint = if (isActive) activeColor else MaterialTheme.colorScheme.primary
 				)
 			}
 		}
@@ -181,7 +185,7 @@ private fun LibraryAction(
 			text = label,
 			style = MaterialTheme.typography.labelSmall,
 			fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-			color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+			color = if (active) activeColor else MaterialTheme.colorScheme.onSurfaceVariant,
 			maxLines = 1
 		)
 	}
