@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.theme.logoBrush
+
 import org.example.movique.theme.barColor
 
 
@@ -476,8 +478,7 @@ fun HomeScreen(
 				) {
 					Text(
 						text = "Movique",
-						style = MaterialTheme.typography.titleLarge,
-						color = MaterialTheme.colorScheme.onSurface,
+						style = MaterialTheme.typography.titleLarge.copy(brush = MaterialTheme.logoBrush),
 						textAlign = TextAlign.Center
 					)
 				}
