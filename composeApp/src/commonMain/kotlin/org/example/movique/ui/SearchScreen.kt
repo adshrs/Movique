@@ -182,7 +182,8 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 							ErrorState(
 								error = (state as Result.Error).error,
 								onRetry = { searchViewModel.fetchMultiSearchResults(query) },
-								modifier = Modifier.fillParentMaxHeight(0.7f)
+								// Fixed height right under the search bar: stays visible above the keyboard and bottom bar.
+								modifier = Modifier.fillMaxWidth().height(300.dp)
 							)
 						}
 					}
