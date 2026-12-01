@@ -2,10 +2,17 @@ package org.example.movique
 
 import kotlinx.serialization.Serializable
 
+/**
+ * [posterPath], [backdropPath] and [heroKey] come from the card that was tapped: they let the details
+ * screen draw its header immediately (before the full details load) so the poster can fly in.
+ */
 @Serializable
 data class MediaDetailsScreen(
 	val mediaId: Int,
-	val mediaType: String
+	val mediaType: String,
+	val posterPath: String? = null,
+	val backdropPath: String? = null,
+	val heroKey: String? = null
 )
 
 @Serializable

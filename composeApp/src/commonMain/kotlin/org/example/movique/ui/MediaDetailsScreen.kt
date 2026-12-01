@@ -138,14 +138,29 @@ import org.koin.compose.viewmodel.koinViewModel
 fun MediaDetailsScreen(
 	navController: NavHostController,
 	mediaId: Int,
-	mediaType: String
+	mediaType: String,
+	previewPosterPath: String? = null,
+	previewBackdropPath: String? = null,
+	heroKey: String? = null
 ) {
 	val mediaDetailsViewModel = koinViewModel<MediaDetailsViewModel>()
 	val isLoading by mediaDetailsViewModel.isLoading.collectAsState()
 	val getMovieDetails = mediaDetailsViewModel.getMovieDetails.collectAsState()
 	val getTvSeriesDetails = mediaDetailsViewModel.getTvSeriesDetails.collectAsState()
-	val movie = (getMovieDetails.value as? Result.Success)?.data
-	val tvSeries = (getTvSeriesDetails.value as? Result.Success)?.data
+	val loadedMovie = (getMovieDetails.value as? Result.Success)?.data
+	val loadedTvSeries = (getTvSeriesDetails.value as? Result.Success)?.data
+	// What the tapped card already knew (poster, backdrop): shown until the full details arrive, so
+	// the header appears at once and the poster can fly in from the card.
+	val hasPreview = previewPosterPath != null || previewBackdropPath != null
+	val previewMovie = remember(mediaId, previewPosterPath, previewBackdropPath) {
+		MovieDetailsResponseModel(id = mediaId, posterPath = previewPosterPath, backdropPath = previewBackdropPath)
+	}
+	val previewTvSeries = remember(mediaId, previewPosterPath, previewBackdropPath) {
+		TvSeriesDetailsResponseModel(id = mediaId, posterPath = previewPosterPath, backdropPath = previewBackdropPath)
+	}
+	val isPreview = if (mediaType == "tv") loadedTvSeries == null else loadedMovie == null
+	val movie = loadedMovie ?: previewMovie.takeIf { hasPreview && mediaType != "tv" }
+	val tvSeries = loadedTvSeries ?: previewTvSeries.takeIf { hasPreview && mediaType == "tv" }
 	val listState = rememberScrollState()
 	val isScrolling = listState.isScrollInProgress
 	val scope = rememberCoroutineScope()
@@ -163,8 +178,8 @@ fun MediaDetailsScreen(
 
 	// User library: saved state from Room, and snackbars ("Added to Watchlist", with Undo)
 	val savedMedia by mediaDetailsViewModel.savedMedia.collectAsStateWithLifecycle()
-	val mediaSummary = remember(movie, tvSeries, mediaType) {
-		if (mediaType == MediaType.TV) tvSeries?.toMediaSummary() else movie?.toMediaSummary()
+	val mediaSummary = remember(loadedMovie, loadedTvSeries, mediaType) {
+		if (mediaType == MediaType.TV) loadedTvSeries?.toMediaSummary() else loadedMovie?.toMediaSummary()
 	}
 	val snackbarHostState = remember { SnackbarHostState() }
 
@@ -202,13 +217,13 @@ fun MediaDetailsScreen(
 	LaunchedEffect(mediaType) {
 		when (mediaType) {
 			"movie" -> {
-				if (movie?.id != mediaId) {
+				if (loadedMovie?.id != mediaId) {
 					mediaDetailsViewModel.fetchMovieDetails(mediaId)
 				}
 			}
 
 			"tv" -> {
-				if (tvSeries?.id != mediaId) {
+				if (loadedTvSeries?.id != mediaId) {
 					mediaDetailsViewModel.fetchTvSeriesDetails(mediaId)
 				}
 			}
@@ -255,7 +270,7 @@ fun MediaDetailsScreen(
 					)
 				}
 				DetailsBackBar(onBack = { navController.popBackStack() })
-			} else if (isLoading || detailsResult == null) {
+			} else if ((isLoading || detailsResult == null) && !hasPreview) {
 				// Loading Indicator
 				Scaffold(
 					modifier = Modifier.fillMaxSize()
@@ -324,28 +339,37 @@ fun MediaDetailsScreen(
 									movie = movie,
 									tvSeries = tvSeries,
 									retrieveTitleTopPx = { titleTopPx = it },
-									onTrailerClick = { showTrailerPlayer = true }
+									onTrailerClick = { showTrailerPlayer = true },
+									preview = isPreview,
+									heroKey = heroKey
 								)
 
 								Spacer(modifier = Modifier.height(16.dp))
 
-								MultipleTabsSection(
-									modifier = Modifier.fillMaxWidth(),
-									mediaType = mediaType,
-									movie = movie,
-									tvSeries = tvSeries
-								)
+								if (isPreview) {
+									// Cast, crew and similar titles arrive with the full details.
+									Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+										CircularProgressIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.primary)
+									}
+								} else {
+									MultipleTabsSection(
+										modifier = Modifier.fillMaxWidth(),
+										mediaType = mediaType,
+										movie = movie,
+										tvSeries = tvSeries
+									)
 
-								Spacer(modifier = Modifier.height(16.dp))
+									Spacer(modifier = Modifier.height(16.dp))
 
-								SimilarMediaSection(
-									modifier = Modifier.fillMaxWidth(),
-									navController = navController,
-									isLoading = isLoading,
-									mediaType = mediaType,
-									movie = movie,
-									tvSeries = tvSeries
-								)
+									SimilarMediaSection(
+										modifier = Modifier.fillMaxWidth(),
+										navController = navController,
+										isLoading = isLoading,
+										mediaType = mediaType,
+										movie = movie,
+										tvSeries = tvSeries
+									)
+								}
 
 								Spacer(Modifier.height(96.dp)) // room for the action bar
 								Spacer(modifier = Modifier.padding(WindowInsets.navigationBars.asPaddingValues()))
@@ -359,7 +383,7 @@ fun MediaDetailsScreen(
 								.padding(WindowInsets.navigationBars.asPaddingValues())
 						) {
 							AnimatedVisibility(
-								visible = !isScrolling,
+								visible = !isScrolling && !isPreview,
 								enter = fadeIn() + slideInVertically(
 									initialOffsetY = { 120 },
 								),

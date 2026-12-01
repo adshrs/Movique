@@ -1,5 +1,7 @@
 package org.example.movique.ui.components.card
 
+import org.example.movique.ui.components.hero.heroPoster
+
 import org.example.movique.theme.lightCardShadow
 
 import androidx.compose.animation.AnimatedVisibility
@@ -66,6 +68,7 @@ fun MediaCard(
 	voteAverage: Double?,
 	releaseDate: String?,
 	isActive: Boolean = false,
+	heroKey: String? = null,
 	onCardClick: (Int?) -> Unit = {},
 	onAddActionClick: () -> Unit = {},
 	onDetailActionClick: () -> Unit = {}
@@ -123,6 +126,7 @@ fun MediaCard(
 			Column {
 				Box(
 					modifier = Modifier
+						.heroPoster(heroKey)
 						.fillMaxWidth()
 						.aspectRatio(2f / 3f)
 						.background(MaterialTheme.colorScheme.surfaceVariant),

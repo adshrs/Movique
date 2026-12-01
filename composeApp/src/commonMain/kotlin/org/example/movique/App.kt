@@ -2,6 +2,19 @@
 
 package org.example.movique
 
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraphBuilder
+import org.example.movique.ui.components.hero.HERO_DURATION_MS
+import org.example.movique.ui.components.hero.LocalNavAnimatedVisibilityScope
+import org.example.movique.ui.components.hero.LocalSharedTransitionScope
+
 import org.example.movique.theme.barColor
 
 import androidx.compose.animation.EnterTransition
@@ -162,28 +175,42 @@ private fun MoviqueAppContent(
 		Box(
 			modifier = Modifier.fillMaxSize()
 		) {
-			NavHost(
-				navController = navController,
-				startDestination = HomeScreen,
-				enterTransition = { EnterTransition.None },
-				exitTransition = { ExitTransition.None },
-				popEnterTransition = { EnterTransition.None },
-				popExitTransition = { ExitTransition.None }
-			) {
-				composable<MediaDetailsScreen> {
-					val args = it.toRoute<MediaDetailsScreen>()
-					MediaDetailsScreen(navController, args.mediaId, args.mediaType)
+			SharedTransitionLayout(Modifier.fillMaxSize()) {
+				CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+					NavHost(
+						navController = navController,
+						startDestination = HomeScreen,
+						// Details fades in over the previous screen while its poster flies in from the card;
+						// going back (button or predictive swipe) fades it out while the poster flies back.
+						// Every other navigation stays instant.
+						enterTransition = { if (targetState.isDetails()) fadeIn(tween(HERO_DURATION_MS)) else EnterTransition.None },
+						exitTransition = { ExitTransition.None },
+						popEnterTransition = { EnterTransition.None },
+						popExitTransition = { if (initialState.isDetails()) fadeOut(tween(HERO_DURATION_MS)) else ExitTransition.None },
+						predictivePopEnterTransition = { EnterTransition.None },
+						predictivePopExitTransition = { if (initialState.isDetails()) fadeOut(tween(HERO_DURATION_MS)) else ExitTransition.None }
+					) {
+						heroComposable<MediaDetailsScreen> {
+							val args = it.toRoute<MediaDetailsScreen>()
+							MediaDetailsScreen(
+								navController, args.mediaId, args.mediaType,
+								previewPosterPath = args.posterPath,
+								previewBackdropPath = args.backdropPath,
+								heroKey = args.heroKey
+							)
+						}
+						heroComposable<MediaListScreen> {
+							val args = it.toRoute<MediaListScreen>()
+							MediaListScreen(navController, args.category)
+						}
+						heroComposable<SplashScreen> { SplashScreen(navController) }
+						heroComposable<HomeScreen> { HomeScreen(navController, PaddingValues(), drawerState) }
+						heroComposable<SearchScreen> { SearchScreen(navController, PaddingValues()) }
+						heroComposable<FavoritesScreen> { FavoritesScreen(navController, PaddingValues()) }
+						heroComposable<ProfileScreen> { ProfileScreen(navController, PaddingValues()) }
+						heroComposable<SettingsScreen> { SettingsScreen(navController, PaddingValues()) }
+					}
 				}
-				composable<MediaListScreen> {
-					val args = it.toRoute<MediaListScreen>()
-					MediaListScreen(navController, args.category)
-				}
-				composable<SplashScreen> { SplashScreen(navController) }
-				composable<HomeScreen> { HomeScreen(navController, PaddingValues(), drawerState) }
-				composable<SearchScreen> { SearchScreen(navController, PaddingValues()) }
-				composable<FavoritesScreen> { FavoritesScreen(navController, PaddingValues()) }
-				composable<ProfileScreen> { ProfileScreen(navController, PaddingValues()) }
-				composable<SettingsScreen> { SettingsScreen(navController, PaddingValues()) }
 			}
 			if (showBottomBar) {
 				Box(
@@ -457,5 +484,16 @@ private fun MoviqueModalDrawerSheet(
 					.height(48.dp)
 			)
 		}
+	}
+}
+
+private fun NavBackStackEntry.isDetails(): Boolean = destination.hasRoute<MediaDetailsScreen>()
+
+/** A NavHost destination that exposes its enter/exit animation scope for hero transitions. */
+private inline fun <reified T : Any> NavGraphBuilder.heroComposable(
+	noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit
+) {
+	composable<T> { entry ->
+		CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) { content(entry) }
 	}
 }

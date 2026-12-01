@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.ui.components.hero.heroPosterKey
+
 import org.example.movique.theme.barColor
 
 import androidx.compose.foundation.background
@@ -128,12 +130,12 @@ fun MediaListScreen(
 	val mediaItems = when (category) {
 		"popular_movies" ->
 			(getPopularMovies.value as? Result.Success)?.data?.results?.map {
-				MediaItem(it.id, it.title, it.posterPath, it.voteAverage, it.releaseDate, "movie")
+				MediaItem(it.id, it.title, it.posterPath, it.voteAverage, it.releaseDate, "movie", it.backdropPath)
 			} ?: emptyList()
 
 		"popular_tv" ->
 			(getPopularTvShows.value as? Result.Success)?.data?.results?.map {
-				MediaItem(it.id, it.name, it.posterPath, it.voteAverage, it.firstAirDate, "tv")
+				MediaItem(it.id, it.name, it.posterPath, it.voteAverage, it.firstAirDate, "tv", it.backdropPath)
 			} ?: emptyList()
 
 		"trending_this_week" ->
@@ -144,7 +146,8 @@ fun MediaListScreen(
 					it.posterPath,
 					it.voteAverage,
 					it.releaseDate ?: it.firstAirDate,
-					it.mediaType
+					it.mediaType,
+					it.backdropPath
 				)
 			} ?: emptyList()
 
@@ -194,6 +197,7 @@ fun MediaListScreen(
 						voteAverage = item.voteAverage,
 						releaseDate = item.releaseDate,
 						isActive = activeCardId == cardId,
+						heroKey = heroPosterKey("list_$category", item.mediaType, item.id),
 						onCardClick = { clicked ->
 							activeCardId = if (activeCardId == clicked) null else clicked
 						},
@@ -202,7 +206,10 @@ fun MediaListScreen(
 							navController.navigate(
 								MediaDetailsScreen(
 									mediaId = item.id ?: 0,
-									mediaType = item.mediaType ?: "movie"
+									mediaType = item.mediaType ?: "movie",
+									posterPath = item.posterPath,
+									backdropPath = item.backdropPath,
+									heroKey = heroPosterKey("list_$category", item.mediaType, item.id)
 								)
 							)
 						}
@@ -304,5 +311,6 @@ data class MediaItem(
 	val posterPath: String?,
 	val voteAverage: Double?,
 	val releaseDate: String?,
-	val mediaType: String?
+	val mediaType: String?,
+	val backdropPath: String? = null
 )
