@@ -36,11 +36,11 @@ class UserLibraryRepositoryTest {
 
 	@Test
 	fun togglesAreIndependentAndReturnNewState() = runTest {
-		assertTrue(repo.toggleFavorite(dune))
-		assertTrue(repo.toggleWatched(dune))
+		assertTrue(repo.toggleFavorite(dune).after.isFavorite)
+		assertTrue(repo.toggleWatched(dune).after.isWatched)
 		val saved = repo.observeSavedMedia(dune.id, dune.mediaType).first()!!
 		assertTrue(saved.isFavorite && saved.isWatched && !saved.isWatchlist)
-		assertFalse(repo.toggleFavorite(dune))
+		assertFalse(repo.toggleFavorite(dune).after.isFavorite)
 		assertEquals(listOf(dune.id), repo.observeWatched().first().map { it.id })
 		assertTrue(repo.observeFavorites().first().isEmpty())
 	}
@@ -66,11 +66,10 @@ class UserLibraryRepositoryTest {
 	fun ratingsAndStats() = runTest {
 		repo.setRating(dune, 4.5f)
 		repo.setRating(sameIdShow, 3.5f)
-		repo.toggleWatched(dune)
 		val stats = repo.observeStats().first()
 		assertEquals(2, stats.ratedCount)
 		assertEquals(4.0, stats.averageRating)
-		assertEquals(1, stats.watchedCount)
+		assertEquals(2, stats.watchedCount) // rating marks watched
 		assertEquals(0, stats.favoriteCount)
 		repo.clearRating(dune)
 		assertNull(repo.observeSavedMedia(dune.id, dune.mediaType).first()!!.userRating)
@@ -86,6 +85,62 @@ class UserLibraryRepositoryTest {
 		val recent = repo.observeRecent().first()
 		assertEquals("Dune", recent.first().title)
 		assertEquals("/new.jpg", recent.first().posterPath)
+	}
+
+	@Test
+	fun ratingMarksWatchedAndLeavesWatchlist() = runTest {
+		repo.toggleWatchlist(dune)
+		val change = repo.setRating(dune, 4f)
+		assertTrue(change.after.isWatched)
+		assertFalse(change.after.isWatchlist)
+		assertTrue(change.watchedChanged && change.watchlistChanged && change.ratingChanged)
+	}
+
+	@Test
+	fun removingRatingKeepsWatched() = runTest {
+		repo.setRating(dune, 4f)
+		val after = repo.clearRating(dune).after
+		assertTrue(after.isWatched)
+		assertNull(after.userRating)
+	}
+
+	@Test
+	fun watchingRemovesFromWatchlist() = runTest {
+		repo.toggleWatchlist(dune)
+		val after = repo.toggleWatched(dune).after
+		assertTrue(after.isWatched)
+		assertFalse(after.isWatchlist)
+	}
+
+	@Test
+	fun watchedTitleCanBeAddedBackToWatchlist() = runTest {
+		repo.toggleWatched(dune)
+		val after = repo.toggleWatchlist(dune).after
+		assertTrue(after.isWatched && after.isWatchlist)
+	}
+
+	@Test
+	fun unwatchingClearsRating() = runTest {
+		repo.setRating(dune, 3.5f)
+		val after = repo.toggleWatched(dune).after
+		assertFalse(after.isWatched)
+		assertNull(after.userRating)
+	}
+
+	@Test
+	fun undoRestoresEverythingTheChangeTouched() = runTest {
+		repo.toggleWatchlist(dune)
+		val change = repo.setRating(dune, 5f)
+		val restored = repo.restore(change).after
+		assertTrue(restored.isWatchlist)
+		assertFalse(restored.isWatched)
+		assertNull(restored.userRating)
+	}
+
+	@Test
+	fun undoOfFirstSaveLeavesNothingActive() = runTest {
+		val change = repo.toggleFavorite(dune)
+		assertFalse(repo.restore(change).after.isActive)
 	}
 
 	@Test

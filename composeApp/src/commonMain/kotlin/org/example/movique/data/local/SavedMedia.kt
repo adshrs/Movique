@@ -55,3 +55,12 @@ data class LibraryStats(
 	val ratedCount: Int,
 	val averageRating: Double?         // null when nothing is rated
 )
+
+/** Result of one library action: the row before (null if the title was never saved) and after. */
+data class LibraryChange(val before: SavedMedia?, val after: SavedMedia) {
+	val favoriteChanged get() = (before?.isFavorite == true) != after.isFavorite
+	val watchedChanged get() = (before?.isWatched == true) != after.isWatched
+	val watchlistChanged get() = (before?.isWatchlist == true) != after.isWatchlist
+	val ratingChanged get() = before?.userRating != after.userRating
+	val hasChanges get() = favoriteChanged || watchedChanged || watchlistChanged || ratingChanged
+}

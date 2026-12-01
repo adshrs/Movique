@@ -3,6 +3,7 @@ package org.example.movique.data.repository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.example.movique.data.local.LibraryChange
 import org.example.movique.data.local.LibraryStats
 import org.example.movique.data.local.MediaSummary
 import org.example.movique.data.local.SavedMedia
@@ -28,36 +29,72 @@ class UserLibraryRepository(
 	fun observeRecent(limit: Int = 5): Flow<List<SavedMedia>> = dao.observeRecent(limit)
 	fun observeStats(): Flow<LibraryStats> = dao.observeStats()
 
-	/** Each toggle returns the new state of that flag, e.g. for "Added to Watchlist" / "Removed…". */
-	suspend fun toggleFavorite(media: MediaSummary): Boolean =
-		update(media) { it.copy(isFavorite = !it.isFavorite) }.isFavorite
+	/*
+	 * Library rules, applied here so every screen follows them:
+	 *  1. Rating a title marks it Watched.        (Removing a rating leaves Watched as is.)
+	 *  2. Marking a title Watched removes it from the Watchlist.
+	 *     (Adding a watched title to the Watchlist afterwards is allowed, e.g. to rewatch it.)
+	 *  3. Unmarking Watched also clears the rating, so a rated title is always a watched one.
+	 *
+	 * Every change returns a [LibraryChange] with the state before and after, for the snackbar
+	 * text and for Undo ([restore]).
+	 */
 
-	suspend fun toggleWatched(media: MediaSummary): Boolean =
-		update(media) { it.copy(isWatched = !it.isWatched) }.isWatched
+	suspend fun toggleFavorite(media: MediaSummary): LibraryChange =
+		update(media) { it.copy(isFavorite = !it.isFavorite) }
 
-	suspend fun toggleWatchlist(media: MediaSummary): Boolean =
-		update(media) { it.copy(isWatchlist = !it.isWatchlist) }.isWatchlist
+	suspend fun toggleWatched(media: MediaSummary): LibraryChange =
+		update(media) { if (it.isWatched) it.markedUnwatched() else it.markedWatched() }
+
+	suspend fun toggleWatchlist(media: MediaSummary): LibraryChange =
+		update(media) { it.copy(isWatchlist = !it.isWatchlist) }
 
 	/** [rating] must be 0.5–5.0 in 0.5 steps; null removes the rating. */
-	suspend fun setRating(media: MediaSummary, rating: Float?) {
+	suspend fun setRating(media: MediaSummary, rating: Float?): LibraryChange {
 		require(rating == null || (rating in 0.5f..5f && (rating * 2) % 1f == 0f)) {
 			"Rating must be between 0.5 and 5.0 in 0.5 steps, was $rating"
 		}
-		update(media) { it.copy(userRating = rating) }
+		return update(media) {
+			if (rating == null) it.copy(userRating = null) else it.markedWatched().copy(userRating = rating)
+		}
 	}
 
-	suspend fun clearRating(media: MediaSummary) = setRating(media, null)
+	suspend fun clearRating(media: MediaSummary): LibraryChange = setRating(media, null)
+
+	/** Undo: puts back the flags and rating from before [change] (a title that wasn't saved becomes cleared). */
+	suspend fun restore(change: LibraryChange): LibraryChange {
+		val before = change.before
+		return update(change.after.toSummary()) {
+			it.copy(
+				isFavorite = before?.isFavorite ?: false,
+				isWatched = before?.isWatched ?: false,
+				isWatchlist = before?.isWatchlist ?: false,
+				userRating = before?.userRating
+			)
+		}
+	}
+
+	private fun SavedMedia.markedWatched() =
+		if (isWatched) this else copy(isWatched = true, isWatchlist = false)
+
+	private fun SavedMedia.markedUnwatched() = copy(isWatched = false, userRating = null)
 
 	/** Settings → "Clear saved data". */
 	suspend fun clearAll() = writeLock.withLock { dao.deleteAll() }
 
-	private suspend fun update(media: MediaSummary, change: (SavedMedia) -> SavedMedia): SavedMedia =
+	private suspend fun update(media: MediaSummary, change: (SavedMedia) -> SavedMedia): LibraryChange =
 		writeLock.withLock {
-			val current = dao.get(media.id, media.mediaType) ?: media.toNewRow()
+			val existing = dao.get(media.id, media.mediaType)
+			val current = existing ?: media.toNewRow()
 			val updated = change(current.withDetailsFrom(media)).copy(updatedAt = now())
 			dao.upsert(updated)
-			updated
+			LibraryChange(before = existing, after = updated)
 		}
+
+	private fun SavedMedia.toSummary() = MediaSummary(
+		id = id, mediaType = mediaType, title = title, posterPath = posterPath,
+		backdropPath = backdropPath, overview = overview, releaseDate = releaseDate, voteAverage = voteAverage
+	)
 
 	private fun MediaSummary.toNewRow() = SavedMedia(
 		id = id, mediaType = mediaType, title = title, posterPath = posterPath,

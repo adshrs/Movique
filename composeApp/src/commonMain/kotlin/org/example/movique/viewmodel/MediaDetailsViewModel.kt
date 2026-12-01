@@ -9,11 +9,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.example.movique.data.local.LibraryChange
 import org.example.movique.data.local.MediaSummary
 import org.example.movique.data.local.SavedMedia
 import org.example.movique.data.models.media.MovieResponseModel
@@ -83,28 +83,17 @@ class MediaDetailsViewModel(
 		libraryKey.value = id to mediaType
 	}
 
-	fun toggleFavorite(media: MediaSummary) = toggle(media, "Favorites", userLibrary::toggleFavorite)
-	fun toggleWatched(media: MediaSummary) = toggle(media, "Watched", userLibrary::toggleWatched)
-	fun toggleWatchlist(media: MediaSummary) = toggle(media, "Watchlist", userLibrary::toggleWatchlist)
+	fun toggleFavorite(media: MediaSummary) = runLibraryAction(Action.FAVORITE) { userLibrary.toggleFavorite(media) }
+	fun toggleWatched(media: MediaSummary) = runLibraryAction(Action.WATCHED) { userLibrary.toggleWatched(media) }
+	fun toggleWatchlist(media: MediaSummary) = runLibraryAction(Action.WATCHLIST) { userLibrary.toggleWatchlist(media) }
+	fun setRating(media: MediaSummary, rating: Float?) = runLibraryAction(Action.RATING) { userLibrary.setRating(media, rating) }
 
-	fun setRating(media: MediaSummary, rating: Float?) {
+	private fun runLibraryAction(action: Action, block: suspend () -> LibraryChange) {
 		viewModelScope.launch {
-			val previous = userLibrary.observeSavedMedia(media.id, media.mediaType).first()?.userRating
-			if (previous == rating) return@launch
-			userLibrary.setRating(media, rating)
-			val message = if (rating == null) "Rating removed" else "Rated ${formatRating(rating)} ★"
-			_libraryEvents.send(LibraryEvent(message) {
-				viewModelScope.launch { userLibrary.setRating(media, previous) }
-			})
-		}
-	}
-
-	private fun toggle(media: MediaSummary, listName: String, action: suspend (MediaSummary) -> Boolean) {
-		viewModelScope.launch {
-			val added = action(media)
-			val message = if (added) "Added to $listName" else "Removed from $listName"
-			_libraryEvents.send(LibraryEvent(message) {
-				viewModelScope.launch { action(media) }
+			val change = block()
+			if (!change.hasChanges) return@launch
+			_libraryEvents.send(LibraryEvent(change.describe(action)) {
+				viewModelScope.launch { userLibrary.restore(change) }
 			})
 		}
 	}

@@ -77,7 +77,7 @@ fun LibraryActionBar(
 		Row(
 			// Less padding on top than bottom on purpose: the icons' built-in transparent margin adds
 			// space above, so this makes the visible gap above the icons equal the gap below the labels.
-			modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 5.dp, bottom = 7.dp),
+			modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.spacedBy(12.dp)
 		) {
@@ -86,7 +86,7 @@ fun LibraryActionBar(
 				active = isFavorite,
 				activeIcon = Icons.Rounded.Favorite,
 				inactiveIcon = Icons.Rounded.FavoriteBorder,
-				iconSize = 30.dp,
+				iconSize = 28.dp,
 				label = "Favorite",
 				description = if (isFavorite) "Remove from favorites" else "Add to favorites",
 				onClick = onToggleFavorite
@@ -95,7 +95,7 @@ fun LibraryActionBar(
 				active = isWatched,
 				activeIcon = Icons.Rounded.Visibility,
 				inactiveIcon = Icons.Outlined.Visibility,
-				iconSize = 32.dp,
+				iconSize = 30.dp,
 				label = "Watched",
 				description = if (isWatched) "Mark as not watched" else "Mark as watched",
 				onClick = onToggleWatched
@@ -104,7 +104,7 @@ fun LibraryActionBar(
 				active = rating != null,
 				activeIcon = Icons.Rounded.Star,
 				inactiveIcon = Icons.Rounded.StarOutline,
-				iconSize = 34.dp,
+				iconSize = 32.dp,
 				label = rating?.let { "${formatRating(it)} / 5" } ?: "Rate",
 				description = rating?.let { "Your rating: ${formatRating(it)} of 5. Change rating" } ?: "Rate",
 				toggles = false,
@@ -114,7 +114,7 @@ fun LibraryActionBar(
 				active = isWatchlist,
 				activeIcon = Icons.Rounded.WatchLater,
 				inactiveIcon = Icons.Rounded.MoreTime,
-				iconSize = 31.dp,
+				iconSize = 28.dp,
 				label = "Watchlist",
 				description = if (isWatchlist) "Remove from watchlist" else "Add to watchlist",
 				onClick = onToggleWatchlist
