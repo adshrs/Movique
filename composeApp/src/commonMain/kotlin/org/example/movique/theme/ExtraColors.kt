@@ -19,7 +19,7 @@ data class ExtraColors(
 
 val LightExtraColors = ExtraColors(
 	brandRed = hexToColor("#D32F2F"),
-	ratingGold = hexToColor("#D99A00"), // deeper amber: reads on warm paper
+	ratingGold = hexToColor("#EDC134"),
 	heartRed = hexToColor("#E0245E"),
 	cardOverlay = hexToColor("#F5F5F5"),
 	successGreen = hexToColor("#2E7D32"),

@@ -2,8 +2,6 @@
 
 package org.example.movique
 
-import org.example.movique.theme.ChromeTheme
-
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
@@ -186,77 +184,73 @@ private fun MoviqueAppContent(
 				composable<SettingsScreen> { SettingsScreen(navController, PaddingValues()) }
 			}
 			if (showBottomBar) {
-				// The bar is drawn in the dark theme in both modes (a no-op in dark): see ChromeTheme.
-				Box(modifier = Modifier.align(Alignment.BottomCenter)) {
-					ChromeTheme(ownsNavigationBar = true) {
-						Box(
-							modifier = Modifier
-								.background(
-									Brush.verticalGradient(
-										colors = listOf(
-											BottomAppBarDefaults.containerColor.copy(0.7f),
-											BottomAppBarDefaults.containerColor
-										)
-									)
+				Box(
+					modifier = Modifier
+						.align(Alignment.BottomCenter)
+						.background(
+							Brush.verticalGradient(
+								colors = listOf(
+									BottomAppBarDefaults.containerColor.copy(0.7f),
+									BottomAppBarDefaults.containerColor
 								)
+							)
+						)
+				) {
+					Box(
+						modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+					) {
+						BottomAppBar(
+							modifier = Modifier
+								.height(52.dp),
+							tonalElevation = 8.dp,
+							containerColor = Color.Transparent
 						) {
-							Box(
-								modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+							Row(
+								modifier = Modifier.fillMaxSize(),
+								horizontalArrangement = Arrangement.SpaceAround,
+								verticalAlignment = Alignment.CenterVertically
 							) {
-								BottomAppBar(
-									modifier = Modifier
-										.height(52.dp),
-									tonalElevation = 8.dp,
-									containerColor = Color.Transparent
-								) {
-									Row(
-										modifier = Modifier.fillMaxSize(),
-										horizontalArrangement = Arrangement.SpaceAround,
-										verticalAlignment = Alignment.CenterVertically
-									) {
-										val items = listOf(
-											HomeScreen to "Home",
-											SearchScreen to "Search",
-											FavoritesScreen to "Favorites",
-											ProfileScreen to "Profile"
-										)
+								val items = listOf(
+									HomeScreen to "Home",
+									SearchScreen to "Search",
+									FavoritesScreen to "Favorites",
+									ProfileScreen to "Profile"
+								)
 
-										items.forEach { (screen, label) ->
-											val isSelected = currentRoute == screen::class.qualifiedName
-											Button(
-												onClick = {
-													navController.navigate(screen) {
-														popUpTo(navController.graph.startDestinationId) {
-															saveState = true
-														}
-														launchSingleTop = true
-														restoreState = true
-													}
-												},
-												colors = ButtonDefaults.buttonColors(
-													containerColor = Color.Transparent
-												),
-												contentPadding = PaddingValues(0.dp)
-											) {
-												Icon(
-													imageVector = when (screen) {
-														HomeScreen -> if (isSelected) Icons.Rounded.Home else Icons.Outlined.Home
-														SearchScreen -> if (isSelected) Icons.Rounded.Search else Icons.Rounded.Search
-														FavoritesScreen -> if (isSelected) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder
-														ProfileScreen -> if (isSelected) Icons.Rounded.Person else Icons.Outlined.Person
-														else -> Icons.Default.Info // Fallback (not used)
-													},
-													contentDescription = label,
-													modifier = Modifier.size(28.dp),
-													tint = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
-												)
+								items.forEach { (screen, label) ->
+									val isSelected = currentRoute == screen::class.qualifiedName
+									Button(
+										onClick = {
+											navController.navigate(screen) {
+												popUpTo(navController.graph.startDestinationId) {
+													saveState = true
+												}
+												launchSingleTop = true
+												restoreState = true
 											}
-										}
+										},
+										colors = ButtonDefaults.buttonColors(
+											containerColor = Color.Transparent
+										),
+										contentPadding = PaddingValues(0.dp)
+									) {
+										Icon(
+											imageVector = when (screen) {
+												HomeScreen -> if (isSelected) Icons.Rounded.Home else Icons.Outlined.Home
+												SearchScreen -> if (isSelected) Icons.Rounded.Search else Icons.Rounded.Search
+												FavoritesScreen -> if (isSelected) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder
+												ProfileScreen -> if (isSelected) Icons.Rounded.Person else Icons.Outlined.Person
+												else -> Icons.Default.Info // Fallback (not used)
+											},
+											contentDescription = label,
+											modifier = Modifier.size(28.dp),
+											tint = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
+										)
 									}
 								}
 							}
+						}
 					}
-				}
 				}
 			}
 		}

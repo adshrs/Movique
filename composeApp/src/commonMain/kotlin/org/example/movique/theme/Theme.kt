@@ -24,14 +24,12 @@ fun MoviqueTheme(themeMode: ThemeMode, content: @Composable () -> Unit) {
 	val typography = moviqueTypography()
 
 	val statusBarIcons = remember { StatusBarIconsController() }
-	val navigationBarIcons = remember { StatusBarIconsController() }
-	SystemBarsAppearance(statusBarIcons, navigationBarIcons, defaultDarkIcons = !isDarkTheme)
+	SystemBarsAppearance(statusBarIcons, defaultDarkIcons = !isDarkTheme)
 
 	CompositionLocalProvider(
 		LocalIsDarkTheme provides isDarkTheme,
 		LocalExtraColors provides extraColors,
-		LocalStatusBarIconsController provides statusBarIcons,
-		LocalNavigationBarIconsController provides navigationBarIcons
+		LocalStatusBarIconsController provides statusBarIcons
 	) {
 		MaterialTheme(
 			colorScheme = colorScheme,
@@ -46,14 +44,10 @@ expect fun isSystemInDarkTheme(): Boolean
 
 // Separate scope so that a status bar override only recomposes this, not the whole theme.
 @Composable
-private fun SystemBarsAppearance(
-	statusBar: StatusBarIconsController,
-	navigationBar: StatusBarIconsController,
-	defaultDarkIcons: Boolean
-) {
+private fun SystemBarsAppearance(controller: StatusBarIconsController, defaultDarkIcons: Boolean) {
 	SetSystemBarsAppearance(
-		darkStatusBarIcons = statusBar.darkIconsOverride ?: defaultDarkIcons,
-		darkNavigationBarIcons = navigationBar.darkIconsOverride ?: defaultDarkIcons
+		darkStatusBarIcons = controller.darkIconsOverride ?: defaultDarkIcons,
+		darkNavigationBarIcons = defaultDarkIcons
 	)
 }
 
