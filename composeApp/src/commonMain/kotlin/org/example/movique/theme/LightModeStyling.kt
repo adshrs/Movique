@@ -37,7 +37,7 @@ val MaterialTheme.sectionMarkerColor: Color
 
 /**
  * Background of the top bars and the bottom navigation bar. Dark mode: the surface container, as
- * before. Light mode: a steel tint a touch darker than the page, so the bars frame the content.
+ * before. Light mode: a steel tint a little darker than the page, so the bars frame the content.
  */
 val MaterialTheme.barColor: Color
 	@Composable get() = if (LocalIsDarkTheme.current) BottomAppBarDefaults.containerColor else LightBarColor
@@ -46,4 +46,4 @@ val MaterialTheme.barColor: Color
 val MaterialTheme.searchBarColor: Color
 	@Composable get() = if (LocalIsDarkTheme.current) colorScheme.background else LightBarColor
 
-private val LightBarColor = Color(0xFFC8D2D9)
+private val LightBarColor = Color(0xFFBDC8D0)
