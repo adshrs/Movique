@@ -2,6 +2,8 @@
 
 package org.example.movique
 
+import org.example.movique.theme.barColor
+
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
@@ -190,8 +192,8 @@ private fun MoviqueAppContent(
 						.background(
 							Brush.verticalGradient(
 								colors = listOf(
-									BottomAppBarDefaults.containerColor.copy(0.7f),
-									BottomAppBarDefaults.containerColor
+									MaterialTheme.barColor.copy(0.7f),
+									MaterialTheme.barColor
 								)
 							)
 						)

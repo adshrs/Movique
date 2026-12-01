@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.theme.barColor
+
 import org.example.movique.theme.sectionMarkerColor
 
 import androidx.compose.animation.AnimatedVisibility
@@ -463,8 +465,8 @@ fun HomeScreen(
 				.background(
 					Brush.verticalGradient(
 						colors = listOf(
-							BottomAppBarDefaults.containerColor,
-							BottomAppBarDefaults.containerColor.copy(0.8f)
+							MaterialTheme.barColor,
+							MaterialTheme.barColor.copy(0.8f)
 						)
 					)
 				),

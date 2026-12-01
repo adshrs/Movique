@@ -1,5 +1,6 @@
 package org.example.movique.theme
 
+import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -33,3 +34,16 @@ private val CardShadowColor = Color(0xFF1C252C) // navy, the chrome colour
 /** The little bar before section titles: steel blue in dark mode (unchanged), amber gold in light. */
 val MaterialTheme.sectionMarkerColor: Color
 	@Composable get() = if (LocalIsDarkTheme.current) colorScheme.primary else extraColors.ratingGold
+
+/**
+ * Background of the top bars and the bottom navigation bar. Dark mode: the surface container, as
+ * before. Light mode: a steel tint a touch darker than the page, so the bars frame the content.
+ */
+val MaterialTheme.barColor: Color
+	@Composable get() = if (LocalIsDarkTheme.current) BottomAppBarDefaults.containerColor else LightBarColor
+
+/** The Search screen's top bar fades from the page colour in dark mode (unchanged); light uses [barColor]. */
+val MaterialTheme.searchBarColor: Color
+	@Composable get() = if (LocalIsDarkTheme.current) colorScheme.background else LightBarColor
+
+private val LightBarColor = Color(0xFFC8D2D9)

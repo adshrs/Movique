@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.theme.barColor
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -91,8 +93,8 @@ fun SettingsScreen(
 				.background(
 					Brush.verticalGradient(
 						colors = listOf(
-							BottomAppBarDefaults.containerColor,
-							BottomAppBarDefaults.containerColor.copy(0.9f)
+							MaterialTheme.barColor,
+							MaterialTheme.barColor.copy(0.9f)
 						)
 					)
 				),
