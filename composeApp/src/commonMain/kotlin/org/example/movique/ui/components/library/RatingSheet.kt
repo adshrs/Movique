@@ -78,6 +78,7 @@ import org.example.movique.data.local.MediaSummary
 import org.example.movique.data.local.MediaType
 import org.example.movique.data.local.SavedMedia
 import org.example.movique.theme.extraColors
+import org.example.movique.ui.components.sheet.FilmStripDragHandle
 import org.example.movique.util.tools.rememberStepHaptics
 import org.example.movique.viewmodel.formatRating
 import kotlin.math.ceil
@@ -131,7 +132,8 @@ fun RatingSheet(
 		onDismissRequest = onDismiss,
 		sheetState = sheetState,
 		containerColor = MaterialTheme.colorScheme.surfaceContainer,
-		shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+		shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+		dragHandle = { FilmStripDragHandle(sheetState) }
 	) {
 		Column(
 			modifier = Modifier
