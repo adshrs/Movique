@@ -98,14 +98,15 @@ fun dominantHue(image: Image): Float? {
  * text contrast is unchanged. Light: pale tints. Dark: deep, near-black tints.
  */
 fun ColorScheme.tintedWith(hue: Float, isDark: Boolean): ColorScheme =
+	// Dark: very dark colours carry little visible hue, so saturation is higher than in light.
 	if (isDark) copy(
-		background = Color.hsl(hue, 0.30f, 0.075f),
-		surface = Color.hsl(hue, 0.24f, 0.14f),
-		surfaceContainerLow = Color.hsl(hue, 0.26f, 0.105f),
-		surfaceContainer = Color.hsl(hue, 0.24f, 0.135f),
-		surfaceContainerHigh = Color.hsl(hue, 0.22f, 0.165f),
-		surfaceContainerHighest = Color.hsl(hue, 0.20f, 0.195f),
-		surfaceVariant = Color.hsl(hue, 0.20f, 0.22f)
+		background = Color.hsl(hue, 0.55f, 0.09f),
+		surface = Color.hsl(hue, 0.40f, 0.15f),
+		surfaceContainerLow = Color.hsl(hue, 0.45f, 0.12f),
+		surfaceContainer = Color.hsl(hue, 0.40f, 0.145f),
+		surfaceContainerHigh = Color.hsl(hue, 0.36f, 0.175f),
+		surfaceContainerHighest = Color.hsl(hue, 0.32f, 0.205f),
+		surfaceVariant = Color.hsl(hue, 0.30f, 0.23f)
 	) else copy(
 		background = Color.hsl(hue, 0.30f, 0.86f),
 		surface = Color.hsl(hue, 0.28f, 0.89f),

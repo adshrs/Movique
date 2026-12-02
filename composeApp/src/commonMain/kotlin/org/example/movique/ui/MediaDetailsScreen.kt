@@ -49,6 +49,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.EaseInOutCubic
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -215,12 +216,10 @@ fun MediaDetailsScreen(
 	// Build the page in stages, one per frame, instead of all at once (which froze one frame for
 	// ~130 ms): 1 = header text, 2 = cast/crew tabs, 3 = similar titles, 4 = start the reveal.
 	var buildStage by remember(mediaId, mediaType) { mutableIntStateOf(0) }
-	// Tint fade: 0 = theme colours, 1 = the movie's tint. Runs while only the light preview page
-	// exists (cheap to redraw); the page content is built after it has finished.
+	// Tint fade of the page background: 0 = theme colour, 1 = the movie's tint (see pageBackground).
 	val tintFraction = remember(mediaId, mediaType) { Animatable(0f) }
 	LaunchedEffect(isPreview) {
 		if (isPreview) { buildStage = 0; return@LaunchedEffect }
-		snapshotFlow { tintFraction.isRunning }.first { !it }
 		for (stage in 1..3) {
 			withFrameNanos { }
 			buildStage = stage
@@ -319,28 +318,31 @@ fun MediaDetailsScreen(
 		if (hue != null && backdropKey != null) PageHueCache[backdropKey] = hue
 		posterHue = hue
 	}
-	// Fade from the theme colours into the movie's tint whenever its hue becomes known. Only the page
-	// background is visible while it runs, and it is repainted in the draw phase (pageBackground),
-	// so the fade never rebuilds the page. The other tinted colours (cards etc.) switch when it ends,
-	// before the content is built.
+	// Fade from the theme colours into the movie's tint whenever its hue becomes known. The page
+	// background fades slowly and is repainted in the draw phase (pageBackground), so the fade never
+	// rebuilds the page. The other tinted colours (cards etc.) switch once, when the fade starts:
+	// usually before the content is built, so the content simply appears in the movie's colours.
 	var fadingHue by remember(mediaId, mediaType) { mutableStateOf<Float?>(null) }
 	var settledHue by remember(mediaId, mediaType) { mutableStateOf<Float?>(null) }
 	var fadeFrom by remember(mediaId, mediaType) { mutableStateOf(baseScheme.background) }
 	val settledScheme = settledHue?.let { baseScheme.tintedWith(it, isDarkTheme) } ?: baseScheme
 	val fadeTo = fadingHue?.let { baseScheme.tintedWith(it, isDarkTheme).background }
-	LaunchedEffect(posterHue) {
-		val hue = posterHue ?: return@LaunchedEffect
-		if (hue == settledHue) return@LaunchedEffect
-		fadeFrom = settledScheme.background
-		fadingHue = hue
-		tintFraction.snapTo(0f)
-		tintFraction.animateTo(1f, tween(durationMillis = 450, easing = LinearOutSlowInEasing))
-		settledHue = hue
-		fadingHue = null
-	}
 	val pageBackground: () -> Color = {
 		val to = fadeTo
 		if (to == null) settledScheme.background else lerp(fadeFrom, to, tintFraction.value)
+	}
+	val pageBackgroundNow = pageBackground
+	LaunchedEffect(posterHue) {
+		val hue = posterHue ?: return@LaunchedEffect
+		if (hue == settledHue && fadingHue == null) return@LaunchedEffect
+		// Start once the poster has landed, so the eye isn't on the flight and the fade is seen.
+		snapshotFlow { landed }.first { it }
+		fadeFrom = pageBackgroundNow()
+		fadingHue = hue
+		settledHue = hue
+		tintFraction.snapTo(0f)
+		tintFraction.animateTo(1f, tween(durationMillis = TINT_FADE_MS, easing = EaseInOutCubic))
+		fadingHue = null
 	}
 
 	CompositionLocalProvider(LocalPageBackground provides pageBackground) {
@@ -492,13 +494,16 @@ fun MediaDetailsScreen(
 									targetOffsetY = { 120 },
 								)
 							) {
-								LibraryActionBar(
-									saved = savedMedia,
-									onToggleFavorite = { mediaSummary?.let(mediaDetailsViewModel::toggleFavorite) },
-									onToggleWatched = { mediaSummary?.let(mediaDetailsViewModel::toggleWatched) },
-									onRateClick = { if (mediaSummary != null) showRatingSheet = true },
-									onToggleWatchlist = { mediaSummary?.let(mediaDetailsViewModel::toggleWatchlist) }
-								)
+								// The action bar keeps the regular theme colours, not the per-title page tint.
+								MaterialTheme(colorScheme = baseScheme) {
+									LibraryActionBar(
+										saved = savedMedia,
+										onToggleFavorite = { mediaSummary?.let(mediaDetailsViewModel::toggleFavorite) },
+										onToggleWatched = { mediaSummary?.let(mediaDetailsViewModel::toggleWatched) },
+										onRateClick = { if (mediaSummary != null) showRatingSheet = true },
+										onToggleWatchlist = { mediaSummary?.let(mediaDetailsViewModel::toggleWatchlist) }
+									)
+								}
 							}
 						}
 
@@ -547,59 +552,62 @@ fun MediaDetailsScreen(
 						animationSpec = tween(durationMillis = 400, easing = FastOutLinearInEasing)
 					)
 				) {
-					TopAppBar(
-						modifier = Modifier
-	//						.height(80.dp)
-							.background(
-								Brush.verticalGradient(
-									listOf(
-										MaterialTheme.barColor,
-										MaterialTheme.barColor.copy(0.9f)
+					// The title bar keeps the regular theme colours, not the per-title page tint.
+					MaterialTheme(colorScheme = baseScheme) {
+						TopAppBar(
+							modifier = Modifier
+		//						.height(80.dp)
+								.background(
+									Brush.verticalGradient(
+										listOf(
+											MaterialTheme.barColor,
+											MaterialTheme.barColor.copy(0.9f)
+										)
 									)
-								)
-							),
-						title = {
-							Box(
-								modifier = Modifier,
-								contentAlignment = Alignment.Center
-							) {
-								Text(
-									modifier = Modifier
-										.fillMaxWidth()
-										.basicMarquee(
-											iterations = Int.MAX_VALUE,
-											velocity = 50.dp
-										),
-									text = when (mediaType) {
-										"movie" -> movie?.title ?: "Movie Title"
-										"tv" -> tvSeries?.name ?: "Tv Series Title"
-										else -> ""
-									},
-									style = MaterialTheme.typography.titleRegular,
-									color = MaterialTheme.colorScheme.onSurface,
-									maxLines = 1
-								)
-							}
-						},
-						navigationIcon = {
-							Box(
-								modifier = Modifier.fillMaxHeight(),
-								contentAlignment = Alignment.Center
-							) {
-								IconButton(onClick = { navController.popBackStack() }) {
-									Icon(
-										imageVector = Icons.Rounded.ChevronLeft,
-										contentDescription = "Back",
-										tint = MaterialTheme.colorScheme.onSurface,
-										modifier = Modifier.size(30.dp)
+								),
+							title = {
+								Box(
+									modifier = Modifier,
+									contentAlignment = Alignment.Center
+								) {
+									Text(
+										modifier = Modifier
+											.fillMaxWidth()
+											.basicMarquee(
+												iterations = Int.MAX_VALUE,
+												velocity = 50.dp
+											),
+										text = when (mediaType) {
+											"movie" -> movie?.title ?: "Movie Title"
+											"tv" -> tvSeries?.name ?: "Tv Series Title"
+											else -> ""
+										},
+										style = MaterialTheme.typography.titleRegular,
+										color = MaterialTheme.colorScheme.onSurface,
+										maxLines = 1
 									)
 								}
-							}
-						},
-						colors = TopAppBarDefaults.topAppBarColors(
-							containerColor = Color.Transparent
+							},
+							navigationIcon = {
+								Box(
+									modifier = Modifier.fillMaxHeight(),
+									contentAlignment = Alignment.Center
+								) {
+									IconButton(onClick = { navController.popBackStack() }) {
+										Icon(
+											imageVector = Icons.Rounded.ChevronLeft,
+											contentDescription = "Back",
+											tint = MaterialTheme.colorScheme.onSurface,
+											modifier = Modifier.size(30.dp)
+										)
+									}
+								}
+							},
+							colors = TopAppBarDefaults.topAppBarColors(
+								containerColor = Color.Transparent
+							)
 						)
-					)
+					}
 				}
 			}
 			if (showTrailerPlayer) {
@@ -664,3 +672,6 @@ private fun DetailsBackBar(onBack: () -> Unit) {
 		)
 	)
 }
+
+/** How long the page takes to fade into a movie's tint. */
+private const val TINT_FADE_MS = 1200
