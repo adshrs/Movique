@@ -29,6 +29,17 @@ android {
         getByName("release") {
             signingConfig = signingConfigs.getByName("debug")
         }
+        // "smooth": for trying the app from Android Studio at real speed. Same as debug (debug
+        // signing key, so it installs over debug builds and keeps your data) but not debuggable:
+        // Android runs debuggable apps with most runtime optimisations off, which makes Compose
+        // animations stutter. Pick it in Build Variants. No breakpoints in this variant.
+        create("smooth") {
+            initWith(getByName("debug"))
+            isDebuggable = false
+            isProfileable = true
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 }
 

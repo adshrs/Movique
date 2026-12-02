@@ -185,7 +185,7 @@ private fun MoviqueAppContent(
 						// Details fades in over the previous screen while its poster flies in from the card;
 						// going back (button or predictive swipe) fades it out while the poster flies back.
 						// Every other navigation stays instant.
-						// The page background replaces the previous screen quickly; its content then cascades in (staggeredEnter).
+						// The page background replaces the previous screen quickly; its content cascades in once the poster has landed (revealStep).
 						enterTransition = { if (targetState.isDetails()) fadeIn(tween(200, easing = LinearOutSlowInEasing)) else EnterTransition.None },
 						exitTransition = { ExitTransition.None },
 						popEnterTransition = { EnterTransition.None },

@@ -1,8 +1,10 @@
 package org.example.movique.ui.components.mediadetailssection
 
-import org.example.movique.ui.components.hero.DetailsStagger
 
-import org.example.movique.ui.components.hero.staggeredEnter
+import org.example.movique.ui.components.hero.revealStep
+import org.example.movique.ui.components.hero.RevealStep
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableFloatStateOf
 
 import org.example.movique.ui.components.hero.heroPoster
 
@@ -115,16 +117,16 @@ fun MediaMainInfoSection(
 	retrieveTitleTopPx: (Float) -> Unit,
 	onTrailerClick: () -> Unit,
 	preview: Boolean = false,
+	revealProgress: State<Float> = AlwaysRevealed,
 	heroKey: String? = null
 ) {
 	// In preview (details still loading) only the poster shows, so it can fly in from the card;
 	// the rest keeps its space and fades in once the details arrive.
-	val revealAlpha by animateFloatAsState(if (preview) 0f else 1f, tween(durationMillis = 250), label = "reveal")
 	Column(
 		modifier = modifier
 	) {
 		Card(
-			modifier = Modifier.staggeredEnter(DetailsStagger.CHIPS).fillMaxWidth().padding(horizontal = 16.dp).alpha(revealAlpha),
+			modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).revealStep(revealProgress, RevealStep.CHIPS),
 			shape = MaterialTheme.shapes.large,
 			colors = CardDefaults.cardColors(
 				containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(0.4f),
@@ -284,7 +286,7 @@ fun MediaMainInfoSection(
 				Button(
 					onClick = { onTrailerClick() },
 					enabled = !preview,
-					modifier = Modifier.staggeredEnter(DetailsStagger.TRAILER).width(112.dp).height(28.dp).alpha(revealAlpha),
+					modifier = Modifier.width(112.dp).height(28.dp).revealStep(revealProgress, RevealStep.TRAILER),
 					contentPadding = PaddingValues(0.dp),
 					colors = ButtonDefaults.buttonColors(
 						containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -308,7 +310,7 @@ fun MediaMainInfoSection(
 
 			// Main Info
 			Column(
-				modifier = Modifier.weight(1f).staggeredEnter(DetailsStagger.TITLE_BLOCK).alpha(revealAlpha),
+				modifier = Modifier.weight(1f).revealStep(revealProgress, RevealStep.TITLE_BLOCK),
 				verticalArrangement = Arrangement.spacedBy(4.dp)
 			) {
 				val title = when (mediaType) {
@@ -413,7 +415,7 @@ fun MediaMainInfoSection(
 
 		// Tagline & Overview
 		Column(
-			modifier = Modifier.staggeredEnter(DetailsStagger.OVERVIEW).fillMaxWidth().padding(horizontal = 2.dp).alpha(revealAlpha)
+			modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp).revealStep(revealProgress, RevealStep.OVERVIEW)
 		) {
 			val tagline = when (mediaType) {
 				"movie" -> movie?.tagline
@@ -624,3 +626,5 @@ fun TrailerPlayer(
 		}
 	}
 }
+/** Default for previews and other callers: fully revealed. */
+private val AlwaysRevealed: State<Float> = mutableFloatStateOf(1f)

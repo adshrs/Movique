@@ -1,5 +1,9 @@
 package org.example.movique.ui.components.mediadetailssection
 
+import androidx.compose.ui.draw.drawBehind
+
+import androidx.compose.runtime.staticCompositionLocalOf
+
 import org.example.movique.ui.components.hero.backdropEnter
 
 import androidx.compose.animation.animateColorAsState
@@ -58,14 +62,38 @@ private const val STATUS_BAR_SCRIM_ALPHA = 0.25f
 private const val STATUS_BAR_SCRIM_HEIGHT_FACTOR = 1.6f
 
 @Composable
-fun backdropOverlayBrush(): Brush = smoothCinematicVerticalGradientBrush(
-	baseColor = MaterialTheme.colorScheme.background,
-	topAlpha = OVERLAY_TOP_ALPHA,
-	midAlpha = OVERLAY_MID_ALPHA,
-	bottomAlpha = OVERLAY_BOTTOM_ALPHA,
-	midPosition = OVERLAY_MID_POSITION,
-	steps = 500
+fun backdropOverlayBrush(): Brush = backdropOverlayBrush(MaterialTheme.colorScheme.background)
+
+fun backdropOverlayBrush(baseColor: Color): Brush = Brush.verticalGradient(
+	List(OVERLAY_STEPS) { i ->
+		val t = i / (OVERLAY_STEPS - 1f)
+		baseColor.copy(alpha = cinematicGradientAlpha(t, OVERLAY_TOP_ALPHA, OVERLAY_MID_ALPHA, OVERLAY_BOTTOM_ALPHA, OVERLAY_MID_POSITION))
+	}
 )
+
+private const val OVERLAY_STEPS = 200
+
+/**
+ * The details page's background colour, read while drawing (not while composing), so the fade into
+ * a movie's tint repaints the background without rebuilding the page. Null outside the details page.
+ */
+val LocalPageBackground = staticCompositionLocalOf<(() -> Color)?> { null }
+
+/** Fills with the page background (draw phase, follows the tint fade). */
+@Composable
+fun Modifier.pageBackground(): Modifier {
+	val color = LocalPageBackground.current
+	val fallback = MaterialTheme.colorScheme.background
+	return drawBehind { drawRect(color?.invoke() ?: fallback) }
+}
+
+/** The backdrop's cinematic gradient in the page background (draw phase, follows the tint fade). */
+@Composable
+fun Modifier.pageBackdropOverlay(): Modifier {
+	val color = LocalPageBackground.current
+	val fallback = MaterialTheme.colorScheme.background
+	return drawBehind { drawRect(backdropOverlayBrush(color?.invoke() ?: fallback)) }
+}
 
 private fun backdropOverlayAlpha(t: Float): Float = cinematicGradientAlpha(
 	t, OVERLAY_TOP_ALPHA, OVERLAY_MID_ALPHA, OVERLAY_BOTTOM_ALPHA, OVERLAY_MID_POSITION
@@ -163,13 +191,13 @@ fun MediaBackdrop(
 				modifier = Modifier
 					.fillMaxWidth()
 					.aspectRatio(16f / 9f)
-					.background(backdropOverlayBrush())
+					.pageBackdropOverlay()
 			)
 			Box(
 				modifier = Modifier
 					.fillMaxWidth()
 					.weight(1f)
-					.background(MaterialTheme.colorScheme.background)
+					.pageBackground()
 			)
 		}
 
