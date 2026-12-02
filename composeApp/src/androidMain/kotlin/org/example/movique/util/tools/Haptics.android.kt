@@ -15,6 +15,8 @@ actual fun rememberStepHaptics(): StepHaptics {
 			// (Samsung's own pickers use CLOCK_TICK); the newer SEGMENT_TICK often isn't.
 			override fun click() { view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
 			override fun tick() { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+			// The feedback Android gives when a context menu opens.
+			override fun popup() { view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK) }
 			override fun confirm() {
 				view.performHapticFeedback(
 					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM

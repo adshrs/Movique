@@ -31,3 +31,26 @@ fun TvSeriesDetailsResponseModel.toMediaSummary(): MediaSummary? = id?.takeIf { 
 		voteAverage = voteAverage
 	)
 }
+
+/** Summary from the fields a list card has (title may be missing in some TMDB lists). */
+fun mediaSummaryOf(
+	id: Int?,
+	mediaType: String?,
+	title: String?,
+	posterPath: String?,
+	backdropPath: String?,
+	overview: String?,
+	releaseDate: String?,
+	voteAverage: Double?
+): MediaSummary? = id?.takeIf { it > 0 }?.let {
+	MediaSummary(
+		id = it,
+		mediaType = if (mediaType == MediaType.TV) MediaType.TV else MediaType.MOVIE,
+		title = title.orNullIfBlank() ?: "Untitled",
+		posterPath = posterPath.orNullIfBlank(),
+		backdropPath = backdropPath.orNullIfBlank(),
+		overview = overview.orNullIfBlank(),
+		releaseDate = releaseDate.orNullIfBlank(),
+		voteAverage = voteAverage
+	)
+}

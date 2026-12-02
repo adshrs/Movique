@@ -12,6 +12,8 @@ import org.example.movique.theme.thememode.ThemeRepository
 import org.example.movique.theme.thememode.ThemeRepositoryImpl
 import org.example.movique.viewmodel.HomeViewModel
 import org.example.movique.viewmodel.MediaDetailsViewModel
+import org.example.movique.viewmodel.QuickActionsViewModel
+import org.example.movique.viewmodel.LibraryStatusViewModel
 import org.example.movique.viewmodel.MediaListViewModel
 import org.example.movique.viewmodel.SearchViewModel
 import org.koin.core.module.Module
@@ -44,4 +46,6 @@ val sharedModule = module {
 	viewModelOf(::SearchViewModel)
 	viewModelOf(::MediaListViewModel)
 	viewModelOf(::MediaDetailsViewModel)
+	viewModelOf(::QuickActionsViewModel)
+	viewModelOf(::LibraryStatusViewModel)
 }

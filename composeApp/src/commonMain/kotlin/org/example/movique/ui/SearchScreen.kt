@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.data.local.mediaSummaryOf
+
 import org.example.movique.ui.components.hero.heroPosterKey
 
 
@@ -215,6 +217,7 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 									result = item,
 									isActive = activeCardId == cardId,
 									heroKey = heroPosterKey("search", item.mediaType, item.id),
+									quickActionMedia = mediaSummaryOf(item.id, item.mediaType, item.title ?: item.name, item.posterPath, item.backdropPath, item.overview, item.releaseDate ?: item.firstAirDate, item.voteAverage),
 									onCardClick = { clicked ->
 										activeCardId = if (activeCardId == clicked) null else clicked
 									},

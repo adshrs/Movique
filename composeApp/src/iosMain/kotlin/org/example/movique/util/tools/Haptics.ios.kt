@@ -14,6 +14,7 @@ actual fun rememberStepHaptics(): StepHaptics = remember {
 		private val impact = UIImpactFeedbackGenerator(UIImpactFeedbackStyle.UIImpactFeedbackStyleLight)
 		private val selection = UISelectionFeedbackGenerator()
 		private val notification = UINotificationFeedbackGenerator()
+		private val medium = UIImpactFeedbackGenerator(UIImpactFeedbackStyle.UIImpactFeedbackStyleMedium)
 
 		// The same feedback iOS pickers and sliders give.
 		override fun click() = impact.impactOccurred()
@@ -21,6 +22,8 @@ actual fun rememberStepHaptics(): StepHaptics = remember {
 			selection.selectionChanged()
 			selection.prepare() // keeps the Taptic Engine ready so rapid ticks while sliding aren't late
 		}
+		// The feedback iOS gives when a context menu opens.
+		override fun popup() = medium.impactOccurred()
 		override fun confirm() =
 			notification.notificationOccurred(UINotificationFeedbackType.UINotificationFeedbackTypeSuccess)
 	}

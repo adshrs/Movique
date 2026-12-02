@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.data.local.mediaSummaryOf
+
 import org.example.movique.ui.components.hero.heroPosterKey
 
 import org.example.movique.theme.logoBrush
@@ -235,6 +237,7 @@ fun HomeScreen(
 										releaseDate = item.releaseDate,
 										isActive = activeCardId == cardId,
 										heroKey = heroPosterKey("home_movies", "movie", item.id),
+										quickActionMedia = mediaSummaryOf(item.id, "movie", item.title, item.posterPath, item.backdropPath, item.overview, item.releaseDate, item.voteAverage),
 										onCardClick = { clicked ->
 											activeCardId = if (activeCardId == clicked) null else clicked
 										},
@@ -336,6 +339,7 @@ fun HomeScreen(
 										releaseDate = item.firstAirDate,
 										isActive = activeCardId == cardId,
 										heroKey = heroPosterKey("home_tv", "tv", item.id),
+										quickActionMedia = mediaSummaryOf(item.id, "tv", item.name, item.posterPath, item.backdropPath, item.overview, item.firstAirDate, item.voteAverage),
 										onCardClick = { clicked ->
 											activeCardId = if (activeCardId == clicked) null else clicked
 										},
@@ -439,6 +443,7 @@ fun HomeScreen(
 										releaseDate = if (mediaType == "movie") item.releaseDate else item.firstAirDate,
 										isActive = activeCardId == cardId,
 										heroKey = heroPosterKey("home_trending", item.mediaType, item.id),
+										quickActionMedia = mediaSummaryOf(item.id, item.mediaType, item.title ?: item.name, item.posterPath, item.backdropPath, item.overview, item.releaseDate ?: item.firstAirDate, item.voteAverage),
 										onCardClick = { clicked ->
 											activeCardId = if (activeCardId == clicked) null else clicked
 										},

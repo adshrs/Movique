@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.data.local.mediaSummaryOf
+
 import org.example.movique.ui.components.hero.heroPosterKey
 
 import org.example.movique.theme.barColor
@@ -198,6 +200,7 @@ fun MediaListScreen(
 						releaseDate = item.releaseDate,
 						isActive = activeCardId == cardId,
 						heroKey = heroPosterKey("list_$category", item.mediaType, item.id),
+						quickActionMedia = mediaSummaryOf(item.id, item.mediaType, item.title, item.posterPath, item.backdropPath, null, item.releaseDate, item.voteAverage),
 						onCardClick = { clicked ->
 							activeCardId = if (activeCardId == clicked) null else clicked
 						},

@@ -1,5 +1,7 @@
 package org.example.movique.ui.components.mediadetailssection
 
+import org.example.movique.data.local.mediaSummaryOf
+
 import org.example.movique.ui.components.hero.heroPosterKey
 
 
@@ -165,6 +167,7 @@ fun SimilarMediaSection(
 						},
 						isActive = activeCardId == cardId,
 						heroKey = heroPosterKey("similar_${movie?.id ?: tvSeries?.id}", mediaType, item.id),
+						quickActionMedia = mediaSummaryOf(item.id, mediaType, if (mediaType == "tv") item.name else item.title, item.posterPath, item.backdropPath, item.overview, if (mediaType == "tv") item.firstAirDate else item.releaseDate, item.voteAverage),
 						onCardClick = { clicked ->
 							activeCardId = if (activeCardId == clicked) null else clicked
 						},
