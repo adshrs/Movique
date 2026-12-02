@@ -252,7 +252,8 @@ fun MultiSearchResultCard(
 					),
 					shape = RoundedCornerShape(16.dp)
 				) {
-					Column {
+					// As wide as its widest button, so the View fill can span the full width.
+					Column(Modifier.width(IntrinsicSize.Max)) {
 						Box(
 							modifier = Modifier
 								.weight(1f)
@@ -264,12 +265,15 @@ fun MultiSearchResultCard(
 								icon = Icons.Rounded.Add,
 								label = "Add",
 								description = "Quick actions",
+								color = MaterialTheme.colorScheme.tertiary, // the accent: quick actions are the "special" button
 								modifier = Modifier.padding(horizontal = 14.dp).align(Alignment.Center)
 							)
 						}
+						// View: the main action, in the strongest text colour and semibold (Add uses the teal accent).
 						Box(
 							modifier = Modifier
 								.weight(1f)
+								.fillMaxWidth() // spans the column, whose width the widest button sets
 								.clickable(
 									onClick = { onDetailActionClick() }
 								),
@@ -278,6 +282,8 @@ fun MultiSearchResultCard(
 								icon = Icons.Rounded.ChevronRight,
 								label = "View",
 								description = "View details",
+								color = MaterialTheme.colorScheme.onSurface,
+								emphasized = true,
 								modifier = Modifier.padding(horizontal = 14.dp).align(Alignment.Center)
 							)
 						}

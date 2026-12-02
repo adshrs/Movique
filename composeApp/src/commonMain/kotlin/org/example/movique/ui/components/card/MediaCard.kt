@@ -295,9 +295,11 @@ fun MediaCard(
 							icon = Icons.Rounded.Add,
 							label = "Add",
 							description = "Quick actions",
+							color = MaterialTheme.colorScheme.tertiary, // the accent: quick actions are the "special" button
 							modifier = Modifier.padding(vertical = 8.dp).align(Alignment.Center)
 						)
 					}
+					// View: the main action, in the strongest text colour and semibold (Add uses the teal accent).
 					Box(
 						modifier = Modifier
 							.weight(1f)
@@ -309,6 +311,8 @@ fun MediaCard(
 							icon = Icons.Rounded.ChevronRight,
 							label = "View",
 							description = "View details",
+							color = MaterialTheme.colorScheme.onSurface,
+							emphasized = true,
 							modifier = Modifier.padding(vertical = 8.dp).align(Alignment.Center)
 						)
 					}
