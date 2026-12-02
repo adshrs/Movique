@@ -1,8 +1,14 @@
 package org.example.movique.ui.components.hero
 
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.State
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
@@ -63,23 +69,50 @@ fun Modifier.heroPoster(key: String?, cornerRadius: Dp = 12.dp): Modifier {
 }
 
 /**
- * Staggered entrance for the details page's own elements, tied to the navigation transition: the
- * element slides up [slide] and fades in, starting [delayMillis] after the page opens, so the page
- * builds up in steps around the hero poster instead of fading in as one layer. On the way back it
- * fades out quickly. Position and alpha only, so it runs on the GPU without rebuilding the page.
- * Never apply it to an ancestor of the hero poster: it would move the poster's landing spot.
+ * Drives the details page's reveal once [revealed] turns true (details loaded and the opening
+ * animation has landed): 0 → 1 over [REVEAL_DURATION_MS]. Read it only through [revealStep], which
+ * applies it in the draw phase, so the cascade never rebuilds the page.
  */
 @Composable
-fun Modifier.staggeredEnter(delayMillis: Int, slide: Dp = 20.dp): Modifier {
-	val scope = LocalNavAnimatedVisibilityScope.current ?: return this
-	val slidePx = with(LocalDensity.current) { slide.roundToPx() }
-	return with(scope) {
-		this@staggeredEnter.animateEnterExit(
-			enter = fadeIn(tween(durationMillis = 280, delayMillis = delayMillis, easing = LinearOutSlowInEasing)) +
-				slideInVertically(tween(durationMillis = 420, delayMillis = delayMillis, easing = HeroEasing)) { slidePx },
-			exit = fadeOut(tween(durationMillis = 140, easing = FastOutLinearInEasing))
-		)
+fun rememberRevealProgress(revealed: Boolean): State<Float> {
+	val progress = remember { Animatable(if (revealed) 1f else 0f) }
+	LaunchedEffect(revealed) {
+		if (revealed) progress.animateTo(1f, tween(durationMillis = REVEAL_DURATION_MS, easing = LinearEasing))
+		else progress.snapTo(0f)
 	}
+	return progress.asState()
+}
+
+private const val REVEAL_DURATION_MS = 560
+private const val STEP_DELAY = 0.10f   // fraction of the reveal between two steps
+private const val STEP_LENGTH = 0.55f  // fraction of the reveal one step takes
+
+/**
+ * One step of the details reveal cascade: fades in and slides up [slide], starting [step] steps
+ * after the first. Uses graphicsLayer (draw phase only), so it is cheap per frame.
+ */
+@Composable
+fun Modifier.revealStep(progress: State<Float>, step: Int, slide: Dp = 16.dp): Modifier {
+	val slidePx = with(LocalDensity.current) { slide.toPx() }
+	return graphicsLayer {
+		// Fade by tinting each draw instead of rendering the section into an extra offscreen layer:
+		// much less GPU work for big sections like the cast list.
+		compositingStrategy = CompositingStrategy.ModulateAlpha
+		val local = ((progress.value - step * STEP_DELAY) / STEP_LENGTH).coerceIn(0f, 1f)
+		val eased = HeroEasing.transform(local)
+		alpha = eased
+		translationY = (1f - eased) * slidePx
+	}
+}
+
+/** Order of the reveal cascade. */
+object RevealStep {
+	const val CHIPS = 0
+	const val TITLE_BLOCK = 1
+	const val TRAILER = 2
+	const val OVERVIEW = 3
+	const val TABS = 4
+	const val SIMILAR = 5
 }
 
 /** The backdrop: fades in and settles from slightly enlarged, like a camera easing back. */
@@ -89,18 +122,8 @@ fun Modifier.backdropEnter(): Modifier {
 	return with(scope) {
 		this@backdropEnter.animateEnterExit(
 			enter = fadeIn(tween(durationMillis = 320, easing = LinearOutSlowInEasing)) +
-				scaleIn(tween(durationMillis = 700, easing = HeroEasing), initialScale = 1.08f),
+				scaleIn(tween(durationMillis = HERO_DURATION_MS, easing = HeroEasing), initialScale = 1.06f),
 			exit = fadeOut(tween(durationMillis = 220, easing = FastOutLinearInEasing))
 		)
 	}
-}
-
-/** Delays of the cascade, in milliseconds after the details page starts opening. */
-object DetailsStagger {
-	const val CHIPS = 60
-	const val TITLE_BLOCK = 120
-	const val TRAILER = 170
-	const val OVERVIEW = 210
-	const val TABS = 270
-	const val SIMILAR = 330
 }

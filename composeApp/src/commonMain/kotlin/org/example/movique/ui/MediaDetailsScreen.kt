@@ -2,9 +2,33 @@
 
 package org.example.movique.ui
 
-import org.example.movique.ui.components.hero.DetailsStagger
+import org.example.movique.ui.components.mediadetailssection.pageBackdropOverlay
 
-import org.example.movique.ui.components.hero.staggeredEnter
+import org.example.movique.ui.components.mediadetailssection.pageBackground
+
+import org.example.movique.ui.components.mediadetailssection.LocalPageBackground
+
+import androidx.compose.runtime.CompositionLocalProvider
+
+import androidx.compose.ui.graphics.lerp
+
+import androidx.compose.animation.core.Animatable
+
+import org.example.movique.ui.components.hero.HERO_DURATION_MS
+
+import kotlinx.coroutines.delay
+
+import kotlin.time.TimeSource
+
+import androidx.compose.runtime.withFrameNanos
+
+import androidx.compose.runtime.mutableIntStateOf
+
+
+import org.example.movique.ui.components.hero.revealStep
+import org.example.movique.ui.components.hero.rememberRevealProgress
+import org.example.movique.ui.components.hero.RevealStep
+import kotlinx.coroutines.flow.first
 
 import org.example.movique.util.tools.PageHueCache
 
@@ -170,7 +194,43 @@ fun MediaDetailsScreen(
 	val previewTvSeries = remember(mediaId, previewPosterPath, previewBackdropPath) {
 		TvSeriesDetailsResponseModel(id = mediaId, posterPath = previewPosterPath, backdropPath = previewBackdropPath)
 	}
-	val isPreview = if (mediaType == "tv") loadedTvSeries == null else loadedMovie == null
+	// Nothing new is built while the opening animation runs: building the header text, cast list and
+	// similar titles mid-flight froze a frame for ~100 ms. The details are shown once they are loaded
+	// AND the animation has landed, then cascade in (revealStep, draw phase only).
+	val navScope = LocalNavAnimatedVisibilityScope.current
+	var landed by remember(mediaId, mediaType) { mutableStateOf(navScope == null) }
+	LaunchedEffect(navScope) {
+		// Watched outside composition, so the animation starting/stopping doesn't rebuild the page.
+		if (navScope != null) {
+			// The page's own fade ends before the poster lands; wait for both.
+			val start = TimeSource.Monotonic.markNow()
+			snapshotFlow { navScope.transition.isRunning }.first { !it }
+			val left = HERO_DURATION_MS + 40 - start.elapsedNow().inWholeMilliseconds
+			if (left > 0) delay(left)
+			landed = true
+		}
+	}
+	val detailsLoaded = if (mediaType == "tv") loadedTvSeries != null else loadedMovie != null
+	val isPreview = !(detailsLoaded && landed)
+	// Build the page in stages, one per frame, instead of all at once (which froze one frame for
+	// ~130 ms): 1 = header text, 2 = cast/crew tabs, 3 = similar titles, 4 = start the reveal.
+	var buildStage by remember(mediaId, mediaType) { mutableIntStateOf(0) }
+	// Tint fade: 0 = theme colours, 1 = the movie's tint. Runs while only the light preview page
+	// exists (cheap to redraw); the page content is built after it has finished.
+	val tintFraction = remember(mediaId, mediaType) { Animatable(0f) }
+	LaunchedEffect(isPreview) {
+		if (isPreview) { buildStage = 0; return@LaunchedEffect }
+		snapshotFlow { tintFraction.isRunning }.first { !it }
+		for (stage in 1..3) {
+			withFrameNanos { }
+			buildStage = stage
+		}
+		withFrameNanos { } // let the last stage finish its first frame
+		buildStage = 4
+	}
+	// The cascade starts only once everything is built (still invisible, nothing moving), so the
+	// slow build frames never fall inside an animation; the cascade itself is draw-only.
+	val revealProgress = rememberRevealProgress(revealed = buildStage >= 4)
 	val movie = loadedMovie ?: previewMovie.takeIf { hasPreview && mediaType != "tv" }
 	val tvSeries = loadedTvSeries ?: previewTvSeries.takeIf { hasPreview && mediaType == "tv" }
 	val listState = rememberScrollState()
@@ -255,34 +315,36 @@ fun MediaDetailsScreen(
 	var posterHue by remember(mediaId, mediaType) { mutableStateOf(backdropKey?.let { PageHueCache[it] }) }
 	val baseScheme = MaterialTheme.colorScheme
 	val isDarkTheme = LocalIsDarkTheme.current
-	val navTransitionRunning = LocalNavAnimatedVisibilityScope.current?.transition?.isRunning == true
-	var snapTint by remember(mediaId, mediaType) { mutableStateOf(true) }
 	val onHue: (Float?) -> Unit = { hue ->
 		if (hue != null && backdropKey != null) PageHueCache[backdropKey] = hue
-		snapTint = navTransitionRunning
 		posterHue = hue
 	}
-	val targetScheme = posterHue?.let { baseScheme.tintedWith(it, isDarkTheme) } ?: baseScheme
-	val tintSpec: AnimationSpec<Color> = if (snapTint) snap() else tween(durationMillis = 600)
-	val pageColor by animateColorAsState(targetScheme.background, tintSpec, label = "page")
-	val surfaceColor by animateColorAsState(targetScheme.surface, tintSpec, label = "surface")
-	val containerLow by animateColorAsState(targetScheme.surfaceContainerLow, tintSpec, label = "containerLow")
-	val container by animateColorAsState(targetScheme.surfaceContainer, tintSpec, label = "container")
-	val containerHigh by animateColorAsState(targetScheme.surfaceContainerHigh, tintSpec, label = "containerHigh")
-	val containerHighest by animateColorAsState(targetScheme.surfaceContainerHighest, tintSpec, label = "containerHighest")
-	val variant by animateColorAsState(targetScheme.surfaceVariant, tintSpec, label = "variant")
+	// Fade from the theme colours into the movie's tint whenever its hue becomes known. Only the page
+	// background is visible while it runs, and it is repainted in the draw phase (pageBackground),
+	// so the fade never rebuilds the page. The other tinted colours (cards etc.) switch when it ends,
+	// before the content is built.
+	var fadingHue by remember(mediaId, mediaType) { mutableStateOf<Float?>(null) }
+	var settledHue by remember(mediaId, mediaType) { mutableStateOf<Float?>(null) }
+	var fadeFrom by remember(mediaId, mediaType) { mutableStateOf(baseScheme.background) }
+	val settledScheme = settledHue?.let { baseScheme.tintedWith(it, isDarkTheme) } ?: baseScheme
+	val fadeTo = fadingHue?.let { baseScheme.tintedWith(it, isDarkTheme).background }
+	LaunchedEffect(posterHue) {
+		val hue = posterHue ?: return@LaunchedEffect
+		if (hue == settledHue) return@LaunchedEffect
+		fadeFrom = settledScheme.background
+		fadingHue = hue
+		tintFraction.snapTo(0f)
+		tintFraction.animateTo(1f, tween(durationMillis = 450, easing = LinearOutSlowInEasing))
+		settledHue = hue
+		fadingHue = null
+	}
+	val pageBackground: () -> Color = {
+		val to = fadeTo
+		if (to == null) settledScheme.background else lerp(fadeFrom, to, tintFraction.value)
+	}
 
-	MaterialTheme(
-		colorScheme = baseScheme.copy(
-			background = pageColor,
-			surface = surfaceColor,
-			surfaceContainerLow = containerLow,
-			surfaceContainer = container,
-			surfaceContainerHigh = containerHigh,
-			surfaceContainerHighest = containerHighest,
-			surfaceVariant = variant
-		)
-	) {
+	CompositionLocalProvider(LocalPageBackground provides pageBackground) {
+	MaterialTheme(colorScheme = settledScheme) {
 		Box(Modifier.fillMaxSize()) {
 			if (detailsResult is Result.Error) {
 				Scaffold {
@@ -311,8 +373,8 @@ fun MediaDetailsScreen(
 				}
 				DetailsBackBar(onBack = { navController.popBackStack() })
 			} else {
-				// Screen Content
-				Scaffold {
+				// Screen Content (transparent container: the page background is painted below, draw-phase)
+				Scaffold(modifier = Modifier.pageBackground(), containerColor = Color.Transparent) {
 					Box(
 						modifier = Modifier.fillMaxSize()
 					) {
@@ -336,13 +398,13 @@ fun MediaDetailsScreen(
 									modifier = Modifier
 										.fillMaxWidth()
 										.aspectRatio(16f / 9f)
-										.background(backdropOverlayBrush())
+										.pageBackdropOverlay()
 								)
 								Box(
 									modifier = Modifier
 										.fillMaxWidth()
 										.weight(1f)
-										.background(MaterialTheme.colorScheme.background)
+										.pageBackground()
 								)
 							}
 
@@ -365,7 +427,8 @@ fun MediaDetailsScreen(
 									tvSeries = tvSeries,
 									retrieveTitleTopPx = { titleTopPx = it },
 									onTrailerClick = { showTrailerPlayer = true },
-									preview = isPreview,
+									preview = buildStage < 1,
+									revealProgress = revealProgress,
 									heroKey = heroKey
 								)
 
@@ -374,23 +437,27 @@ fun MediaDetailsScreen(
 								// The containers exist from the first frame so their entrance always plays: content
 								// created mid-animation (when the details arrive) would otherwise skip it and pop in.
 								// Cast, crew and similar titles arrive with the full details.
-								Box(Modifier.staggeredEnter(DetailsStagger.TABS).fillMaxWidth()) {
-									if (isPreview) {
+								// A Column, not a Box: MultipleTabsSection emits its tab row and its list as siblings.
+								Column(Modifier.fillMaxWidth()) {
+									if (buildStage < 2) {
 										Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
 											CircularProgressIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.primary)
 										}
 									} else {
-										MultipleTabsSection(
-											modifier = Modifier.fillMaxWidth(),
-											mediaType = mediaType,
-											movie = movie,
-											tvSeries = tvSeries
-										)
+										// Wrapped: MultipleTabsSection applies its modifier to the tab row only, not the list.
+										Column(Modifier.fillMaxWidth().revealStep(revealProgress, RevealStep.TABS)) {
+											MultipleTabsSection(
+												modifier = Modifier.fillMaxWidth(),
+												mediaType = mediaType,
+												movie = movie,
+												tvSeries = tvSeries
+											)
+										}
 									}
 								}
 
-								Box(Modifier.staggeredEnter(DetailsStagger.SIMILAR).fillMaxWidth()) {
-									if (!isPreview) {
+								Column(Modifier.fillMaxWidth().revealStep(revealProgress, RevealStep.SIMILAR)) {
+									if (buildStage >= 3) {
 										Column {
 											Spacer(modifier = Modifier.height(16.dp))
 											SimilarMediaSection(
@@ -417,7 +484,7 @@ fun MediaDetailsScreen(
 								.padding(WindowInsets.navigationBars.asPaddingValues())
 						) {
 							AnimatedVisibility(
-								visible = !isScrolling && !isPreview,
+								visible = !isScrolling && buildStage >= 4,
 								enter = fadeIn() + slideInVertically(
 									initialOffsetY = { 120 },
 								),
@@ -562,6 +629,7 @@ fun MediaDetailsScreen(
 				}
 			}
 		}
+	}
 	}
 }
 
