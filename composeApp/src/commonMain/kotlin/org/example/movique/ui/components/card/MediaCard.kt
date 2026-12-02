@@ -1,5 +1,31 @@
 package org.example.movique.ui.components.card
 
+import org.example.movique.ui.components.badge.savedStatusOf
+
+import org.example.movique.ui.components.badge.LibraryStatusBadges
+
+import org.example.movique.util.tools.rememberFullyVisibleRequest
+
+import androidx.compose.runtime.setValue
+
+import androidx.compose.runtime.getValue
+
+import androidx.compose.runtime.remember
+
+import androidx.compose.runtime.mutableStateOf
+
+import androidx.compose.ui.layout.boundsInWindow
+
+import androidx.compose.ui.layout.onGloballyPositioned
+
+import androidx.compose.ui.geometry.Rect
+
+import org.example.movique.ui.components.quickactions.QuickActionTarget
+
+import org.example.movique.ui.components.quickactions.LocalQuickActions
+
+import org.example.movique.data.local.MediaSummary
+
 import org.example.movique.ui.components.hero.heroPoster
 
 import org.example.movique.theme.lightCardShadow
@@ -59,6 +85,8 @@ import kotlin.math.round
 @Composable
 fun MediaCard(
 	cardId: Int,
+	modifier: Modifier = Modifier,
+	quickActionMedia: MediaSummary? = null,
 	fixedWidth: Boolean = false,
 	mediaTypeEnabled: Boolean = false,
 	titleEnabled: Boolean = true,
@@ -73,8 +101,31 @@ fun MediaCard(
 	onAddActionClick: () -> Unit = {},
 	onDetailActionClick: () -> Unit = {}
 ) {
+	// Where this card is on screen, so the quick-actions popup can lift it in place.
+	var boundsInWindow by remember { mutableStateOf(Rect.Zero) }
+	// A tapped card that is cut off scrolls its list until it is fully visible.
+	val fullyVisible = rememberFullyVisibleRequest()
+	val onTap: () -> Unit = { fullyVisible.reveal(); onCardClick(cardId) }
+	val quickActions = LocalQuickActions.current
+	val openQuickActions: () -> Unit = {
+		val media = quickActionMedia
+		if (quickActions != null && media != null) {
+			onCardClick(cardId) // closes the card's own +/chevron overlay
+			quickActions.show(
+				QuickActionTarget(media, boundsInWindow) {
+					MediaCard(
+						cardId = cardId, fixedWidth = fixedWidth, mediaTypeEnabled = mediaTypeEnabled,
+						titleEnabled = titleEnabled, mediaType = mediaType, posterPath = posterPath,
+						title = title, voteAverage = voteAverage, releaseDate = releaseDate,
+						quickActionMedia = media, // its badges update live while the popup is open
+						modifier = Modifier.fillMaxSize()
+					)
+				}
+			)
+		} else onAddActionClick()
+	}
 	Box(
-		modifier = if (fixedWidth)
+		modifier = modifier.then(fullyVisible.modifier).onGloballyPositioned { boundsInWindow = it.boundsInWindow() }.then(if (fixedWidth)
 			Modifier
 				.width(120.dp)
 				.lightCardShadow(RoundedCornerShape(12.dp))
@@ -96,7 +147,7 @@ fun MediaCard(
 						MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
 					),
 					shape = RoundedCornerShape(12.dp)
-				)
+				))
 	) {
 		OutlinedCard(
 			modifier = if (fixedWidth)
@@ -105,14 +156,14 @@ fun MediaCard(
 					.clickable(
 						indication = null,
 						interactionSource = null,
-						onClick = { onCardClick(cardId) }
+						onClick = onTap
 					)
 			else
 				Modifier
 					.clickable(
 						indication = null,
 						interactionSource = null,
-						onClick = { onCardClick(cardId) }
+						onClick = onTap
 					),
 			colors = CardDefaults.cardColors(
 				containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -149,6 +200,11 @@ fun MediaCard(
 							mediaType = mediaType
 						)
 					}
+					// Favorite / Watchlist / Watched, when saved.
+					LibraryStatusBadges(
+						saved = savedStatusOf(quickActionMedia),
+						modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+					)
 				}
 
 				Column(
@@ -206,7 +262,7 @@ fun MediaCard(
 				.clickable(
 					indication = null,
 					interactionSource = null,
-					onClick = { onCardClick(cardId) }
+					onClick = onTap
 				)
 				.animateContentSize()
 		)
@@ -232,14 +288,14 @@ fun MediaCard(
 						modifier = Modifier
 							.weight(1f)
 							.clickable(
-								onClick = { onAddActionClick() }
+								onClick = openQuickActions
 							),
 					) {
-						Icon(
-							modifier = Modifier.padding(vertical = 14.dp).align(Alignment.Center),
-							imageVector = Icons.Rounded.Add,
-							contentDescription = "Add Action",
-							tint = MaterialTheme.colorScheme.primary
+						CardActionButton(
+							icon = Icons.Rounded.Add,
+							label = "Add",
+							description = "Quick actions",
+							modifier = Modifier.padding(vertical = 8.dp).align(Alignment.Center)
 						)
 					}
 					Box(
@@ -249,11 +305,11 @@ fun MediaCard(
 								onClick = { onDetailActionClick() }
 							),
 					) {
-						Icon(
-							modifier = Modifier.padding(vertical = 14.dp).align(Alignment.Center),
-							imageVector = Icons.Rounded.ChevronRight,
-							contentDescription = "Go to Details Action",
-							tint = MaterialTheme.colorScheme.primary
+						CardActionButton(
+							icon = Icons.Rounded.ChevronRight,
+							label = "View",
+							description = "View details",
+							modifier = Modifier.padding(vertical = 8.dp).align(Alignment.Center)
 						)
 					}
 				}

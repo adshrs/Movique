@@ -1,5 +1,31 @@
 package org.example.movique.ui.components.card
 
+import org.example.movique.ui.components.badge.savedStatusOf
+
+import org.example.movique.ui.components.badge.LibraryStatusBadges
+
+import org.example.movique.util.tools.rememberFullyVisibleRequest
+
+import androidx.compose.runtime.setValue
+
+import androidx.compose.runtime.getValue
+
+import androidx.compose.runtime.remember
+
+import androidx.compose.runtime.mutableStateOf
+
+import androidx.compose.ui.layout.boundsInWindow
+
+import androidx.compose.ui.layout.onGloballyPositioned
+
+import androidx.compose.ui.geometry.Rect
+
+import org.example.movique.ui.components.quickactions.QuickActionTarget
+
+import org.example.movique.ui.components.quickactions.LocalQuickActions
+
+import org.example.movique.data.local.MediaSummary
+
 import org.example.movique.ui.components.hero.heroPoster
 
 import org.example.movique.theme.lightCardShadow
@@ -65,6 +91,8 @@ import kotlin.math.round
 @Composable
 fun MultiSearchResultCard(
 	cardId: Int,
+	modifier: Modifier = Modifier,
+	quickActionMedia: MediaSummary? = null,
 	result: MultiSearchResponseModel.MultiResult,
 	heroKey: String? = null,
 	isActive: Boolean = false,
@@ -72,8 +100,28 @@ fun MultiSearchResultCard(
 	onAddActionClick: () -> Unit = {},
 	onDetailActionClick: () -> Unit = {}
 ) {
+	// Where this card is on screen, so the quick-actions popup can lift it in place.
+	var boundsInWindow by remember { mutableStateOf(Rect.Zero) }
+	// A tapped card that is cut off scrolls the list until it is fully visible.
+	val fullyVisible = rememberFullyVisibleRequest()
+	val quickActions = LocalQuickActions.current
+	val openQuickActions: () -> Unit = {
+		val media = quickActionMedia
+		if (quickActions != null && media != null) {
+			onCardClick(cardId) // closes the card's own +/chevron overlay
+			quickActions.show(
+				QuickActionTarget(media, boundsInWindow) {
+					MultiSearchResultCard(cardId = cardId, result = result, quickActionMedia = media, modifier = Modifier.fillMaxSize())
+				}
+			)
+		} else onAddActionClick()
+	}
 	Row(
-		modifier = Modifier
+		modifier = modifier
+			.then(fullyVisible.modifier)
+			// Measured outside the padding: the popup redraws the card at exactly this size,
+			// padding included, so it looks identical.
+			.onGloballyPositioned { boundsInWindow = it.boundsInWindow() }
 			.fillMaxWidth()
 			.height(IntrinsicSize.Min)
 			.padding(vertical = 4.dp)
@@ -85,7 +133,7 @@ fun MultiSearchResultCard(
 				.clickable(
 					indication = null,
 					interactionSource = null,
-					onClick = { onCardClick(cardId) }
+					onClick = { fullyVisible.reveal(); onCardClick(cardId) }
 				),
 			colors = CardDefaults.cardColors(
 				containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -123,6 +171,11 @@ fun MultiSearchResultCard(
 						contentDescription = result.title ?: result.name,
 						modifier = Modifier.fillMaxSize(),
 						contentScale = ContentScale.Crop
+					)
+					LibraryStatusBadges(
+						saved = savedStatusOf(quickActionMedia),
+						modifier = Modifier.align(Alignment.BottomStart).padding(4.dp),
+						compact = true
 					)
 				}
 				// Information on the right
@@ -204,14 +257,14 @@ fun MultiSearchResultCard(
 							modifier = Modifier
 								.weight(1f)
 								.clickable(
-									onClick = { onAddActionClick() }
+									onClick = openQuickActions
 								),
 						) {
-							Icon(
-								modifier = Modifier.padding(horizontal = 14.dp).align(Alignment.Center),
-								imageVector = Icons.Rounded.Add,
-								contentDescription = "Add Action",
-								tint = MaterialTheme.colorScheme.primary
+							CardActionButton(
+								icon = Icons.Rounded.Add,
+								label = "Add",
+								description = "Quick actions",
+								modifier = Modifier.padding(horizontal = 14.dp).align(Alignment.Center)
 							)
 						}
 						Box(
@@ -221,11 +274,11 @@ fun MultiSearchResultCard(
 									onClick = { onDetailActionClick() }
 								),
 						) {
-							Icon(
-								modifier = Modifier.padding(horizontal = 14.dp).align(Alignment.Center),
-								imageVector = Icons.Rounded.ChevronRight,
-								contentDescription = "Go to Details Action",
-								tint = MaterialTheme.colorScheme.primary
+							CardActionButton(
+								icon = Icons.Rounded.ChevronRight,
+								label = "View",
+								description = "View details",
+								modifier = Modifier.padding(horizontal = 14.dp).align(Alignment.Center)
 							)
 						}
 					}

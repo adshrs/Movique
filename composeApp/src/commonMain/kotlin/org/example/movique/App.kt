@@ -2,6 +2,8 @@
 
 package org.example.movique
 
+import org.example.movique.ui.components.quickactions.QuickActionsHost
+
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -167,117 +169,120 @@ private fun MoviqueAppContent(
 	currentRoute: String?
 ) {
 
-	ModalNavigationDrawer(
-		drawerState = drawerState,
-		gesturesEnabled = isHomeScreen, // Enable drawer gestures only on Home screen
-		drawerContent = {
-			MoviqueModalDrawerSheet(scope, drawerState, navController, currentRoute)
-		}
-	) {
-		Box(
-			modifier = Modifier.fillMaxSize()
+	// Quick actions popup (card "+" button) sits over everything, bottom bar included.
+	QuickActionsHost {
+		ModalNavigationDrawer(
+			drawerState = drawerState,
+			gesturesEnabled = isHomeScreen, // Enable drawer gestures only on Home screen
+			drawerContent = {
+				MoviqueModalDrawerSheet(scope, drawerState, navController, currentRoute)
+			}
 		) {
-			SharedTransitionLayout(Modifier.fillMaxSize()) {
-				CompositionLocalProvider(LocalSharedTransitionScope provides this) {
-					NavHost(
-						navController = navController,
-						startDestination = HomeScreen,
-						// Details fades in over the previous screen while its poster flies in from the card;
-						// going back (button or predictive swipe) fades it out while the poster flies back.
-						// Every other navigation stays instant.
-						// The page background replaces the previous screen quickly; its content cascades in once the poster has landed (revealStep).
-						enterTransition = { if (targetState.isDetails()) fadeIn(tween(200, easing = LinearOutSlowInEasing)) else EnterTransition.None },
-						exitTransition = { ExitTransition.None },
-						popEnterTransition = { EnterTransition.None },
-						popExitTransition = { if (initialState.isDetails()) fadeOut(tween(HERO_DURATION_MS, easing = HeroEasing)) else ExitTransition.None },
-						predictivePopEnterTransition = { EnterTransition.None },
-						predictivePopExitTransition = { if (initialState.isDetails()) fadeOut(tween(HERO_DURATION_MS, easing = HeroEasing)) else ExitTransition.None }
-					) {
-						heroComposable<MediaDetailsScreen> {
-							val args = it.toRoute<MediaDetailsScreen>()
-							MediaDetailsScreen(
-								navController, args.mediaId, args.mediaType,
-								previewPosterPath = args.posterPath,
-								previewBackdropPath = args.backdropPath,
-								heroKey = args.heroKey
-							)
+			Box(
+				modifier = Modifier.fillMaxSize()
+			) {
+				SharedTransitionLayout(Modifier.fillMaxSize()) {
+					CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+						NavHost(
+							navController = navController,
+							startDestination = HomeScreen,
+							// Details fades in over the previous screen while its poster flies in from the card;
+							// going back (button or predictive swipe) fades it out while the poster flies back.
+							// Every other navigation stays instant.
+							// The page background replaces the previous screen quickly; its content cascades in once the poster has landed (revealStep).
+							enterTransition = { if (targetState.isDetails()) fadeIn(tween(200, easing = LinearOutSlowInEasing)) else EnterTransition.None },
+							exitTransition = { ExitTransition.None },
+							popEnterTransition = { EnterTransition.None },
+							popExitTransition = { if (initialState.isDetails()) fadeOut(tween(HERO_DURATION_MS, easing = HeroEasing)) else ExitTransition.None },
+							predictivePopEnterTransition = { EnterTransition.None },
+							predictivePopExitTransition = { if (initialState.isDetails()) fadeOut(tween(HERO_DURATION_MS, easing = HeroEasing)) else ExitTransition.None }
+						) {
+							heroComposable<MediaDetailsScreen> {
+								val args = it.toRoute<MediaDetailsScreen>()
+								MediaDetailsScreen(
+									navController, args.mediaId, args.mediaType,
+									previewPosterPath = args.posterPath,
+									previewBackdropPath = args.backdropPath,
+									heroKey = args.heroKey
+								)
+							}
+							heroComposable<MediaListScreen> {
+								val args = it.toRoute<MediaListScreen>()
+								MediaListScreen(navController, args.category)
+							}
+							heroComposable<SplashScreen> { SplashScreen(navController) }
+							heroComposable<HomeScreen> { HomeScreen(navController, PaddingValues(), drawerState) }
+							heroComposable<SearchScreen> { SearchScreen(navController, PaddingValues()) }
+							heroComposable<FavoritesScreen> { FavoritesScreen(navController, PaddingValues()) }
+							heroComposable<ProfileScreen> { ProfileScreen(navController, PaddingValues()) }
+							heroComposable<SettingsScreen> { SettingsScreen(navController, PaddingValues()) }
 						}
-						heroComposable<MediaListScreen> {
-							val args = it.toRoute<MediaListScreen>()
-							MediaListScreen(navController, args.category)
-						}
-						heroComposable<SplashScreen> { SplashScreen(navController) }
-						heroComposable<HomeScreen> { HomeScreen(navController, PaddingValues(), drawerState) }
-						heroComposable<SearchScreen> { SearchScreen(navController, PaddingValues()) }
-						heroComposable<FavoritesScreen> { FavoritesScreen(navController, PaddingValues()) }
-						heroComposable<ProfileScreen> { ProfileScreen(navController, PaddingValues()) }
-						heroComposable<SettingsScreen> { SettingsScreen(navController, PaddingValues()) }
 					}
 				}
-			}
-			if (showBottomBar) {
-				Box(
-					modifier = Modifier
-						.align(Alignment.BottomCenter)
-						.background(
-							Brush.verticalGradient(
-								colors = listOf(
-									MaterialTheme.barColor.copy(0.7f),
-									MaterialTheme.barColor
+				if (showBottomBar) {
+					Box(
+						modifier = Modifier
+							.align(Alignment.BottomCenter)
+							.background(
+								Brush.verticalGradient(
+									colors = listOf(
+										MaterialTheme.barColor.copy(0.7f),
+										MaterialTheme.barColor
+									)
 								)
 							)
-						)
-				) {
-					Box(
-						modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
 					) {
-						BottomAppBar(
-							modifier = Modifier
-								.height(52.dp),
-							tonalElevation = 8.dp,
-							containerColor = Color.Transparent
+						Box(
+							modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
 						) {
-							Row(
-								modifier = Modifier.fillMaxSize(),
-								horizontalArrangement = Arrangement.SpaceAround,
-								verticalAlignment = Alignment.CenterVertically
+							BottomAppBar(
+								modifier = Modifier
+									.height(52.dp),
+								tonalElevation = 8.dp,
+								containerColor = Color.Transparent
 							) {
-								val items = listOf(
-									HomeScreen to "Home",
-									SearchScreen to "Search",
-									FavoritesScreen to "Favorites",
-									ProfileScreen to "Profile"
-								)
+								Row(
+									modifier = Modifier.fillMaxSize(),
+									horizontalArrangement = Arrangement.SpaceAround,
+									verticalAlignment = Alignment.CenterVertically
+								) {
+									val items = listOf(
+										HomeScreen to "Home",
+										SearchScreen to "Search",
+										FavoritesScreen to "Favorites",
+										ProfileScreen to "Profile"
+									)
 
-								items.forEach { (screen, label) ->
-									val isSelected = currentRoute == screen::class.qualifiedName
-									Button(
-										onClick = {
-											navController.navigate(screen) {
-												popUpTo(navController.graph.startDestinationId) {
-													saveState = true
+									items.forEach { (screen, label) ->
+										val isSelected = currentRoute == screen::class.qualifiedName
+										Button(
+											onClick = {
+												navController.navigate(screen) {
+													popUpTo(navController.graph.startDestinationId) {
+														saveState = true
+													}
+													launchSingleTop = true
+													restoreState = true
 												}
-												launchSingleTop = true
-												restoreState = true
-											}
-										},
-										colors = ButtonDefaults.buttonColors(
-											containerColor = Color.Transparent
-										),
-										contentPadding = PaddingValues(0.dp)
-									) {
-										Icon(
-											imageVector = when (screen) {
-												HomeScreen -> if (isSelected) Icons.Rounded.Home else Icons.Outlined.Home
-												SearchScreen -> if (isSelected) Icons.Rounded.Search else Icons.Rounded.Search
-												FavoritesScreen -> if (isSelected) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder
-												ProfileScreen -> if (isSelected) Icons.Rounded.Person else Icons.Outlined.Person
-												else -> Icons.Default.Info // Fallback (not used)
 											},
-											contentDescription = label,
-											modifier = Modifier.size(28.dp),
-											tint = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
-										)
+											colors = ButtonDefaults.buttonColors(
+												containerColor = Color.Transparent
+											),
+											contentPadding = PaddingValues(0.dp)
+										) {
+											Icon(
+												imageVector = when (screen) {
+													HomeScreen -> if (isSelected) Icons.Rounded.Home else Icons.Outlined.Home
+													SearchScreen -> if (isSelected) Icons.Rounded.Search else Icons.Rounded.Search
+													FavoritesScreen -> if (isSelected) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder
+													ProfileScreen -> if (isSelected) Icons.Rounded.Person else Icons.Outlined.Person
+													else -> Icons.Default.Info // Fallback (not used)
+												},
+												contentDescription = label,
+												modifier = Modifier.size(28.dp),
+												tint = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
+											)
+										}
 									}
 								}
 							}

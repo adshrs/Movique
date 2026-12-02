@@ -14,6 +14,8 @@ interface StepHaptics {
 	fun tick()
 	/** The value was saved. */
 	fun confirm()
+	/** A popup / context menu opened (quick actions). */
+	fun popup()
 }
 
 @Composable
