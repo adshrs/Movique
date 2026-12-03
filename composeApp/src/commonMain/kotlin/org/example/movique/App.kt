@@ -2,6 +2,16 @@
 
 package org.example.movique
 
+import org.example.movique.ui.components.icons.LibraryOutlined
+
+import org.example.movique.ui.components.icons.LibraryFilled
+
+import org.koin.compose.koinInject
+
+import org.example.movique.viewmodel.LibraryTabRequest
+
+import org.example.movique.viewmodel.LibraryTab
+
 import org.example.movique.ui.components.quickactions.QuickActionsHost
 
 import androidx.compose.animation.AnimatedContentScope
@@ -249,7 +259,7 @@ private fun MoviqueAppContent(
 									val items = listOf(
 										HomeScreen to "Home",
 										SearchScreen to "Search",
-										FavoritesScreen to "Favorites",
+										FavoritesScreen to "My Library",
 										ProfileScreen to "Profile"
 									)
 
@@ -274,7 +284,7 @@ private fun MoviqueAppContent(
 												imageVector = when (screen) {
 													HomeScreen -> if (isSelected) Icons.Rounded.Home else Icons.Outlined.Home
 													SearchScreen -> if (isSelected) Icons.Rounded.Search else Icons.Rounded.Search
-													FavoritesScreen -> if (isSelected) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder
+													FavoritesScreen -> if (isSelected) LibraryFilled else LibraryOutlined
 													ProfileScreen -> if (isSelected) Icons.Rounded.Person else Icons.Outlined.Person
 													else -> Icons.Default.Info // Fallback (not used)
 												},
@@ -302,6 +312,16 @@ private fun MoviqueModalDrawerSheet(
 	navController: NavHostController,
 	currentRoute: String?
 ) {
+	// Drawer items that open the Library screen on a given tab.
+	val libraryTabRequest = koinInject<LibraryTabRequest>()
+	val openLibrary: (LibraryTab) -> Unit = { tab ->
+		libraryTabRequest.request(tab)
+		navController.navigate(FavoritesScreen) {
+			popUpTo(navController.graph.startDestinationId) { saveState = true }
+			launchSingleTop = true
+			restoreState = true
+		}
+	}
 	ModalDrawerSheet(
 		modifier = Modifier.width(IntrinsicSize.Max)
 	) {
@@ -370,6 +390,7 @@ private fun MoviqueModalDrawerSheet(
 				selected = false,
 				onClick = {
 					scope.launch { drawerState.close() }
+					openLibrary(LibraryTab.WATCHED)
 				},
 				modifier = Modifier
 					.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -387,6 +408,7 @@ private fun MoviqueModalDrawerSheet(
 				selected = false,
 				onClick = {
 					scope.launch { drawerState.close() }
+					openLibrary(LibraryTab.WATCHLIST)
 				},
 				modifier = Modifier
 					.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -404,6 +426,7 @@ private fun MoviqueModalDrawerSheet(
 				selected = currentRoute == FavoritesScreen::class.qualifiedName,
 				onClick = {
 					scope.launch { drawerState.close() }
+					openLibrary(LibraryTab.FAVORITES)
 				},
 				modifier = Modifier
 					.padding(horizontal = 8.dp)

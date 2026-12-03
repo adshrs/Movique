@@ -14,6 +14,8 @@ import org.example.movique.viewmodel.HomeViewModel
 import org.example.movique.viewmodel.MediaDetailsViewModel
 import org.example.movique.viewmodel.QuickActionsViewModel
 import org.example.movique.viewmodel.LibraryStatusViewModel
+import org.example.movique.viewmodel.LibraryViewModel
+import org.example.movique.viewmodel.LibraryTabRequest
 import org.example.movique.viewmodel.MediaListViewModel
 import org.example.movique.viewmodel.SearchViewModel
 import org.koin.core.module.Module
@@ -48,4 +50,6 @@ val sharedModule = module {
 	viewModelOf(::MediaDetailsViewModel)
 	viewModelOf(::QuickActionsViewModel)
 	viewModelOf(::LibraryStatusViewModel)
+	viewModelOf(::LibraryViewModel)
+	single { LibraryTabRequest() }
 }
