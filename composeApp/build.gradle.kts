@@ -60,6 +60,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
 
             implementation(libs.navigation.compose)
+            implementation(libs.navigationevent.compose) // used directly by the quick-actions back handler
             implementation(libs.kotlinx.serialization.json)
             api(libs.compose.material.icons.extended)
 
