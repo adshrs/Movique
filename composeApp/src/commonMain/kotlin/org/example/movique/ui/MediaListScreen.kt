@@ -2,7 +2,12 @@
 
 package org.example.movique.ui
 
-import org.example.movique.data.local.mediaSummaryOf
+import org.example.movique.theme.TopBarHeight
+import org.example.movique.theme.topBarTitle
+
+import org.example.movique.theme.TopBarShape
+import androidx.compose.ui.draw.clip
+import org.example.movique.data.repository.MediaFeed
 
 import org.example.movique.ui.components.hero.heroPosterKey
 
@@ -74,12 +79,11 @@ fun MediaListScreen(
 	navController: NavHostController,
 	category: String,
 ) {
-	val mediaListViewModel = koinViewModel<MediaListViewModel>(key = category)
+	val feed = MediaFeed.fromId(category) ?: MediaFeed.POPULAR_MOVIES
+	val mediaListViewModel = koinViewModel<MediaListViewModel>(key = feed.id)
 	val isLoading by mediaListViewModel.isLoading.collectAsState()
 	val loadMoreError by mediaListViewModel.loadMoreError.collectAsState()
-	val getPopularMovies = mediaListViewModel.getPopularMovies.collectAsState()
-	val getPopularTvShows = mediaListViewModel.getPopularTvShows.collectAsState()
-	val getTrendingThisWeek = mediaListViewModel.getTrendingThisWeek.collectAsState()
+	val itemsState by mediaListViewModel.items.collectAsState()
 	val listState = rememberLazyGridState()
 	var activeCardId by rememberSaveable { mutableStateOf<Int?>(null) }
 
@@ -88,31 +92,10 @@ fun MediaListScreen(
 		TopAppBarDefaults.TopAppBarExpandedHeight
 	}
 
-	// Initial fetch
-	LaunchedEffect(category) {
+	// Initial fetch (kept when coming back from Detail)
+	LaunchedEffect(feed) {
 		activeCardId = null
-		when (category) {
-			"popular_movies" -> {
-				val current = mediaListViewModel.getPopularMovies.value
-				if ((current as? Result.Success)?.data?.results.isNullOrEmpty()) {
-					mediaListViewModel.fetchPopularMovies()
-				}
-			}
-
-			"popular_tv" -> {
-				val current = mediaListViewModel.getPopularTvShows.value
-				if ((current as? Result.Success)?.data?.results.isNullOrEmpty()) {
-					mediaListViewModel.fetchPopularTvShows()
-				}
-			}
-
-			"trending_this_week" -> {
-				val current = mediaListViewModel.getTrendingThisWeek.value
-				if ((current as? Result.Success)?.data?.results.isNullOrEmpty()) {
-					mediaListViewModel.fetchTrendingThisWeek()
-				}
-			}
-		}
+		if (mediaListViewModel.items.value !is Result.Success) mediaListViewModel.fetch(feed, append = false)
 	}
 
 	// Pagination: load next page when near bottom
@@ -124,44 +107,13 @@ fun MediaListScreen(
 				val total = listState.layoutInfo.totalItemsCount
 				// After a failed page, wait for the user to tap Retry instead of re-requesting on every scroll.
 				if (lastVisible >= total - 4 && !isLoading && !mediaListViewModel.loadMoreError.value) {
-					fetch(mediaListViewModel, category, append = true)
+					mediaListViewModel.fetch(feed, append = true)
 				}
 			}
 	}
 
-	val mediaItems = when (category) {
-		"popular_movies" ->
-			(getPopularMovies.value as? Result.Success)?.data?.results?.map {
-				MediaItem(it.id, it.title, it.posterPath, it.voteAverage, it.releaseDate, "movie", it.backdropPath)
-			} ?: emptyList()
-
-		"popular_tv" ->
-			(getPopularTvShows.value as? Result.Success)?.data?.results?.map {
-				MediaItem(it.id, it.name, it.posterPath, it.voteAverage, it.firstAirDate, "tv", it.backdropPath)
-			} ?: emptyList()
-
-		"trending_this_week" ->
-			(getTrendingThisWeek.value as? Result.Success)?.data?.results?.map {
-				MediaItem(
-					it.id,
-					it.title ?: it.name,
-					it.posterPath,
-					it.voteAverage,
-					it.releaseDate ?: it.firstAirDate,
-					it.mediaType,
-					it.backdropPath
-				)
-			} ?: emptyList()
-
-		else -> emptyList()
-	}
-
-	val firstPageError = when (category) {
-		"popular_movies" -> getPopularMovies.value
-		"popular_tv" -> getPopularTvShows.value
-		"trending_this_week" -> getTrendingThisWeek.value
-		else -> null
-	} as? Result.Error
+	val mediaItems = (itemsState as? Result.Success)?.data.orEmpty()
+	val firstPageError = itemsState as? Result.Error
 
 	Box(Modifier.fillMaxHeight()) {
 		// Screen content
@@ -169,7 +121,7 @@ fun MediaListScreen(
 			if (firstPageError != null) {
 				ErrorState(
 					error = firstPageError.error,
-					onRetry = { fetch(mediaListViewModel, category, append = false) }
+					onRetry = { mediaListViewModel.fetch(feed, append = false) }
 				)
 			} else LazyVerticalGrid(
 				state = listState,
@@ -191,7 +143,7 @@ fun MediaListScreen(
 					val cardId = index
 					MediaCard(
 						cardId = cardId,
-						mediaTypeEnabled = category == "trending_this_week",
+						mediaTypeEnabled = feed.isMixed,
 						titleEnabled = false,
 						mediaType = item.mediaType,
 						posterPath = item.posterPath,
@@ -199,20 +151,19 @@ fun MediaListScreen(
 						voteAverage = item.voteAverage,
 						releaseDate = item.releaseDate,
 						isActive = activeCardId == cardId,
-						heroKey = heroPosterKey("list_$category", item.mediaType, item.id),
-						quickActionMedia = mediaSummaryOf(item.id, item.mediaType, item.title, item.posterPath, item.backdropPath, null, item.releaseDate, item.voteAverage),
+						heroKey = heroPosterKey("list_${feed.id}", item.mediaType, item.id),
+						quickActionMedia = item,
 						onCardClick = { clicked ->
 							activeCardId = if (activeCardId == clicked) null else clicked
 						},
-						onAddActionClick = { },
 						onDetailActionClick = {
 							navController.navigate(
 								MediaDetailsScreen(
-									mediaId = item.id ?: 0,
-									mediaType = item.mediaType ?: "movie",
+									mediaId = item.id,
+									mediaType = item.mediaType,
 									posterPath = item.posterPath,
 									backdropPath = item.backdropPath,
-									heroKey = heroPosterKey("list_$category", item.mediaType, item.id)
+									heroKey = heroPosterKey("list_${feed.id}", item.mediaType, item.id)
 								)
 							)
 						}
@@ -221,7 +172,7 @@ fun MediaListScreen(
 
 				if (loadMoreError) {
 					item(span = { GridItemSpan(maxLineSpan) }) {
-						LoadMoreError(onRetry = { fetch(mediaListViewModel, category, append = true) })
+						LoadMoreError(onRetry = { mediaListViewModel.fetch(feed, append = true) })
 					}
 				} else if (isLoading) {
 					item(span = { GridItemSpan(maxLineSpan) }) {
@@ -248,8 +199,10 @@ fun MediaListScreen(
 
 		//Top Bar
 		TopAppBar(
+			expandedHeight = TopBarHeight,
 			modifier = Modifier
 //				.height(80.dp)
+				.clip(TopBarShape)
 				.background(
 					Brush.verticalGradient(
 						listOf(
@@ -264,8 +217,8 @@ fun MediaListScreen(
 					contentAlignment = Alignment.Center
 				) {
 					Text(
-						text = getTitleFromCategory(category),
-						style = MaterialTheme.typography.titleLarge,
+						text = feed.screenTitle,
+						style = MaterialTheme.typography.topBarTitle,
 						color = MaterialTheme.colorScheme.onSurface
 					)
 				}
@@ -293,27 +246,3 @@ fun MediaListScreen(
 }
 
 
-private fun fetch(viewModel: MediaListViewModel, category: String, append: Boolean) {
-	when (category) {
-		"popular_movies" -> viewModel.fetchPopularMovies(append = append)
-		"popular_tv" -> viewModel.fetchPopularTvShows(append = append)
-		"trending_this_week" -> viewModel.fetchTrendingThisWeek(append = append)
-	}
-}
-
-private fun getTitleFromCategory(category: String) = when (category) {
-	"popular_movies" -> "Popular Movies"
-	"popular_tv" -> "Popular TV Series"
-	"trending_this_week" -> "Trending This Week"
-	else -> "Media"
-}
-
-data class MediaItem(
-	val id: Int?,
-	val title: String?,
-	val posterPath: String?,
-	val voteAverage: Double?,
-	val releaseDate: String?,
-	val mediaType: String?,
-	val backdropPath: String? = null
-)

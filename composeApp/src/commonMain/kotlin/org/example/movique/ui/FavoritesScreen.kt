@@ -1,5 +1,17 @@
 package org.example.movique.ui
 
+import org.example.movique.theme.TopBarHeight
+import org.example.movique.theme.topBarTitle
+
+import org.example.movique.ui.components.topbar.CollapsedTabsGap
+import org.example.movique.ui.components.topbar.collapsingHeaderSpace
+import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.material3.TopAppBarState
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import org.example.movique.ui.components.tab.TwoToneTab
+import org.example.movique.ui.components.tab.TwoToneTabRow
+import org.example.movique.theme.TopBarShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 
 import androidx.compose.foundation.layout.width
@@ -44,7 +56,6 @@ import androidx.compose.material.icons.rounded.WatchLater
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
@@ -79,8 +90,6 @@ import org.example.movique.ui.components.card.MediaCard
 import org.example.movique.ui.components.hero.heroPosterKey
 import org.example.movique.ui.components.library.LibraryEmptyState
 import org.example.movique.ui.components.tab.NoRippleTab
-import org.example.movique.ui.components.tab.SprocketTabIndicator
-import org.example.movique.ui.components.tab.SprocketHoleHeight
 import org.example.movique.viewmodel.LibraryTab
 import org.example.movique.viewmodel.LibraryViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -110,11 +119,17 @@ fun FavoritesScreen(navController: NavHostController, innerPadding: PaddingValue
 		viewModel.tabRequest.consumed()
 	}
 
-	// The grids start exactly where the bar (title + tabs) ends.
-	val density = LocalDensity.current
-	var headerHeight by remember { mutableStateOf(0.dp) }
+	// The grids start exactly where the bar (title + tabs) ends. Kept at its expanded (largest) height:
+	// the title row collapsing must not shift the grid underneath.
+	var headerHeight by remember { mutableStateOf(0f) }
+	// Like Home: the title row slides away with the finger while scrolling, the tabs stay pinned.
+	val topBarState = rememberTopAppBarState()
+	val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(topBarState)
 
-	Box(modifier = Modifier.fillMaxSize()) {
+	// Each tab starts with the title row showing.
+	LaunchedEffect(pagerState.currentPage) { topBarState.heightOffset = 0f }
+
+	Box(modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
 		Scaffold {
 			HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
 				val tab = tabs[page]
@@ -126,7 +141,8 @@ fun FavoritesScreen(navController: NavHostController, innerPadding: PaddingValue
 				LibraryPage(
 					tab = tab,
 					items = items,
-					topInset = headerHeight,
+					topBarState = topBarState,
+					expandedHeaderPx = { headerHeight },
 					navController = navController
 				)
 			}
@@ -136,18 +152,22 @@ fun FavoritesScreen(navController: NavHostController, innerPadding: PaddingValue
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
-				.onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
+				.onSizeChanged { headerHeight = maxOf(headerHeight, it.height.toFloat()) }
+				// Shaped background, not a clip: the sprocket indicator hangs half below the bar's edge.
 				.background(
 					Brush.verticalGradient(
 						colors = listOf(MaterialTheme.barColor, MaterialTheme.barColor.copy(0.9f))
-					)
+					),
+					shape = TopBarShape
 				)
 		) {
 			TopAppBar(
+				expandedHeight = TopBarHeight,
+				scrollBehavior = scrollBehavior,
 				title = {
 					Text(
 						text = "My Library",
-						style = MaterialTheme.typography.titleLarge,
+						style = MaterialTheme.typography.topBarTitle,
 						color = MaterialTheme.colorScheme.onSurface
 					)
 				},
@@ -161,46 +181,18 @@ fun FavoritesScreen(navController: NavHostController, innerPadding: PaddingValue
 						)
 					}
 				},
-				colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-			)
-			Box {
-				PrimaryTabRow(
-					selectedTabIndex = pagerState.currentPage,
+				colors = TopAppBarDefaults.topAppBarColors(
 					containerColor = Color.Transparent,
-					indicator = {}, // drawn over the row below, so it can sit centred on the divider
-					divider = { HorizontalDivider(modifier = Modifier.fillMaxWidth(), thickness = 0.5.dp) }
-				) {
-					tabs.forEachIndexed { index, tab ->
-						NoRippleTab(
-							icon = tab.icon(selected = pagerState.currentPage == index),
-							title = tab.title,
-							index = index,
-							selectedTabIndex = pagerState.currentPage,
-							onClick = { scope.launch { pagerState.animateScrollToPage(it) } }
-						)
-					}
-				}
-				// Film sprocket holes as the selected-tab indicator, centred on the divider, sliding with
-				// the standard Material tab-indicator animation.
-				val indicatorPosition by animateFloatAsState(
-					targetValue = pagerState.currentPage.toFloat(),
-					animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
-					label = "tabIndicator"
+					scrolledContainerColor = Color.Transparent
 				)
-				BoxWithConstraints(Modifier.matchParentSize()) {
-					val tabWidth = maxWidth / tabs.size
-					Box(
-						Modifier
-							.width(tabWidth)
-							.align(Alignment.BottomStart)
-							.graphicsLayer {
-								translationX = indicatorPosition * tabWidth.toPx()
-								translationY = (SprocketHoleHeight / 2 - 0.25.dp).toPx()
-							},
-						contentAlignment = Alignment.Center
-					) { SprocketTabIndicator() }
-				}
-			}
+			)
+			CollapsedTabsGap(topBarState)
+			TwoToneTabRow(
+				tabs = tabs.mapIndexed { index, tab -> TwoToneTab(tab.title, tab.icon(selected = pagerState.currentPage == index)) },
+				selectedIndex = pagerState.currentPage,
+				onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
+				position = { pagerState.currentPage + pagerState.currentPageOffsetFraction }
+			)
 		}
 	}
 }
@@ -222,9 +214,11 @@ private fun LibraryTab.icon(selected: Boolean): ImageVector = when (this) {
 private fun LibraryPage(
 	tab: LibraryTab,
 	items: List<SavedMedia>?,
-	topInset: androidx.compose.ui.unit.Dp,
+	topBarState: TopAppBarState,
+	expandedHeaderPx: () -> Float,
 	navController: NavHostController
 ) {
+	val topInset = with(LocalDensity.current) { expandedHeaderPx().toDp() }
 	when {
 		items == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
 			CircularProgressIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.primary)
@@ -259,7 +253,7 @@ private fun LibraryPage(
 				horizontalArrangement = Arrangement.spacedBy(8.dp)
 			) {
 				item(span = { GridItemSpan(maxLineSpan) }) {
-					Spacer(modifier = Modifier.height(topInset + 12.dp))
+					Spacer(Modifier.collapsingHeaderSpace(topBarState, expandedHeaderPx, extra = 12.dp))
 				}
 				itemsIndexed(items, key = { _, it -> "${it.mediaType}-${it.id}" }) { index, item ->
 					val heroKey = heroPosterKey("library_${tab.name}", item.mediaType, item.id)

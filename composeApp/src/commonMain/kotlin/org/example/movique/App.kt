@@ -2,6 +2,8 @@
 
 package org.example.movique
 
+import org.example.movique.theme.BottomBarShape
+import androidx.compose.ui.draw.clip
 import org.example.movique.ui.components.icons.LibraryOutlined
 
 import org.example.movique.ui.components.icons.LibraryFilled
@@ -233,6 +235,7 @@ private fun MoviqueAppContent(
 					Box(
 						modifier = Modifier
 							.align(Alignment.BottomCenter)
+							.clip(BottomBarShape)
 							.background(
 								Brush.verticalGradient(
 									colors = listOf(
@@ -242,14 +245,18 @@ private fun MoviqueAppContent(
 								)
 							)
 					) {
+						// Keeps the bar's icons clear of the system's bottom strip (capped on iOS, see Platform).
+						val systemBottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+						val insetCap = remember { getPlatform().bottomBarInsetCap }
 						Box(
-							modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+							modifier = Modifier.padding(bottom = insetCap?.let { minOf(systemBottom, it) } ?: systemBottom)
 						) {
 							BottomAppBar(
 								modifier = Modifier
 									.height(52.dp),
 								tonalElevation = 8.dp,
-								containerColor = Color.Transparent
+								containerColor = Color.Transparent,
+								windowInsets = WindowInsets(0) // the Box above already keeps clear of the system strip
 							) {
 								Row(
 									modifier = Modifier.fillMaxSize(),

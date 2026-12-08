@@ -8,6 +8,7 @@ import org.example.movique.data.models.mediadetails.TvSeriesDetailsResponseModel
 import org.example.movique.networking.TmdbClient
 import org.example.movique.util.NetworkError
 import org.example.movique.util.Result
+import org.example.movique.util.map
 
 class TmdbRepository(
 	private val client: TmdbClient
@@ -53,4 +54,7 @@ class TmdbRepository(
 	suspend fun getPopularMovies(page: Int = 1): Result<MovieResponseModel, NetworkError> {
 		return client.getPopularMovies(page)
 	}
+
+	suspend fun getFeed(feed: MediaFeed, page: Int = 1): Result<FeedPage, NetworkError> =
+		client.getList(feed.path, page, feed.requestParams()).map { it.toFeedPage(feed) }
 }

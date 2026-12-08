@@ -70,6 +70,17 @@ class TmdbClient(
 		parameter("page", page)
 	}
 
+	/** Any TMDB list endpoint (trending, popular, now playing, top rated...) as one page of mixed results. */
+	suspend fun getList(
+		path: String,
+		page: Int,
+		params: Map<String, String> = emptyMap()
+	): Result<MultiSearchResponseModel, NetworkError> = get(path) {
+		parameter("language", "en-US")
+		parameter("page", page)
+		params.forEach { (key, value) -> parameter(key, value) }
+	}
+
 	suspend fun getPopularTvSeries(page: Int): Result<TvSeriesResponseModel, NetworkError> = get("tv/popular") {
 		parameter("language", "en-US")
 		parameter("page", page)

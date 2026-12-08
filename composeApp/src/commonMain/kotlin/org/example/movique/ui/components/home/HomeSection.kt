@@ -1,0 +1,132 @@
+package org.example.movique.ui.components.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import org.example.movique.data.local.MediaSummary
+import org.example.movique.data.repository.FeedPage
+import org.example.movique.data.repository.MediaFeed
+import org.example.movique.ui.components.card.MediaCard
+import org.example.movique.ui.components.cardshimmer.ShimmerLoadingRow
+import org.example.movique.ui.components.errorstate.SectionErrorRow
+import org.example.movique.ui.components.hero.heroPosterKey
+import org.example.movique.util.NetworkError
+import org.example.movique.util.Result
+
+/** Cards in one Home row; "View more" has the rest. */
+private const val MaxRowItems = 20
+
+/** Hero-animation key prefix for a Home row, so the same title in two rows animates from the right card. */
+fun homeHeroPrefix(feed: MediaFeed) = "home_${feed.id}"
+
+/**
+ * One Home row: accent bar + title + "View more", then a horizontal row of poster cards
+ * (shimmer while loading, inline error with Retry on failure).
+ */
+@Composable
+fun HomeSection(
+	feed: MediaFeed,
+	state: Result<FeedPage, NetworkError>?,
+	activeCardId: Int?,
+	onCardClick: (Int?) -> Unit,
+	onRetry: () -> Unit,
+	onViewMore: () -> Unit,
+	onOpen: (MediaSummary) -> Unit,
+	modifier: Modifier = Modifier
+) {
+	Column(
+		modifier = modifier.fillMaxWidth().padding(bottom = 28.dp),
+		verticalArrangement = Arrangement.spacedBy(16.dp)
+	) {
+		Row(
+			modifier = Modifier.padding(horizontal = 16.dp),
+			verticalAlignment = Alignment.CenterVertically,
+		) {
+			Box(
+				modifier = Modifier
+					.size(5.dp, 18.dp)
+					.background(MaterialTheme.colorScheme.primary, shape = MaterialTheme.shapes.large)
+			)
+			Spacer(modifier = Modifier.width(8.dp))
+			Text(
+				modifier = Modifier.weight(1f),
+				text = feed.sectionTitle,
+				style = MaterialTheme.typography.titleMedium,
+				fontWeight = FontWeight.Bold,
+				color = MaterialTheme.colorScheme.onSurface
+			)
+			TextButton(
+				modifier = Modifier.height(30.dp),
+				onClick = onViewMore,
+				contentPadding = PaddingValues(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+			) {
+				Row(
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(2.dp)
+				) {
+					Text(text = "View more", style = MaterialTheme.typography.labelSmall)
+					Icon(
+						imageVector = Icons.Rounded.ChevronRight,
+						contentDescription = "View More",
+						modifier = Modifier.size(16.dp),
+						tint = MaterialTheme.colorScheme.onSurface
+					)
+				}
+			}
+		}
+		when (state) {
+			is Result.Error -> SectionErrorRow(error = state.error, onRetry = onRetry)
+			is Result.Success -> {
+				val items = state.data.items.take(MaxRowItems)
+				LazyRow(
+					contentPadding = PaddingValues(horizontal = 16.dp),
+					horizontalArrangement = Arrangement.spacedBy(8.dp)
+				) {
+					itemsIndexed(items, key = { _, item -> "${item.mediaType}_${item.id}" }) { index, item ->
+						// Unique across rows, so only one card's overlay is open on Home at a time.
+						val cardId = feed.ordinal * 1000 + index
+						val heroKey = heroPosterKey(homeHeroPrefix(feed), item.mediaType, item.id)
+						MediaCard(
+							cardId = cardId,
+							fixedWidth = true,
+							mediaTypeEnabled = feed.isMixed,
+							mediaType = item.mediaType,
+							posterPath = item.posterPath,
+							title = item.title,
+							voteAverage = item.voteAverage,
+							releaseDate = item.releaseDate,
+							isActive = activeCardId == cardId,
+							heroKey = heroKey,
+							quickActionMedia = item,
+							onCardClick = onCardClick,
+							onDetailActionClick = { onOpen(item) }
+						)
+					}
+				}
+			}
+			else -> ShimmerLoadingRow()
+		}
+	}
+}

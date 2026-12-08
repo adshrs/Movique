@@ -2,6 +2,11 @@
 
 package org.example.movique.ui
 
+import org.example.movique.theme.TopBarHeight
+import androidx.compose.ui.unit.sp
+
+import org.example.movique.theme.TopBarShape
+import androidx.compose.ui.draw.clip
 import org.example.movique.ui.components.mediadetailssection.pageBackdropOverlay
 
 import org.example.movique.ui.components.mediadetailssection.pageBackground
@@ -555,8 +560,10 @@ fun MediaDetailsScreen(
 					// The title bar keeps the regular theme colours, not the per-title page tint.
 					MaterialTheme(colorScheme = baseScheme) {
 						TopAppBar(
+							expandedHeight = TopBarHeight,
 							modifier = Modifier
 		//						.height(80.dp)
+								.clip(TopBarShape)
 								.background(
 									Brush.verticalGradient(
 										listOf(
@@ -582,7 +589,7 @@ fun MediaDetailsScreen(
 											"tv" -> tvSeries?.name ?: "Tv Series Title"
 											else -> ""
 										},
-										style = MaterialTheme.typography.titleRegular,
+										style = MaterialTheme.typography.titleRegular.copy(fontSize = 18.sp, lineHeight = 24.sp),
 										color = MaterialTheme.colorScheme.onSurface,
 										maxLines = 1
 									)
@@ -645,6 +652,7 @@ fun MediaDetailsScreen(
 @Composable
 private fun DetailsBackBar(onBack: () -> Unit) {
 	TopAppBar(
+		expandedHeight = TopBarHeight,
 		modifier = Modifier.background(Color.Transparent),
 		title = { },
 		navigationIcon = {

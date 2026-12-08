@@ -1,5 +1,6 @@
 package org.example.movique.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
@@ -40,7 +41,16 @@ private val CardShadowColor = Color(0xFF1C252C) // navy, the chrome colour
 val MaterialTheme.barColor: Color
 	@Composable get() = if (LocalIsDarkTheme.current) BottomAppBarDefaults.containerColor else LightBarColor
 
-private val LightBarColor = Color(0xFFBDC8D0)
+private val LightBarColor = Color(0xFFB2BEC6)
+
+val BarCornerRadius = 24.dp
+
+/** Top bars round their bottom corners and the bottom bar its top corners, so content shows around them. */
+val TopBarShape = RoundedCornerShape(bottomStart = BarCornerRadius, bottomEnd = BarCornerRadius)
+val BottomBarShape = RoundedCornerShape(topStart = BarCornerRadius, topEnd = BarCornerRadius)
+
+/** Height of the top bars' title row (Material's default is 64dp). */
+val TopBarHeight = 56.dp
 
 /**
  * The "Movique" wordmark: a diagonal sweep from the theme's steel blue into its teal, built only

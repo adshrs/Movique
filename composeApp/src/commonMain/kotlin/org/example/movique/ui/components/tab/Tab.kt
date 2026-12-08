@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -31,7 +32,9 @@ fun NoRippleTab(
 	count: Int? = null,
 	index: Int,
 	selectedTabIndex: Int,
-	onClick: (Int) -> Unit
+	onClick: (Int) -> Unit,
+	/** Reports the width of the icon + label (+ count) group, in px, e.g. to size a chip around it. */
+	onContentWidth: ((Int) -> Unit)? = null
 ) {
 	Column(
 		modifier = modifier
@@ -46,7 +49,7 @@ fun NoRippleTab(
 		verticalArrangement = Arrangement.Center,
 	) {
 		Row(
-			modifier = Modifier,
+			modifier = if (onContentWidth != null) Modifier.onSizeChanged { onContentWidth(it.width) } else Modifier,
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.Center
 		) {

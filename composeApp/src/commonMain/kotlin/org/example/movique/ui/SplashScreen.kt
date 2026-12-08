@@ -16,16 +16,11 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.delay
 import org.example.movique.HomeScreen
-import org.example.movique.viewmodel.HomeViewModel
-import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun SplashScreen(navController: NavHostController) {
-	val homeViewModel = koinViewModel<HomeViewModel>()
-
 	LaunchedEffect(Unit) {
-		homeViewModel.fetchPopularMovies()
-		delay(3000) // Wait for 2 seconds to ensure data fetch starts
+		delay(3000)
 		navController.navigate(HomeScreen) {
 			popUpTo(navController.graph.startDestinationId) { inclusive = true }
 		}

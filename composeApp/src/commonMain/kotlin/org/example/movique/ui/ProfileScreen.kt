@@ -2,6 +2,11 @@
 
 package org.example.movique.ui
 
+import org.example.movique.theme.TopBarHeight
+import org.example.movique.theme.topBarTitle
+
+import org.example.movique.theme.TopBarShape
+import androidx.compose.ui.draw.clip
 import org.example.movique.theme.barColor
 
 import androidx.compose.foundation.background
@@ -75,8 +80,10 @@ fun ProfileScreen(navController: NavHostController, innerPadding: PaddingValues)
 
 		// Top Bar
 		TopAppBar(
+			expandedHeight = TopBarHeight,
 			modifier = Modifier
 //				.height(80.dp)
+				.clip(TopBarShape)
 				.background(
 					Brush.verticalGradient(
 						colors = listOf(
@@ -92,7 +99,7 @@ fun ProfileScreen(navController: NavHostController, innerPadding: PaddingValues)
 				) {
 					Text(
 						text = "Profile",
-						style = MaterialTheme.typography.titleLarge,
+						style = MaterialTheme.typography.topBarTitle,
 						color = MaterialTheme.colorScheme.onSurface
 					)
 				}

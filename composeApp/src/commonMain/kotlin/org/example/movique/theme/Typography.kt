@@ -146,6 +146,11 @@ val Typography.titleRegular: TextStyle
 		letterSpacing = 0.1.sp
 	)
 
+/** Screen titles in the top bars (Home logo, My Library, Profile, Settings, lists): titleLarge, a size smaller. */
+val Typography.topBarTitle: TextStyle
+	@Composable
+	get() = titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp)
+
 val Poppins @Composable get() = FontFamily(
 	Font(Res.font.Poppins_Regular, FontWeight.Normal),
 	Font(Res.font.Poppins_Medium, FontWeight.Medium),

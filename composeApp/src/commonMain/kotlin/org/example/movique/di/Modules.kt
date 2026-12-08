@@ -6,6 +6,8 @@ import org.example.movique.data.local.MoviqueDatabase
 import org.example.movique.data.local.buildMoviqueDatabase
 import org.example.movique.data.repository.TmdbRepository
 import org.example.movique.data.repository.UserLibraryRepository
+import org.example.movique.data.repository.RecommendationRepository
+import org.example.movique.data.repository.FeedRepository
 import org.example.movique.networking.TmdbClient
 import org.example.movique.networking.createHttpClient
 import org.example.movique.theme.thememode.ThemeRepository
@@ -42,6 +44,8 @@ val sharedModule = module {
 	// Provide Repositories
 	single { TmdbRepository(get()) }
 	single { UserLibraryRepository(get()) }
+	single { RecommendationRepository(get(), get()) }
+	single { FeedRepository(get(), get()) }
 
 	// Provide ViewModels
 	viewModelOf(::HomeViewModel)

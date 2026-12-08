@@ -4,53 +4,69 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.example.movique.data.models.media.MovieResponseModel
-import org.example.movique.data.models.search.MultiSearchResponseModel
-import org.example.movique.data.models.media.TvSeriesResponseModel
-import org.example.movique.data.repository.TmdbRepository
+import org.example.movique.data.repository.FeedPage
+import org.example.movique.data.repository.HomeMode
+import org.example.movique.data.repository.MediaFeed
+import org.example.movique.data.repository.FeedRepository
 import org.example.movique.util.NetworkError
 import org.example.movique.util.Result
 
 class HomeViewModel(
-	private val tmdbRepository: TmdbRepository
+	private val feedRepository: FeedRepository
 ) : ViewModel() {
-	private val _getTrendingThisWeek =
-		MutableStateFlow<Result<MultiSearchResponseModel, NetworkError>?>(null)
-	val getTrendingThisWeek: StateFlow<Result<MultiSearchResponseModel, NetworkError>?> =
-		_getTrendingThisWeek
+	private val _mode = MutableStateFlow(HomeMode.HOME)
+	val mode: StateFlow<HomeMode> = _mode.asStateFlow()
 
-	private val _getPopularTvShows =
-		MutableStateFlow<Result<TvSeriesResponseModel, NetworkError>?>(null)
-	val getPopularTvShows: StateFlow<Result<TvSeriesResponseModel, NetworkError>?> =
-		_getPopularTvShows
+	/** First page of every feed fetched so far; a missing key means loading. Kept across mode switches. */
+	private val _feeds = MutableStateFlow<Map<MediaFeed, Result<FeedPage, NetworkError>>>(emptyMap())
+	val feeds: StateFlow<Map<MediaFeed, Result<FeedPage, NetworkError>>> = _feeds.asStateFlow()
 
-	private val _getPopularMovies =
-		MutableStateFlow<Result<MovieResponseModel, NetworkError>?>(null)
-	val getPopularMovies: StateFlow<Result<MovieResponseModel, NetworkError>?> =
-		_getPopularMovies
+	private val inFlight = mutableSetOf<MediaFeed>()
 
-	fun fetchTrendingThisWeek(page: Int = 1) {
-		viewModelScope.launch {
-			_getTrendingThisWeek.value = null // clear old data first
-			val result = tmdbRepository.getTrendingAllWeek(page)
-			_getTrendingThisWeek.value = result
+	init {
+		loadMode(HomeMode.HOME)
+	}
+
+	fun setMode(mode: HomeMode) {
+		_mode.value = mode
+		loadMode(mode)
+		refreshRecommendations()
+	}
+
+	/** Loads the mode's rows that have not loaded yet (or failed). */
+	private fun loadMode(mode: HomeMode) {
+		mode.feeds.forEach { feed ->
+			if (_feeds.value[feed] !is Result.Success) load(feed)
 		}
 	}
 
-	fun fetchPopularTvShows(page: Int = 1) {
+	/**
+	 * Home came back into view: rebuilds "Recommended for you" if the library changed meanwhile.
+	 * The old row stays up until the new one is ready, so nothing flashes.
+	 */
+	fun refreshRecommendations() {
+		val feed = MediaFeed.RECOMMENDED
+		if (_mode.value != HomeMode.HOME || feed in inFlight) return
 		viewModelScope.launch {
-			_getPopularTvShows.value = null
-			val result = tmdbRepository.getPopularTvShows(page)
-			_getPopularTvShows.value = result
+			if (!feedRepository.isStale(feed) || !inFlight.add(feed)) return@launch
+			val result = feedRepository.getFeed(feed)
+			// A failed refresh keeps the row that was there.
+			if (result is Result.Success || _feeds.value[feed] !is Result.Success) _feeds.update { it + (feed to result) }
+			inFlight.remove(feed)
 		}
 	}
 
-	fun fetchPopularMovies(page: Int = 1) {
+	/** Fetches [feed] again, e.g. from a row's Retry. */
+	fun load(feed: MediaFeed) {
+		if (!inFlight.add(feed)) return
+		_feeds.update { it - feed } // back to the shimmer
 		viewModelScope.launch {
-			_getPopularMovies.value = null // clear old data first
-			val result = tmdbRepository.getPopularMovies(page)
-			_getPopularMovies.value = result
+			val result = feedRepository.getFeed(feed)
+			_feeds.update { it + (feed to result) }
+			inFlight.remove(feed)
 		}
 	}
 }
