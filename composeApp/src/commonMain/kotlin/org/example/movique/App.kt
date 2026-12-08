@@ -9,6 +9,10 @@ import org.example.movique.ui.components.icons.LibraryOutlined
 import org.example.movique.ui.components.icons.LibraryFilled
 
 import org.koin.compose.koinInject
+import org.koin.core.qualifier.named
+import org.example.movique.networking.DEBUG_BUILD
+import coil3.compose.setSingletonImageLoaderFactory
+import org.example.movique.util.moviqueImageLoader
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -155,6 +159,10 @@ fun MoviqueApp() {
 	val repo: ThemeRepository = getKoin().get()// from Koin-Compose or getKoin().get()
 	val themeFlow = remember { repo.observeTheme() }
 	val theme by themeFlow.collectAsState(initial = ThemeMode.SYSTEM)
+
+	// Images: a failed poster gets a fresh retry (see moviqueImageLoader); debug builds log failures.
+	val debugBuild = koinInject<Boolean>(named(DEBUG_BUILD))
+	setSingletonImageLoaderFactory { context -> moviqueImageLoader(context, debugBuild) }
 
 	// Recommendation engine: background work only while the app is in the foreground.
 	val engine = koinInject<RecommendationEngine>()
