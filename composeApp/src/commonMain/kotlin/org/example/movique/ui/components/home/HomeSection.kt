@@ -1,5 +1,7 @@
 package org.example.movique.ui.components.home
 
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,7 +102,11 @@ fun HomeSection(
 			is Result.Error -> SectionErrorRow(error = state.error, onRetry = onRetry)
 			is Result.Success -> {
 				val items = state.data.items.take(MaxRowItems)
+				// A new list (refresh) starts from its first card. Without this the row would scroll to
+				// follow whichever card was first before, which looks like the row sliding by itself.
+				val rowState = remember(items) { LazyListState() }
 				LazyRow(
+					state = rowState,
 					contentPadding = PaddingValues(horizontal = 16.dp),
 					horizontalArrangement = Arrangement.spacedBy(8.dp)
 				) {

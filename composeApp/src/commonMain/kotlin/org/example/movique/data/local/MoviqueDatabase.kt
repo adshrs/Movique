@@ -11,19 +11,21 @@ import kotlinx.coroutines.IO
 
 const val DATABASE_FILE_NAME = "movique.db"
 
-// Version history: 1 library only · 2 adds the recommendation engine's metadata and response cache.
+// Version history: 1 library only · 2 adds the recommendation engine's metadata and response cache
+// · 3 adds title_interest (cards seen, details opened).
 // Only ever add AutoMigrations (or hand-written ones): a destructive fallback would wipe libraries.
 @Database(
-	entities = [SavedMedia::class, MediaMetadata::class, CachedResponse::class],
-	version = 2,
+	entities = [SavedMedia::class, MediaMetadata::class, CachedResponse::class, TitleInterest::class],
+	version = 3,
 	exportSchema = true,
-	autoMigrations = [AutoMigration(from = 1, to = 2)]
+	autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)]
 )
 @ConstructedBy(MoviqueDatabaseConstructor::class)
 abstract class MoviqueDatabase : RoomDatabase() {
 	abstract fun savedMediaDao(): SavedMediaDao
 	abstract fun mediaMetadataDao(): MediaMetadataDao
 	abstract fun responseCacheDao(): ResponseCacheDao
+	abstract fun titleInterestDao(): TitleInterestDao
 }
 
 // Room's code generator writes the actual implementations for each platform.

@@ -1,5 +1,6 @@
 package org.example.movique.ui
 
+import org.example.movique.ui.components.loader.MoviqueLoader
 import org.example.movique.theme.TopBarHeight
 import org.example.movique.theme.topBarTitle
 
@@ -54,7 +55,6 @@ import org.example.movique.ui.components.icons.LibraryFilled
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.WatchLater
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -221,7 +221,7 @@ private fun LibraryPage(
 	val topInset = with(LocalDensity.current) { expandedHeaderPx().toDp() }
 	when {
 		items == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-			CircularProgressIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.primary)
+			MoviqueLoader(size = 32.dp)
 		}
 
 		items.isEmpty() -> LibraryEmptyState(

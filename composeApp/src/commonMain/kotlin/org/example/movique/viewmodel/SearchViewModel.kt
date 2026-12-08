@@ -1,5 +1,6 @@
 package org.example.movique.viewmodel
 
+import org.example.movique.util.lastingAtLeast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,38 @@ class SearchViewModel(
 	private var currentQuery = ""
 	private var totalPages = Int.MAX_VALUE
 
+	private val _isRefreshing = MutableStateFlow(false)
+	val isRefreshing: StateFlow<Boolean> get() = _isRefreshing
+
+	/** Bumped by [refresh], so an older page request can't land on the refreshed results. */
+	private var generation = 0
+
+	/**
+	 * Pull-to-refresh: runs the current search again from page 1, replacing the results once they
+	 * arrive (the old ones stay until then, and stay if it fails).
+	 */
+	fun refresh() {
+		val query = currentQuery
+		if (_isRefreshing.value || query.isBlank()) return
+		_isRefreshing.value = true
+		val gen = ++generation
+		viewModelScope.launch {
+			val result = lastingAtLeast { tmdbRepository.multiSearch(query, 1) }
+			if (gen == generation && query == currentQuery && result is Result.Success) {
+				val results = result.data.results
+					.filter { it.mediaType == "movie" || it.mediaType == "tv" }
+					.sortedByDescending { it.popularity ?: 0.0 }
+				_getMultiSearchResults.value = Result.Success(result.data.copy(results = results))
+				_searchResults.value = results
+				currentPage = 2
+				totalPages = result.data.totalPages
+				_loadMoreError.value = false
+			}
+			_isLoading.value = false
+			_isRefreshing.value = false
+		}
+	}
+
 	fun fetchMultiSearchResults(query: String, page: Int = 1, append: Boolean = false) {
 		if (query.isBlank()) {
 			_getMultiSearchResults.value = Result.Success(MultiSearchResponseModel())
@@ -47,6 +80,8 @@ class SearchViewModel(
 
 		if (page > totalPages) return
 
+		generation++ // a new search or page supersedes a refresh in flight
+		val gen = generation
 		viewModelScope.launch {
 			if (!append) {
 				_isLoading.value = true
@@ -64,6 +99,7 @@ class SearchViewModel(
 			_loadMoreError.value = false
 			val isNextPage = _searchResults.value.isNotEmpty()
 			val result = tmdbRepository.multiSearch(query, currentPage)
+			if (gen != generation) return@launch // a refresh (or newer search) replaced the results
 			if (isNextPage && result is Result.Error) _loadMoreError.value = true
 			else _getMultiSearchResults.value = result.map { response ->
 				response.copy(

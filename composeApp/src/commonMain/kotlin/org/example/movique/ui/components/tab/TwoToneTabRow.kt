@@ -1,5 +1,6 @@
 package org.example.movique.ui.components.tab
 
+import org.example.movique.theme.Accent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -26,11 +27,6 @@ private val TealWidth = 9.dp
 private val PillGap = 2.dp
 private val PillHeight = 4.dp
 
-// Gold and teal from the app's palette; deeper in light mode so they hold up on the light bar.
-private val DarkGold = Color(0xFFE8C060)
-private val DarkTeal = Color(0xFF6FA5A0)
-private val LightGold = Color(0xFFE08A1E)
-private val LightTeal = Color(0xFF2E6F6A)
 
 /**
  * The My Library tab row: icon + label tabs with no divider, and a two-tone (gold + teal) line
@@ -57,9 +53,8 @@ fun TwoToneTabRow(
 		label = "tabIndicator"
 	)
 	val indicatorPosition: () -> Float = position ?: { glide.value }
-	val dark = LocalIsDarkTheme.current
-	val gold = if (dark) DarkGold else LightGold
-	val teal = if (dark) DarkTeal else LightTeal
+	val gold = Accent.gold
+	val teal = Accent.teal
 	Box(
 		// Drawn over the row in the draw phase, centred on its bottom edge: sliding never recomposes.
 		modifier.drawWithContent {

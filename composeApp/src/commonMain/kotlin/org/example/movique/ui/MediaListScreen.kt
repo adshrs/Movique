@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.ui.components.loader.MoviquePullToRefresh
+import org.example.movique.ui.components.loader.MoviqueLoader
 import org.example.movique.theme.TopBarHeight
 import org.example.movique.theme.topBarTitle
 
@@ -39,7 +41,6 @@ import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material3.BottomAppBarDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,6 +85,9 @@ fun MediaListScreen(
 	val isLoading by mediaListViewModel.isLoading.collectAsState()
 	val loadMoreError by mediaListViewModel.loadMoreError.collectAsState()
 	val itemsState by mediaListViewModel.items.collectAsState()
+	val isRefreshing by mediaListViewModel.isRefreshing.collectAsState()
+	// Pull-to-refresh disc comes out from under the top bar.
+	val contentTopPx = WindowInsets.statusBars.getTop(LocalDensity.current) + with(LocalDensity.current) { TopBarHeight.toPx() }
 	val listState = rememberLazyGridState()
 	var activeCardId by rememberSaveable { mutableStateOf<Int?>(null) }
 
@@ -118,81 +122,87 @@ fun MediaListScreen(
 	Box(Modifier.fillMaxHeight()) {
 		// Screen content
 		Scaffold {
-			if (firstPageError != null) {
-				ErrorState(
-					error = firstPageError.error,
-					onRetry = { mediaListViewModel.fetch(feed, append = false) }
-				)
-			} else LazyVerticalGrid(
-				state = listState,
-				modifier = Modifier
-					.fillMaxSize()
-					.padding(horizontal = 16.dp),
-				columns = GridCells.Adaptive(100.dp),
-				verticalArrangement = Arrangement.spacedBy(8.dp),
-				horizontalArrangement = Arrangement.spacedBy(8.dp)
+			MoviquePullToRefresh(
+				isRefreshing = isRefreshing,
+				onRefresh = { mediaListViewModel.refresh(feed) },
+				topPx = { contentTopPx }
 			) {
-				item(span = { GridItemSpan(maxLineSpan) }) {
-					Spacer(modifier = Modifier.padding(WindowInsets.statusBars.asPaddingValues()))
-				}
-				item(span = { GridItemSpan(maxLineSpan) }) {
-					Spacer(modifier = Modifier.height(topBarHeight + 4.dp))
-				}
-
-				itemsIndexed(mediaItems) { index, item ->
-					val cardId = index
-					MediaCard(
-						cardId = cardId,
-						mediaTypeEnabled = feed.isMixed,
-						titleEnabled = false,
-						mediaType = item.mediaType,
-						posterPath = item.posterPath,
-						title = item.title,
-						voteAverage = item.voteAverage,
-						releaseDate = item.releaseDate,
-						isActive = activeCardId == cardId,
-						heroKey = heroPosterKey("list_${feed.id}", item.mediaType, item.id),
-						quickActionMedia = item,
-						onCardClick = { clicked ->
-							activeCardId = if (activeCardId == clicked) null else clicked
-						},
-						onDetailActionClick = {
-							navController.navigate(
-								MediaDetailsScreen(
-									mediaId = item.id,
-									mediaType = item.mediaType,
-									posterPath = item.posterPath,
-									backdropPath = item.backdropPath,
-									heroKey = heroPosterKey("list_${feed.id}", item.mediaType, item.id)
-								)
-							)
-						}
+				if (firstPageError != null) {
+					ErrorState(
+						error = firstPageError.error,
+						onRetry = { mediaListViewModel.fetch(feed, append = false) }
 					)
-				}
-
-				if (loadMoreError) {
+				} else LazyVerticalGrid(
+					state = listState,
+					modifier = Modifier
+						.fillMaxSize()
+						.padding(horizontal = 16.dp),
+					columns = GridCells.Adaptive(100.dp),
+					verticalArrangement = Arrangement.spacedBy(8.dp),
+					horizontalArrangement = Arrangement.spacedBy(8.dp)
+				) {
 					item(span = { GridItemSpan(maxLineSpan) }) {
-						LoadMoreError(onRetry = { mediaListViewModel.fetch(feed, append = true) })
+						Spacer(modifier = Modifier.padding(WindowInsets.statusBars.asPaddingValues()))
 					}
-				} else if (isLoading) {
 					item(span = { GridItemSpan(maxLineSpan) }) {
-						Column(
-							modifier = Modifier
-								.fillMaxWidth()
-								.height(32.dp),
-							horizontalAlignment = Alignment.CenterHorizontally,
-							verticalArrangement = Arrangement.Center
-						) {
-							CircularProgressIndicator(Modifier.size(20.dp))
+						Spacer(modifier = Modifier.height(topBarHeight + 4.dp))
+					}
+
+					itemsIndexed(mediaItems) { index, item ->
+						val cardId = index
+						MediaCard(
+							cardId = cardId,
+							mediaTypeEnabled = feed.isMixed,
+							titleEnabled = false,
+							mediaType = item.mediaType,
+							posterPath = item.posterPath,
+							title = item.title,
+							voteAverage = item.voteAverage,
+							releaseDate = item.releaseDate,
+							isActive = activeCardId == cardId,
+							heroKey = heroPosterKey("list_${feed.id}", item.mediaType, item.id),
+							quickActionMedia = item,
+							onCardClick = { clicked ->
+								activeCardId = if (activeCardId == clicked) null else clicked
+							},
+							onDetailActionClick = {
+								navController.navigate(
+									MediaDetailsScreen(
+										mediaId = item.id,
+										mediaType = item.mediaType,
+										posterPath = item.posterPath,
+										backdropPath = item.backdropPath,
+										heroKey = heroPosterKey("list_${feed.id}", item.mediaType, item.id)
+									)
+								)
+							}
+						)
+					}
+
+					if (loadMoreError) {
+						item(span = { GridItemSpan(maxLineSpan) }) {
+							LoadMoreError(onRetry = { mediaListViewModel.fetch(feed, append = true) })
+						}
+					} else if (isLoading) {
+						item(span = { GridItemSpan(maxLineSpan) }) {
+							Column(
+								modifier = Modifier
+									.fillMaxWidth()
+									.height(32.dp),
+								horizontalAlignment = Alignment.CenterHorizontally,
+								verticalArrangement = Arrangement.Center
+							) {
+								MoviqueLoader(size = 22.dp)
+							}
 						}
 					}
-				}
 
-				item(span = { GridItemSpan(maxLineSpan) }) {
-					Spacer(Modifier.height(84.dp))
-				}
-				item(span = { GridItemSpan(maxLineSpan) }) {
-					Spacer(modifier = Modifier.padding(WindowInsets.navigationBars.asPaddingValues()))
+					item(span = { GridItemSpan(maxLineSpan) }) {
+						Spacer(Modifier.height(84.dp))
+					}
+					item(span = { GridItemSpan(maxLineSpan) }) {
+						Spacer(modifier = Modifier.padding(WindowInsets.navigationBars.asPaddingValues()))
+					}
 				}
 			}
 		}

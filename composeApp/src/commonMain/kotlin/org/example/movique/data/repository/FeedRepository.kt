@@ -31,6 +31,12 @@ class FeedRepository(
 		}
 	}
 
+	/** Pull-to-refresh: personal rows are rebuilt from scratch first; TMDB lists are just fetched again. */
+	suspend fun refresh(feed: MediaFeed): Result<FeedPage, NetworkError> {
+		if (feed == MediaFeed.RECOMMENDED) engine.refreshNow()
+		return getFeed(feed)
+	}
+
 	/** True when the engine has finished a newer personal feed than the one last shown. */
 	fun isStale(feed: MediaFeed): Boolean {
 		if (feed != MediaFeed.RECOMMENDED) return false

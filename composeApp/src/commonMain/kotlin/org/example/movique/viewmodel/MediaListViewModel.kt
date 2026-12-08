@@ -1,5 +1,6 @@
 package org.example.movique.viewmodel
 
+import org.example.movique.util.lastingAtLeast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,39 @@ class MediaListViewModel(
 	private var nextPage = 1
 	private var totalPages = Int.MAX_VALUE
 
+	private val _isRefreshing = MutableStateFlow(false)
+	val isRefreshing: StateFlow<Boolean> get() = _isRefreshing
+
+	/** Bumped by [refresh], so a page request that started before it can't land on the new list. */
+	private var generation = 0
+
+	/**
+	 * Pull-to-refresh: page 1 again, replacing the list once it arrives (the old one stays on
+	 * screen until then). On failure the old list stays; only an empty screen shows the error.
+	 */
+	fun refresh(feed: MediaFeed) {
+		if (_isRefreshing.value) return
+		_isRefreshing.value = true
+		val gen = ++generation
+		viewModelScope.launch {
+			val result = lastingAtLeast { feedRepository.refresh(feed) }
+			if (gen == generation) {
+				when (result) {
+					is Result.Success -> {
+						_items.value = Result.Success(result.data.items.distinctBy { it.mediaType to it.id })
+						totalPages = result.data.totalPages
+						nextPage = 2
+						_loadMoreError.value = false
+					}
+					is Result.Error -> if (_items.value !is Result.Success) _items.value = result
+					Result.Loading -> Unit
+				}
+			}
+			_isLoading.value = false // a page request cut short by the refresh
+			_isRefreshing.value = false
+		}
+	}
+
 	fun fetch(feed: MediaFeed, append: Boolean) {
 		if (_isLoading.value) return
 		if (!append) {
@@ -37,10 +71,13 @@ class MediaListViewModel(
 			_items.value = null
 		}
 		if (nextPage > totalPages) return
+		val gen = generation
 		viewModelScope.launch {
 			_isLoading.value = true
 			_loadMoreError.value = false
-			when (val result = feedRepository.getFeed(feed, nextPage)) {
+			val result = feedRepository.getFeed(feed, nextPage)
+			if (gen != generation) return@launch // a refresh replaced the list meanwhile
+			when (result) {
 				is Result.Success -> {
 					val old = (_items.value as? Result.Success)?.data.orEmpty()
 					// TMDB pages can overlap while a list re-ranks; keep each title once.

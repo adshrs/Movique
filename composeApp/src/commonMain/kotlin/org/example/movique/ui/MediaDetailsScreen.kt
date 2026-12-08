@@ -2,6 +2,7 @@
 
 package org.example.movique.ui
 
+import org.example.movique.ui.components.loader.MoviqueLoader
 import org.example.movique.theme.TopBarHeight
 import androidx.compose.ui.unit.sp
 
@@ -102,7 +103,6 @@ import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -372,10 +372,7 @@ fun MediaDetailsScreen(
 					Box(
 						modifier = Modifier.fillMaxSize()
 					) {
-						CircularProgressIndicator(
-							modifier = Modifier.size(20.dp).align(Alignment.Center),
-							color = MaterialTheme.colorScheme.primary
-						)
+						MoviqueLoader(modifier = Modifier.align(Alignment.Center), size = 44.dp)
 					}
 				}
 				DetailsBackBar(onBack = { navController.popBackStack() })
@@ -448,7 +445,7 @@ fun MediaDetailsScreen(
 								Column(Modifier.fillMaxWidth()) {
 									if (buildStage < 2) {
 										Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-											CircularProgressIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.primary)
+											MoviqueLoader(size = 28.dp)
 										}
 									} else {
 										// Wrapped: MultipleTabsSection applies its modifier to the tab row only, not the list.

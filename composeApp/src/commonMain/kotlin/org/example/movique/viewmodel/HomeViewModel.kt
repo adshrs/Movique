@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.example.movique.util.lastingAtLeast
+import kotlinx.coroutines.coroutineScope
 import org.example.movique.data.repository.FeedPage
 import org.example.movique.data.repository.HomeMode
 import org.example.movique.data.repository.MediaFeed
@@ -25,6 +27,32 @@ class HomeViewModel(
 	val feeds: StateFlow<Map<MediaFeed, Result<FeedPage, NetworkError>>> = _feeds.asStateFlow()
 
 	private val inFlight = mutableSetOf<MediaFeed>()
+
+	private val _isRefreshing = MutableStateFlow(false)
+	val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
+	/**
+	 * Pull-to-refresh: fetches every row of the current mode again (and rebuilds the personal
+	 * rows). Rows keep showing their cards until the new ones arrive; a row that fails keeps its
+	 * old cards.
+	 */
+	fun refresh() {
+		if (_isRefreshing.value) return
+		_isRefreshing.value = true
+		viewModelScope.launch {
+			lastingAtLeast {
+				coroutineScope {
+					_mode.value.feeds.forEach { feed ->
+						launch {
+							val result = feedRepository.refresh(feed)
+							if (result is Result.Success || _feeds.value[feed] !is Result.Success) _feeds.update { it + (feed to result) }
+						}
+					}
+				}
+			}
+			_isRefreshing.value = false
+		}
+	}
 
 	init {
 		loadMode(HomeMode.HOME)
@@ -78,4 +106,5 @@ class HomeViewModel(
 			inFlight.remove(feed)
 		}
 	}
+
 }

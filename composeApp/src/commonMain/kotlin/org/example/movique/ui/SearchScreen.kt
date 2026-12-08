@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.ui.components.loader.MoviquePullToRefresh
+import org.example.movique.ui.components.loader.MoviqueLoader
 import org.example.movique.data.local.mediaSummaryOf
 
 import org.example.movique.ui.components.hero.heroPosterKey
@@ -41,7 +43,6 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -103,6 +104,9 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 	val searchResults by searchViewModel.searchResults.collectAsState()
 	val isLoading by searchViewModel.isLoading.collectAsState()
 	val loadMoreError by searchViewModel.loadMoreError.collectAsState()
+	val isRefreshing by searchViewModel.isRefreshing.collectAsState()
+	// Pull-to-refresh disc comes out from under the search bar.
+	val contentTopPx = WindowInsets.statusBars.getTop(LocalDensity.current) + with(LocalDensity.current) { TopAppBarDefaults.TopAppBarExpandedHeight.toPx() }
 	val listState = rememberLazyListState()
 	var query by rememberSaveable { mutableStateOf("") }
 	var activeCardId by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -144,62 +148,29 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 	) {
 		// Screen Content
 		Scaffold {
-			LazyColumn(
-				state = listState,
-				modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
+			MoviquePullToRefresh(
+				isRefreshing = isRefreshing,
+				onRefresh = { searchViewModel.refresh() },
+				topPx = { contentTopPx },
+				enabled = query.isNotBlank() && searchResults.isNotEmpty()
 			) {
-				item {
-					Spacer(modifier = Modifier.padding(WindowInsets.statusBars.asPaddingValues()))
-				}
-				item {
-					Spacer(modifier = Modifier.height(topBarHeight + 16.dp))
-				}
-				when {
-					query.isBlank() && searchResults.isEmpty() -> {
-						item {
-							Text(
-								text = AnnotatedString.Builder().apply {
-									withStyle(SpanStyle(fontSize = 22.sp)) { append("⌕") }
-									append("  Your search results will appear here.")
-								}.toAnnotatedString(),
-								modifier = Modifier
-									.fillMaxSize()
-									.wrapContentSize(Alignment.Center),
-								style = MaterialTheme.typography.labelLarge,
-								textAlign = TextAlign.Center,
-								color = MaterialTheme.colorScheme.onSurfaceVariant
-							)
-						}
+				LazyColumn(
+					state = listState,
+					modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
+				) {
+					item {
+						Spacer(modifier = Modifier.padding(WindowInsets.statusBars.asPaddingValues()))
 					}
-					state?.isLoading == true && searchResults.isEmpty() -> {
-						item {
-							Box(modifier = Modifier.fillMaxSize()) {
-								CircularProgressIndicator(
-									modifier = Modifier
-										.size(20.dp)
-										.align(Alignment.TopCenter)
-								)
-							}
-						}
+					item {
+						Spacer(modifier = Modifier.height(topBarHeight + 16.dp))
 					}
-					state?.isError == true && searchResults.isEmpty() -> {
-						item {
-							ErrorState(
-								error = (state as Result.Error).error,
-								onRetry = { searchViewModel.fetchMultiSearchResults(query) },
-								// Fixed height right under the search bar: stays visible above the keyboard and bottom bar.
-								modifier = Modifier.fillMaxWidth().height(300.dp)
-							)
-						}
-					}
-					state?.isSuccess == true || searchResults.isNotEmpty() -> {
-						if (searchResults.isEmpty() && query.isNotBlank()) {
+					when {
+						query.isBlank() && searchResults.isEmpty() -> {
 							item {
 								Text(
 									text = AnnotatedString.Builder().apply {
-										append("No results found ")
-										withStyle(SpanStyle(fontSize = 18.sp)) { append("☹") }
-										append(".")
+										withStyle(SpanStyle(fontSize = 22.sp)) { append("⌕") }
+										append("  Your search results will appear here.")
 									}.toAnnotatedString(),
 									modifier = Modifier
 										.fillMaxSize()
@@ -209,63 +180,96 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 									color = MaterialTheme.colorScheme.onSurfaceVariant
 								)
 							}
-						} else {
-							itemsIndexed(searchResults) { index, item ->
-								val cardId = index
-								MultiSearchResultCard(
-									cardId = cardId,
-									result = item,
-									isActive = activeCardId == cardId,
-									heroKey = heroPosterKey("search", item.mediaType, item.id),
-									quickActionMedia = mediaSummaryOf(item.id, item.mediaType, item.title ?: item.name, item.posterPath, item.backdropPath, item.overview, item.releaseDate ?: item.firstAirDate, item.voteAverage),
-									onCardClick = { clicked ->
-										activeCardId = if (activeCardId == clicked) null else clicked
-									},
-									onAddActionClick = { },
-									onDetailActionClick = {
-										navController.navigate(
-											MediaDetailsScreen(
-												mediaId = item.id,
-												mediaType = item.mediaType ?: "movie",
-												posterPath = item.posterPath,
-												backdropPath = item.backdropPath,
-												heroKey = heroPosterKey("search", item.mediaType, item.id)
-											)
-										)
-									}
+						}
+						state?.isLoading == true && searchResults.isEmpty() -> {
+							item {
+								Box(modifier = Modifier.fillMaxSize()) {
+									MoviqueLoader(modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp), size = 36.dp)
+								}
+							}
+						}
+						state?.isError == true && searchResults.isEmpty() -> {
+							item {
+								ErrorState(
+									error = (state as Result.Error).error,
+									onRetry = { searchViewModel.fetchMultiSearchResults(query) },
+									// Fixed height right under the search bar: stays visible above the keyboard and bottom bar.
+									modifier = Modifier.fillMaxWidth().height(300.dp)
 								)
 							}
-							if (loadMoreError) {
+						}
+						state?.isSuccess == true || searchResults.isNotEmpty() -> {
+							if (searchResults.isEmpty() && query.isNotBlank()) {
 								item {
-									LoadMoreError(
-										onRetry = { searchViewModel.fetchMultiSearchResults(query, append = true) },
-										modifier = Modifier.padding(top = 8.dp, bottom = 40.dp)
+									Text(
+										text = AnnotatedString.Builder().apply {
+											append("No results found ")
+											withStyle(SpanStyle(fontSize = 18.sp)) { append("☹") }
+											append(".")
+										}.toAnnotatedString(),
+										modifier = Modifier
+											.fillMaxSize()
+											.wrapContentSize(Alignment.Center),
+										style = MaterialTheme.typography.labelLarge,
+										textAlign = TextAlign.Center,
+										color = MaterialTheme.colorScheme.onSurfaceVariant
 									)
 								}
-							} else if (isLoading || state?.isLoading == true) {
-								item {
-									Column(
-										modifier = Modifier
-											.fillMaxWidth()
-											.height(80.dp),
-										horizontalAlignment = Alignment.CenterHorizontally
-									) {
-										CircularProgressIndicator(
-											modifier = Modifier
-												.size(20.dp)
+							} else {
+								itemsIndexed(searchResults) { index, item ->
+									val cardId = index
+									MultiSearchResultCard(
+										cardId = cardId,
+										result = item,
+										isActive = activeCardId == cardId,
+										heroKey = heroPosterKey("search", item.mediaType, item.id),
+										quickActionMedia = mediaSummaryOf(item.id, item.mediaType, item.title ?: item.name, item.posterPath, item.backdropPath, item.overview, item.releaseDate ?: item.firstAirDate, item.voteAverage),
+										onCardClick = { clicked ->
+											activeCardId = if (activeCardId == clicked) null else clicked
+										},
+										onAddActionClick = { },
+										onDetailActionClick = {
+											navController.navigate(
+												MediaDetailsScreen(
+													mediaId = item.id,
+													mediaType = item.mediaType ?: "movie",
+													posterPath = item.posterPath,
+													backdropPath = item.backdropPath,
+													heroKey = heroPosterKey("search", item.mediaType, item.id)
+												)
+											)
+										}
+									)
+								}
+								if (loadMoreError) {
+									item {
+										LoadMoreError(
+											onRetry = { searchViewModel.fetchMultiSearchResults(query, append = true) },
+											modifier = Modifier.padding(top = 8.dp, bottom = 40.dp)
 										)
 									}
-								}
-							} else {
-								item {
-									Spacer(modifier = Modifier.height(80.dp))
+								} else if (isLoading || state?.isLoading == true) {
+									item {
+										Column(
+											modifier = Modifier
+												.fillMaxWidth()
+												.height(80.dp),
+											horizontalAlignment = Alignment.CenterHorizontally
+										) {
+											MoviqueLoader(size = 22.dp)
+										}
+									}
+								} else {
+									item {
+										Spacer(modifier = Modifier.height(80.dp))
+									}
 								}
 							}
 						}
 					}
-				}
-				item {
-					Spacer(modifier = Modifier.padding(WindowInsets.navigationBars.asPaddingValues()))
+					item {
+						Spacer(modifier = Modifier.padding(WindowInsets.navigationBars.asPaddingValues()))
+					}
 				}
 			}
 		}

@@ -66,6 +66,8 @@ class RecommendationEngine internal constructor(
 	val state: StateFlow<FeedState> = _state.asStateFlow()
 
 	private val loadLock = Mutex()
+	/** One build at a time: the background loop and pull-to-refresh can ask together. */
+	private val buildLock = Mutex()
 	private var loaded = false
 
 	/** The current feed, waiting for the first build if there's none yet. Null if it failed. */
@@ -115,16 +117,26 @@ class RecommendationEngine internal constructor(
 		if (saved != null && _state.value == FeedState.Loading) _state.value = FeedState.Ready(saved)
 	}
 
+	/**
+	 * Pull-to-refresh: a full rebuild now, with a fresh draw of library titles. Returns when the
+	 * new feed is published (or the old one is kept because the build failed).
+	 */
+	suspend fun refreshNow() = withContext(Dispatchers.Default) {
+		loadSaved()
+		val saved = library.observeAll().first()
+		rebuild(saved, signatureOf(saved), fullRefresh = true)
+	}
+
 	/** Builds and publishes a new feed; keeps the old one if this build found nothing to show. */
-	private suspend fun rebuild(saved: List<SavedMedia>, signature: String, fullRefresh: Boolean): FeedSnapshot? {
+	private suspend fun rebuild(saved: List<SavedMedia>, signature: String, fullRefresh: Boolean): FeedSnapshot? = buildLock.withLock {
 		val snapshot = EngineLog.timed("feed build (${if (fullRefresh) "full" else "update"})") { build(saved, signature, fullRefresh) }
 		if (snapshot == null) {
 			if (_state.value == FeedState.Loading) _state.value = FeedState.Unavailable
-			return (_state.value as? FeedState.Ready)?.snapshot
+			return@withLock (_state.value as? FeedState.Ready)?.snapshot
 		}
 		cache.upsert(CachedResponse(FeedKey, json.encodeToString(FeedSnapshot.serializer(), snapshot), snapshot.builtAt))
 		_state.value = FeedState.Ready(snapshot)
-		return snapshot
+		snapshot
 	}
 
 	private suspend fun build(saved: List<SavedMedia>, signature: String, fullRefresh: Boolean): FeedSnapshot? = coroutineScope {

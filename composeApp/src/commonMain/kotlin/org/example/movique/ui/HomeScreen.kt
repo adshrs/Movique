@@ -2,6 +2,7 @@
 
 package org.example.movique.ui
 
+import org.example.movique.ui.components.loader.MoviquePullToRefresh
 import org.example.movique.theme.TopBarHeight
 import org.example.movique.theme.topBarTitle
 
@@ -79,6 +80,7 @@ fun HomeScreen(
 	val homeViewModel = koinViewModel<HomeViewModel>()
 	val mode by homeViewModel.mode.collectAsState()
 	val feeds by homeViewModel.feeds.collectAsState()
+	val isRefreshing by homeViewModel.isRefreshing.collectAsState()
 	var activeCardId by rememberSaveable { mutableStateOf<Int?>(null) }
 	val listState = rememberLazyListState()
 	val density = LocalDensity.current
@@ -99,40 +101,46 @@ fun HomeScreen(
 	Box(modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
 		// Screen Content
 		Scaffold {
-			LazyColumn(
-				state = listState,
-				modifier = Modifier.fillMaxSize()
+			MoviquePullToRefresh(
+				isRefreshing = isRefreshing,
+				onRefresh = { homeViewModel.refresh() },
+				topPx = { headerHeight + topBarState.heightOffset }
 			) {
-				item(key = "header_space") {
-					// Shrinks with the collapsing logo row, so the list moves up with the bar.
-					Spacer(Modifier.collapsingHeaderSpace(topBarState, { headerHeight }, extra = 16.dp))
-				}
-				// A row with nothing in it is left out, e.g. recommendations before the library has anything.
-				val visibleFeeds = mode.feeds.filterNot { (feeds[it] as? Result.Success)?.data?.items?.isEmpty() == true }
-				items(visibleFeeds, key = { it.id }) { feed ->
-					HomeSection(
-						feed = feed,
-						state = feeds[feed],
-						activeCardId = activeCardId,
-						onCardClick = { clicked -> activeCardId = if (activeCardId == clicked) null else clicked },
-						onRetry = { homeViewModel.load(feed) },
-						onViewMore = { navController.navigate(MediaListScreen(feed.id)) },
-						onOpen = { item ->
-							navController.navigate(
-								MediaDetailsScreen(
-									mediaId = item.id,
-									mediaType = item.mediaType,
-									posterPath = item.posterPath,
-									backdropPath = item.backdropPath,
-									heroKey = heroPosterKey(homeHeroPrefix(feed), item.mediaType, item.id)
+				LazyColumn(
+					state = listState,
+					modifier = Modifier.fillMaxSize()
+				) {
+					item(key = "header_space") {
+						// Shrinks with the collapsing logo row, so the list moves up with the bar.
+						Spacer(Modifier.collapsingHeaderSpace(topBarState, { headerHeight }, extra = 16.dp))
+					}
+					// A row with nothing in it is left out, e.g. recommendations before the library has anything.
+					val visibleFeeds = mode.feeds.filterNot { (feeds[it] as? Result.Success)?.data?.items?.isEmpty() == true }
+					items(visibleFeeds, key = { it.id }) { feed ->
+						HomeSection(
+							feed = feed,
+							state = feeds[feed],
+							activeCardId = activeCardId,
+							onCardClick = { clicked -> activeCardId = if (activeCardId == clicked) null else clicked },
+							onRetry = { homeViewModel.load(feed) },
+							onViewMore = { navController.navigate(MediaListScreen(feed.id)) },
+							onOpen = { item ->
+								navController.navigate(
+									MediaDetailsScreen(
+										mediaId = item.id,
+										mediaType = item.mediaType,
+										posterPath = item.posterPath,
+										backdropPath = item.backdropPath,
+										heroKey = heroPosterKey(homeHeroPrefix(feed), item.mediaType, item.id)
+									)
 								)
-							)
-						}
-					)
-				}
-				item(key = "bottom_space") {
-					Spacer(modifier = Modifier.height(48.dp))
-					Spacer(modifier = Modifier.padding(WindowInsets.navigationBars.asPaddingValues()))
+							}
+						)
+					}
+					item(key = "bottom_space") {
+						Spacer(modifier = Modifier.height(48.dp))
+						Spacer(modifier = Modifier.padding(WindowInsets.navigationBars.asPaddingValues()))
+					}
 				}
 			}
 		}
