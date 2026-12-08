@@ -4,6 +4,7 @@ package org.example.movique.ui.components.topbar
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -27,12 +28,18 @@ import org.example.movique.theme.TopBarShape
 import org.example.movique.theme.barColor
 import org.example.movique.theme.topBarTitle
 
-/** Top bar of a simple screen opened from the drawer (Settings, About): a title and a Back button. */
+/** Top bar of a screen opened from the drawer (Settings, About, Random Pick): Back, a title, optional actions. */
 @Composable
-fun BackTopBar(title: String, onBack: () -> Unit) {
+fun BackTopBar(
+	title: String,
+	onBack: () -> Unit,
+	modifier: Modifier = Modifier,
+	actions: @Composable RowScope.() -> Unit = {}
+) {
 	TopAppBar(
 		expandedHeight = TopBarHeight,
-		modifier = Modifier
+		actions = actions,
+		modifier = modifier
 			.clip(TopBarShape)
 			.background(
 				Brush.verticalGradient(

@@ -37,3 +37,5 @@ object ProfileScreen
 object SettingsScreen
 @Serializable
 object AboutScreen
+@Serializable
+object RandomPickScreen
