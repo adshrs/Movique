@@ -43,7 +43,9 @@ internal object Ranker {
 		profile: TasteProfile,
 		exclude: Set<MediaKey>,
 		dates: DateMarks,
-		limit: Int
+		limit: Int,
+		/** Held back by this much: titles seen often and never opened (see Signals.fatigue). */
+		penalties: Map<MediaKey, Double> = emptyMap()
 	): List<Ranked> {
 		val acc = aggregate(lists, exclude, dates)
 		if (acc.isEmpty()) return emptyList()
@@ -58,10 +60,11 @@ internal object Ranker {
 			val genreFit = profile.genreFit(genres)
 			val quality = quality(c)
 			val popularity = (ln(1 + c.popularity) / ln(501.0)).coerceIn(0.0, 1.0)
+			val penalty = penalties[c.key] ?: 0.0
 			if (a.collab == 0.0 && a.taste == 0.0) {
 				// Exploration only: don't push genres the user rates low.
 				if (genreFit < -0.3) continue
-				val score = 0.55 * quality + 0.30 * popularity + 0.15 * genreFit
+				val score = 0.55 * quality + 0.30 * popularity + 0.15 * genreFit - penalty
 				explore += Ranked(c, score, "Popular right now", isExploration = true)
 				continue
 			}
@@ -73,9 +76,12 @@ internal object Ranker {
 				0.04 * profile.decadeFit(year) +
 				0.14 * quality +
 				0.05 * popularity +
-				0.05 * freshness(c.releaseDate, dates)
+				0.05 * freshness(c.releaseDate, dates) -
+				penalty
+			val seed = a.bestSeed
 			val reason = when {
-				a.bestSeed != null && a.collab >= a.taste -> "Because you liked ${a.bestSeed!!.media.title}"
+				seed != null && a.collab >= a.taste ->
+					if (seed.fromLibrary) "Because you liked ${seed.title}" else "Because you looked at ${seed.title}"
 				a.tasteLabel != null -> a.tasteLabel
 				else -> null
 			}

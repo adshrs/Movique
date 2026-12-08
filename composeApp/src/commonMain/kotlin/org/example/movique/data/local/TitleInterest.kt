@@ -16,7 +16,7 @@ data class TitleInterest(
 	val mediaType: String,
 	/** For "because you looked at …"; titles don't change often enough to matter. */
 	val title: String,
-	/** Times a recommended card was on screen, counted at most once per few hours. */
+	/** Times a recommended card was on screen, counted at most once an hour. */
 	val impressions: Int = 0,
 	val lastImpressionAt: Long = 0,
 	val opens: Int = 0,

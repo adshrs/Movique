@@ -8,6 +8,7 @@ import org.example.movique.data.repository.TmdbRepository
 import org.example.movique.data.repository.UserLibraryRepository
 import org.example.movique.data.repository.FeedRepository
 import org.example.movique.recommendation.BackgroundTmdb
+import org.example.movique.recommendation.InteractionTracker
 import org.example.movique.recommendation.MetadataStore
 import org.example.movique.recommendation.CandidateSource
 import org.example.movique.recommendation.RecommendationEngine
@@ -47,6 +48,7 @@ val sharedModule = module {
 	single { get<MoviqueDatabase>().savedMediaDao() }
 	single { get<MoviqueDatabase>().mediaMetadataDao() }
 	single { get<MoviqueDatabase>().responseCacheDao() }
+	single { get<MoviqueDatabase>().titleInterestDao() }
 
 	// Provide Repositories
 	single { TmdbRepository(get()) }
@@ -57,7 +59,8 @@ val sharedModule = module {
 	single { BackgroundTmdb(get()) }
 	single { MetadataStore(get(), get(), get()) }
 	single { CandidateSource(get(), get()) }
-	single { RecommendationEngine(get(), get(), get(), get()) }
+	single { InteractionTracker(get()) }
+	single { RecommendationEngine(get(), get(), get(), get(), get(), get()) }
 
 	// Provide ViewModels
 	viewModelOf(::HomeViewModel)

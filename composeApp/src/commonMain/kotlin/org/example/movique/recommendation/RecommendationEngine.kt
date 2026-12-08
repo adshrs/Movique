@@ -6,6 +6,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,8 +22,11 @@ import org.example.movique.data.local.MediaKey
 import org.example.movique.data.local.MediaType
 import org.example.movique.data.local.ResponseCacheDao
 import org.example.movique.data.local.SavedMedia
+import org.example.movique.data.local.TitleInterest
+import org.example.movique.data.local.TitleInterestDao
 import org.example.movique.data.repository.UserLibraryRepository
 import org.example.movique.util.Result
+import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -45,11 +49,13 @@ sealed interface FeedState {
  * in and rebuilds the personal feed when it's due: no feed yet, the library changed, or the feed
  * is a few hours old. A build:
  *
- * 1. weighs every library title (Signals) and builds the taste profile (TasteProfile);
+ * 1. weighs every library title, plus titles the user opened lately (weakly, fading fast), and
+ *    builds the taste profile (Signals, TasteProfile);
  * 2. gathers candidates: TMDB recommendations for a weighted sample of library titles (cached per
  *    title, so a big library contributes over a few sessions), Discover queries built from the
  *    profile, and popular titles for exploration (CandidateSource);
- * 3. ranks them with variety and exploration (Ranker) and saves the result (FeedSnapshot).
+ * 3. ranks them with variety and exploration, holding back cards the user keeps scrolling past
+ *    (Ranker), and saves the result (FeedSnapshot).
  *
  * Everything runs on [Dispatchers.Default], cancels cleanly when the app goes to the background
  * or the library changes mid-build, and never replaces a good feed with a failed one.
@@ -59,6 +65,8 @@ class RecommendationEngine internal constructor(
 	private val metadata: MetadataStore,
 	private val candidates: CandidateSource,
 	private val cache: ResponseCacheDao,
+	private val interest: TitleInterestDao,
+	private val tracker: InteractionTracker,
 	private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() }
 ) {
 	private val json = Json { ignoreUnknownKeys = true }
@@ -81,9 +89,12 @@ class RecommendationEngine internal constructor(
 
 	@OptIn(FlowPreview::class)
 	suspend fun runWhileForeground() = withContext(Dispatchers.Default) {
+		// What the user does with titles is written in small batches while the app is open.
+		launch { tracker.flushPeriodically() }
 		loadSaved()
 		delay(StartDelayMs)
 		cache.deleteOlderThan(now() - CacheKeepFor.inWholeMilliseconds)
+		interest.deleteInactiveSince(now() - InterestKeepFor.inWholeMilliseconds)
 		library.observeAll()
 			.debounce(LibraryQuietMs) // a burst of taps becomes one run
 			.collectLatest { saved ->
@@ -92,7 +103,8 @@ class RecommendationEngine internal constructor(
 				var snapshot = (_state.value as? FeedState.Ready)?.snapshot
 				if (snapshot == null) snapshot = rebuild(saved, signature, fullRefresh = true) // first feed: don't wait for metadata
 
-				val backfill = EngineLog.timed("metadata backfill (${saved.size} titles)") { metadata.backfill(saved) }
+				val toDescribe = metadataOrder(saved, interest.getAll())
+				val backfill = EngineLog.timed("metadata backfill (${toDescribe.size} titles)") { metadata.backfill(toDescribe) }
 				if (backfill.fetched > 0 || backfill.stoppedBy != null) {
 					EngineLog.log("metadata: fetched ${backfill.fetched}, missing ${backfill.remaining}" + (backfill.stoppedBy?.let { ", stopped: $it" } ?: ""))
 				}
@@ -123,6 +135,7 @@ class RecommendationEngine internal constructor(
 	 */
 	suspend fun refreshNow() = withContext(Dispatchers.Default) {
 		loadSaved()
+		tracker.flush() // so cards seen just now count in this build
 		val saved = library.observeAll().first()
 		rebuild(saved, signatureOf(saved), fullRefresh = true)
 	}
@@ -141,7 +154,11 @@ class RecommendationEngine internal constructor(
 
 	private suspend fun build(saved: List<SavedMedia>, signature: String, fullRefresh: Boolean): FeedSnapshot? = coroutineScope {
 		val nowMs = now()
-		val titles = Signals.weigh(saved, nowMs)
+		val libraryKeys = saved.mapTo(HashSet()) { MediaKey(it.id, it.mediaType) }
+		val interestRows = interest.getAll()
+		val libraryTitles = Signals.weigh(saved, nowMs)
+		val lookedAt = Signals.weighInterest(interestRows, libraryKeys, nowMs)
+		val titles = libraryTitles + lookedAt
 		val positives = titles.filter { it.weight > 0 }
 		if (positives.isEmpty()) {
 			// Nothing to go on yet: no personal rows (Home shows its general rows).
@@ -150,11 +167,13 @@ class RecommendationEngine internal constructor(
 		val meta = metadata.getAll().associateBy { MediaKey(it.id, it.mediaType) }
 		val profile = TasteProfile.build(titles, meta)
 
-		// 1. Seeds: the latest strong titles always, then a weighted random draw over the whole library.
+		// 1. Seeds: the latest strong library titles and the latest looked-at ones always (so what
+		//    the user just did shows on the next refresh), then a weighted random draw over the rest.
 		//    Cached recommendations cost nothing, so every seed with fresh ones joins; only a few new
 		//    ones are fetched per build.
-		val latest = positives.sortedByDescending { it.media.updatedAt }.take(AlwaysSeedLatest)
-		val order = (latest + Signals.sample(positives, positives.size)).distinctBy { it.key }
+		val latest = positives.filter { it.fromLibrary }.sortedByDescending { it.updatedAt }.take(AlwaysSeedLatest)
+		val latestLookedAt = lookedAt.filter { it.weight >= MinLookedAtSeedWeight }.sortedByDescending { it.updatedAt }.take(AlwaysSeedLookedAt)
+		val order = (latest + latestLookedAt + Signals.sample(positives, positives.size)).distinctBy { it.key }
 		val seedLists = ArrayList<SourcedList>()
 		val toFetch = ArrayList<WeightedTitle>()
 		val networkBudget = if (fullRefresh) FullRefreshFetches else UpdateFetches
@@ -171,7 +190,7 @@ class RecommendationEngine internal constructor(
 
 		val fetches = toFetch.map { seed ->
 			async {
-				candidates.get(seedKey(seed), SeedTtl, "${seed.media.mediaType}/${seed.media.id}/recommendations", mediaType = null)
+				candidates.get(seedKey(seed), SeedTtl, "${seed.key.mediaType}/${seed.key.id}/recommendations", mediaType = null)
 					.let { r -> (r as? Result.Success)?.let { SourcedList(Origin.Seed(seed), it.data) } }
 			}
 		} + tasteQueries(profile).map { q ->
@@ -190,11 +209,17 @@ class RecommendationEngine internal constructor(
 		val lists = seedLists + fetched.filterNotNull()
 		if (lists.none { it.items.isNotEmpty() }) return@coroutineScope null // offline with nothing cached
 
-		val exclude = saved.mapTo(HashSet()) { MediaKey(it.id, it.mediaType) }
+		val fatigue = Signals.fatigue(interestRows, nowMs)
 		val ranked = EngineLog.timed("ranking ${lists.sumOf { it.items.size }} candidates from ${lists.size} lists") {
-			Ranker.rank(lists, profile, exclude, DateMarks(Instant.fromEpochMilliseconds(nowMs)), limit = FeedSize)
+			Ranker.rank(lists, profile, libraryKeys, DateMarks(Instant.fromEpochMilliseconds(nowMs)), limit = FeedSize, penalties = fatigue)
 		}
-		EngineLog.log("feed: ${ranked.size} picks, ${seedLists.size} cached + ${toFetch.size} fetched seeds, profile from ${profile.learnedFrom} titles, $failures failed requests")
+		val seeds = seedLists.map { (it.origin as Origin.Seed).seed } + toFetch
+		EngineLog.log(
+			"feed: ${ranked.size} picks, ${seedLists.size} cached + ${toFetch.size} fetched seeds " +
+				"(${seeds.count { !it.fromLibrary }} looked-at), profile from ${profile.learnedFrom} titles, " +
+				"${lookedAt.size} looked-at titles, ${fatigue.size} faded, $failures failed requests, " +
+				"scores #1 ${ranked.firstOrNull()?.score.fmt()} #10 ${ranked.getOrNull(9)?.score.fmt()} #20 ${ranked.getOrNull(19)?.score.fmt()} #60 ${ranked.lastOrNull()?.score.fmt()}"
+		)
 		FeedSnapshot(
 			builtAt = nowMs,
 			signature = signature,
@@ -277,9 +302,26 @@ class RecommendationEngine internal constructor(
 		}
 	}
 
+	private fun Double?.fmt() = this?.let { (it * 1000).toInt() / 1000.0 }?.toString() ?: "-"
+
 	private fun nameOf(genreId: Int) = Genres.names[genreId] ?: "these"
 
-	private fun seedKey(seed: WeightedTitle) = "$SeedPrefix${seed.media.mediaType}:${seed.media.id}"
+	private fun seedKey(seed: WeightedTitle) = "$SeedPrefix${seed.key.mediaType}:${seed.key.id}"
+
+	/**
+	 * Titles to keep metadata for, most telling first: the library by signal strength, then the
+	 * titles the user looked at most (capped, they matter less).
+	 */
+	private fun metadataOrder(saved: List<SavedMedia>, interestRows: List<TitleInterest>): List<MediaKey> {
+		val nowMs = now()
+		val libraryKeys = saved.mapTo(HashSet()) { MediaKey(it.id, it.mediaType) }
+		val fromLibrary = saved.sortedByDescending { abs(Signals.weightOf(it, nowMs)) }.map { MediaKey(it.id, it.mediaType) }
+		val lookedAt = Signals.weighInterest(interestRows, libraryKeys, nowMs)
+			.sortedByDescending { it.weight }
+			.take(MaxLookedAtWithMetadata)
+			.map { it.key }
+		return fromLibrary + lookedAt
+	}
 
 	/** Changes whenever any library title's flags or rating change. Cheap: one pass, no allocation per field. */
 	private fun signatureOf(saved: List<SavedMedia>): String {
@@ -302,6 +344,9 @@ class RecommendationEngine internal constructor(
 		const val FeedSize = 60
 		const val MaxSeeds = 40
 		const val AlwaysSeedLatest = 3
+		const val AlwaysSeedLookedAt = 2
+		/** A single quick look (no time on the page, opened once) isn't enough to go on. */
+		const val MinLookedAtSeedWeight = 0.5
 		/** New seed fetches per build: more on a scheduled refresh, few after a library change. */
 		const val FullRefreshFetches = 8
 		const val UpdateFetches = 3
@@ -310,5 +355,8 @@ class RecommendationEngine internal constructor(
 		val RebuildAfter = 6.hours
 		val RetryIncompleteAfter = 5.minutes
 		val CacheKeepFor = 30.days
+		/** Looked-at titles with no activity this long are forgotten. */
+		val InterestKeepFor = 180.days
+		const val MaxLookedAtWithMetadata = 100
 	}
 }

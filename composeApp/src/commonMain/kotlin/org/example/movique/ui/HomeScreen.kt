@@ -65,10 +65,13 @@ import org.example.movique.ui.components.home.HomeSection
 import org.example.movique.ui.components.tab.BarTab
 import org.example.movique.ui.components.tab.BarTabRow
 import org.example.movique.data.repository.HomeMode
+import org.example.movique.data.repository.MediaFeed
 import org.example.movique.util.Result
 import org.example.movique.ui.components.home.homeHeroPrefix
 import org.example.movique.viewmodel.HomeViewModel
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.compose.koinInject
+import org.example.movique.recommendation.InteractionTracker
 
 @Composable
 fun HomeScreen(
@@ -78,6 +81,7 @@ fun HomeScreen(
 ) {
 	val scope = rememberCoroutineScope()
 	val homeViewModel = koinViewModel<HomeViewModel>()
+	val tracker = koinInject<InteractionTracker>()
 	val mode by homeViewModel.mode.collectAsState()
 	val feeds by homeViewModel.feeds.collectAsState()
 	val isRefreshing by homeViewModel.isRefreshing.collectAsState()
@@ -124,6 +128,9 @@ fun HomeScreen(
 							onCardClick = { clicked -> activeCardId = if (activeCardId == clicked) null else clicked },
 							onRetry = { homeViewModel.load(feed) },
 							onViewMore = { navController.navigate(MediaListScreen(feed.id)) },
+							onSeen = if (feed == MediaFeed.RECOMMENDED) {
+								{ seen -> tracker.seen(seen.map { Triple(it.id, it.mediaType, it.title) }) }
+							} else null,
 							onOpen = { item ->
 								navController.navigate(
 									MediaDetailsScreen(

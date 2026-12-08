@@ -1,6 +1,11 @@
 package org.example.movique.ui.components.home
 
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +45,16 @@ import org.example.movique.util.Result
 /** Cards in one Home row; "View more" has the rest. */
 private const val MaxRowItems = 20
 
+/** How long a card has to stay on screen to count as seen. */
+private const val SeenAfterMs = 1_000L
+
+private fun LazyListState.fullyVisibleIndices(): List<Int> {
+	val info = layoutInfo
+	return info.visibleItemsInfo
+		.filter { it.offset >= info.viewportStartOffset && it.offset + it.size <= info.viewportEndOffset }
+		.map { it.index }
+}
+
 /** Hero-animation key prefix for a Home row, so the same title in two rows animates from the right card. */
 fun homeHeroPrefix(feed: MediaFeed) = "home_${feed.id}"
 
@@ -56,7 +71,9 @@ fun HomeSection(
 	onRetry: () -> Unit,
 	onViewMore: () -> Unit,
 	onOpen: (MediaSummary) -> Unit,
-	modifier: Modifier = Modifier
+	modifier: Modifier = Modifier,
+	/** Cards that stayed fully on screen for a moment; null = this row isn't tracked. */
+	onSeen: ((List<MediaSummary>) -> Unit)? = null
 ) {
 	Column(
 		modifier = modifier.fillMaxWidth().padding(bottom = 28.dp),
@@ -105,6 +122,17 @@ fun HomeSection(
 				// A new list (refresh) starts from its first card. Without this the row would scroll to
 				// follow whichever card was first before, which looks like the row sliding by itself.
 				val rowState = remember(items) { LazyListState() }
+				if (onSeen != null) {
+					LaunchedEffect(rowState) {
+						// Read from layout info outside composition: no recomposition while scrolling.
+						snapshotFlow { rowState.fullyVisibleIndices() }
+							.distinctUntilChanged()
+							.collectLatest { visible ->
+								delay(SeenAfterMs) // flicked past isn't seen
+								onSeen(visible.mapNotNull { items.getOrNull(it) })
+							}
+					}
+				}
 				LazyRow(
 					state = rowState,
 					contentPadding = PaddingValues(horizontal = 16.dp),

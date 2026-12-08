@@ -175,6 +175,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
+import org.example.movique.ui.components.tracking.TrackDetailsVisit
 
 @Composable
 fun MediaDetailsScreen(
@@ -258,6 +259,8 @@ fun MediaDetailsScreen(
 		if (mediaType == MediaType.TV) loadedTvSeries?.toMediaSummary() else loadedMovie?.toMediaSummary()
 	}
 	val snackbarHostState = remember { SnackbarHostState() }
+	// Opening a title and staying a while teaches the recommendations (on-device only).
+	TrackDetailsVisit(mediaId, mediaType, mediaSummary?.title)
 
 	LaunchedEffect(mediaId, mediaType) {
 		mediaDetailsViewModel.observeLibrary(mediaId, mediaType)

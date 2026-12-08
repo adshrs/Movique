@@ -78,7 +78,7 @@ class InteractionTracker(
 		val t = now()
 		val rows = batch.map { (key, p) ->
 			val old = dao.get(key.id, key.mediaType) ?: TitleInterest(key.id, key.mediaType, p.title)
-			// A card seen again within a few hours is the same viewing, not another one.
+			// A card seen again within the hour is the same viewing, not another one.
 			val countSeen = p.seen && t - old.lastImpressionAt >= ImpressionGap.inWholeMilliseconds
 			old.copy(
 				title = p.title,
@@ -94,7 +94,7 @@ class InteractionTracker(
 
 	private companion object {
 		const val FlushEveryMs = 5_000L
-		val ImpressionGap = 6.hours
+		val ImpressionGap = 1.hours
 		val MaxDwellPerVisit = 10.minutes
 	}
 }

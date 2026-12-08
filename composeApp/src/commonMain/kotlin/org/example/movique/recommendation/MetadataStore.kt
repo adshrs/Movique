@@ -8,7 +8,6 @@ import org.example.movique.data.local.MediaKey
 import org.example.movique.data.local.ResponseCacheDao
 import org.example.movique.data.local.MediaMetadata
 import org.example.movique.data.local.MediaMetadataDao
-import org.example.movique.data.local.SavedMedia
 import org.example.movique.data.local.toIdText
 import org.example.movique.data.models.metadata.MetadataResponseModel
 import org.example.movique.util.NetworkError
@@ -30,16 +29,15 @@ class MetadataStore(
 	suspend fun getAll(): List<MediaMetadata> = dao.getAll()
 
 	/**
-	 * Fetches metadata for the titles in [library] that need it. Stops early when the network is
-	 * down or the key is rejected (trying every title would just fail every time).
+	 * Fetches metadata for the [titles] that need it, in the order given (most telling first).
+	 * Stops early when the network is down or the key is rejected (trying every title would just
+	 * fail every time).
 	 */
-	suspend fun backfill(library: List<SavedMedia>): BackfillResult {
+	suspend fun backfill(titles: List<MediaKey>): BackfillResult {
 		val fresh = dao.freshKeys(freshSince = now() - RefreshAfter.inWholeMilliseconds).toHashSet()
 		// Titles TMDB couldn't return lately (removed, broken): not worth a request every run.
 		val failedLately = cache.keysWithPrefix(FailedPrefix, since = now() - RetryFailedAfter.inWholeMilliseconds).toHashSet()
-		val missing = library
-			.filter { MediaKey(it.id, it.mediaType) !in fresh && failedKey(it.mediaType, it.id) !in failedLately }
-			.sortedWith(compareByDescending<SavedMedia> { it.signalStrength() }.thenByDescending { it.updatedAt })
+		val missing = titles.filter { it !in fresh && failedKey(it.mediaType, it.id) !in failedLately }
 		if (missing.isEmpty()) return BackfillResult(fetched = 0, remaining = 0, stoppedBy = null)
 
 		var fetched = 0
@@ -81,10 +79,6 @@ class MetadataStore(
 		fun failedKey(mediaType: String, id: Int) = "$FailedPrefix$mediaType:$id"
 	}
 }
-
-/** Rough order for fetching: titles that say the most about the user's taste go first. */
-private fun SavedMedia.signalStrength(): Int =
-	(if (isFavorite) 3 else 0) + (if ((userRating ?: 0f) >= 4f) 2 else 0) + (if (isWatchlist) 1 else 0) + (if (isWatched) 1 else 0)
 
 private fun MetadataResponseModel.toMetadata(mediaType: String, fetchedAt: Long) = MediaMetadata(
 	id = id,
