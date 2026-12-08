@@ -28,7 +28,13 @@ import kotlinx.coroutines.launch
  * draw under the top bar, bottom bar, details action bar and keyboard, so the request includes room
  * for those: a card is only "visible" when it is clear of them too. Scrolls only as much as needed.
  */
-class FullyVisibleRequest(val modifier: Modifier, val reveal: () -> Unit)
+class FullyVisibleRequest(
+	val modifier: Modifier,
+	/** Scrolls the card into view, then runs the given callback (e.g. to open a popup where the card now is). */
+	val revealThen: (then: () -> Unit) -> Unit
+) {
+	fun reveal() = revealThen {}
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -46,11 +52,12 @@ fun rememberFullyVisibleRequest(): FullyVisibleRequest {
 	return remember(requester, top, bottomInsets, side) {
 		FullyVisibleRequest(
 			modifier = Modifier.onSizeChanged { size = it }.bringIntoViewRequester(requester),
-			reveal = {
+			revealThen = { then ->
 				scope.launch {
 					requester.bringIntoView(
 						Rect(-side, -top, size.width + side, size.height + bottomInsets.getBottom(density) + bottomBars)
 					)
+					then()
 				}
 			}
 		)

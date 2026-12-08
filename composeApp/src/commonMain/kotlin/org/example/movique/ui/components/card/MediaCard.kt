@@ -102,29 +102,52 @@ fun MediaCard(
 	onAddActionClick: () -> Unit = {},
 	onDetailActionClick: () -> Unit = {},
 	/** Long-press; null = none (debug builds use it for "Why this?" on personal rows). */
-	onLongPress: (() -> Unit)? = null
+	onLongPress: (() -> Unit)? = null,
+	/**
+	 * Tapping the card opens the quick-actions popup (with View in it) when it can; false for the copy
+	 * of the card drawn inside that popup.
+	 */
+	tapOpensQuickActions: Boolean = true
 ) {
 	// Where this card is on screen, so the quick-actions popup can lift it in place.
 	var boundsInWindow by remember { mutableStateOf(Rect.Zero) }
 	// A tapped card that is cut off scrolls its list until it is fully visible.
 	val fullyVisible = rememberFullyVisibleRequest()
-	val onTap: () -> Unit = { fullyVisible.reveal(); onCardClick(cardId) }
 	val quickActions = LocalQuickActions.current
+	// Shows the popup around the card where it is now (read when called, after any scroll into view).
+	val showQuickActions: (MediaSummary) -> Unit = { media ->
+		quickActions?.show(
+			QuickActionTarget(media, boundsInWindow, onView = onDetailActionClick) {
+				MediaCard(
+					cardId = cardId, fixedWidth = fixedWidth, mediaTypeEnabled = mediaTypeEnabled,
+					titleEnabled = titleEnabled, mediaType = mediaType, posterPath = posterPath,
+					title = title, voteAverage = voteAverage, releaseDate = releaseDate,
+					quickActionMedia = media, // its badges update live while the popup is open
+					tapOpensQuickActions = false,
+					// Tapping the lifted card opens its details too.
+					onCardClick = { quickActions.dismiss(); onDetailActionClick() },
+					modifier = Modifier.fillMaxSize()
+				)
+			}
+		)
+	}
+	val popupOnTap = tapOpensQuickActions && quickActions != null && quickActionMedia != null
+	val onTap: () -> Unit = {
+		val media = quickActionMedia
+		if (popupOnTap && media != null) {
+			// Scroll a cut-off card fully into view first, so the popup opens around where it ends up.
+			fullyVisible.revealThen { showQuickActions(media) }
+		} else {
+			fullyVisible.reveal()
+			onCardClick(cardId)
+		}
+	}
+	// The older +/View overlay (only where the popup isn't available).
 	val openQuickActions: () -> Unit = {
 		val media = quickActionMedia
 		if (quickActions != null && media != null) {
-			onCardClick(cardId) // closes the card's own +/chevron overlay
-			quickActions.show(
-				QuickActionTarget(media, boundsInWindow) {
-					MediaCard(
-						cardId = cardId, fixedWidth = fixedWidth, mediaTypeEnabled = mediaTypeEnabled,
-						titleEnabled = titleEnabled, mediaType = mediaType, posterPath = posterPath,
-						title = title, voteAverage = voteAverage, releaseDate = releaseDate,
-						quickActionMedia = media, // its badges update live while the popup is open
-						modifier = Modifier.fillMaxSize()
-					)
-				}
-			)
+			onCardClick(cardId) // closes the overlay
+			showQuickActions(media)
 		} else onAddActionClick()
 	}
 	Box(
@@ -260,7 +283,7 @@ fun MediaCard(
 			modifier = Modifier
 				.matchParentSize()
 				.background(
-					color = Color.Black.copy(if (isActive) 0.3f else 0f),
+					color = Color.Black.copy(if (isActive && !popupOnTap) 0.3f else 0f),
 					shape = RoundedCornerShape(12.dp)
 				)
 				.clip(RoundedCornerShape(12.dp))
@@ -273,7 +296,7 @@ fun MediaCard(
 				.animateContentSize()
 		)
 		AnimatedVisibility(
-			visible = isActive,
+			visible = isActive && !popupOnTap,
 			enter = expandVertically(),
 			exit = shrinkVertically()
 		) {

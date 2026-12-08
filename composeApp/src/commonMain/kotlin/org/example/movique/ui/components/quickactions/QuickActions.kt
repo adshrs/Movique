@@ -1,5 +1,12 @@
 package org.example.movique.ui.components.quickactions
 
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import org.example.movique.ui.components.badge.LibraryStatusProvider
 
 import androidx.compose.animation.AnimatedContent
@@ -89,6 +96,8 @@ import kotlin.math.roundToInt
 class QuickActionTarget(
 	val media: MediaSummary,
 	val bounds: Rect, // in window pixels
+	/** Opens the title's details; null = no View button in the popup. */
+	val onView: (() -> Unit)? = null,
 	val card: @Composable () -> Unit
 )
 
@@ -262,7 +271,8 @@ private fun Spotlight(
 				onFavorite = { haptics.click(); viewModel.toggleFavorite(media) },
 				onWatched = { haptics.click(); viewModel.toggleWatched(media) },
 				onRate = { showRating = true },
-				onWatchlist = { haptics.click(); viewModel.toggleWatchlist(media) }
+				onWatchlist = { haptics.click(); viewModel.toggleWatchlist(media) },
+				onView = target.onView?.let { view -> { onDismiss(); view() } }
 			)
 		}
 	) { measurables, constraints ->
@@ -318,7 +328,8 @@ private fun ActionPill(
 	onFavorite: () -> Unit,
 	onWatched: () -> Unit,
 	onRate: () -> Unit,
-	onWatchlist: () -> Unit
+	onWatchlist: () -> Unit,
+	onView: (() -> Unit)?
 ) {
 	val primary = MaterialTheme.colorScheme.primary
 	val divider = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
@@ -361,6 +372,38 @@ private fun ActionPill(
 			activeColor = primary, inactiveColor = primary,
 			description = if (saved?.isWatchlist == true) "Remove from watchlist" else "Add to watchlist",
 			onClick = onWatchlist
+		)
+		if (onView != null) {
+			Spacer(Modifier.width(4.dp))
+			ViewAction(onView)
+		}
+	}
+}
+
+/** "View": opens the details. The main action, so it's a filled chip at the end of the pill. */
+@Composable
+private fun ViewAction(onClick: () -> Unit) {
+	Row(
+		modifier = Modifier
+			.height(36.dp)
+			.clip(PillShape)
+			.background(MaterialTheme.colorScheme.primary)
+			.clickable(role = Role.Button, onClickLabel = "View details", onClick = onClick)
+			.padding(start = 14.dp, end = 8.dp),
+		verticalAlignment = Alignment.CenterVertically,
+		horizontalArrangement = Arrangement.spacedBy(2.dp)
+	) {
+		Text(
+			text = "View",
+			style = MaterialTheme.typography.labelLarge,
+			fontWeight = FontWeight.SemiBold,
+			color = MaterialTheme.colorScheme.onPrimary
+		)
+		Icon(
+			Icons.Rounded.ChevronRight,
+			contentDescription = null,
+			modifier = Modifier.size(20.dp),
+			tint = MaterialTheme.colorScheme.onPrimary
 		)
 	}
 }
