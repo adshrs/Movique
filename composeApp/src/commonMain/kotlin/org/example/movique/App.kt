@@ -9,6 +9,11 @@ import org.example.movique.ui.components.icons.LibraryOutlined
 import org.example.movique.ui.components.icons.LibraryFilled
 
 import org.koin.compose.koinInject
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import org.example.movique.recommendation.RecommendationEngine
 
 import org.example.movique.viewmodel.LibraryTabRequest
 
@@ -150,6 +155,13 @@ fun MoviqueApp() {
 	val repo: ThemeRepository = getKoin().get()// from Koin-Compose or getKoin().get()
 	val themeFlow = remember { repo.observeTheme() }
 	val theme by themeFlow.collectAsState(initial = ThemeMode.SYSTEM)
+
+	// Recommendation engine: background work only while the app is in the foreground.
+	val engine = koinInject<RecommendationEngine>()
+	val lifecycleOwner = LocalLifecycleOwner.current
+	LaunchedEffect(lifecycleOwner) {
+		lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { engine.runWhileForeground() }
+	}
 
 	MoviqueTheme(theme) {
 		val navController = rememberNavController()

@@ -8,8 +8,13 @@ import org.example.movique.data.repository.TmdbRepository
 import org.example.movique.data.repository.UserLibraryRepository
 import org.example.movique.data.repository.RecommendationRepository
 import org.example.movique.data.repository.FeedRepository
+import org.example.movique.recommendation.BackgroundTmdb
+import org.example.movique.recommendation.MetadataStore
+import org.example.movique.recommendation.RecommendationEngine
 import org.example.movique.networking.TmdbClient
 import org.example.movique.networking.createHttpClient
+import org.example.movique.networking.DEBUG_BUILD
+import org.koin.core.qualifier.named
 import org.example.movique.theme.thememode.ThemeRepository
 import org.example.movique.theme.thememode.ThemeRepositoryImpl
 import org.example.movique.viewmodel.HomeViewModel
@@ -32,7 +37,7 @@ val sharedModule = module {
 	single<ThemeRepository> { ThemeRepositoryImpl(get()) }
 
 	// Provide HTTP Clients
-	single { createHttpClient(get()) }
+	single { createHttpClient(get(), logRequests = get(named(DEBUG_BUILD))) }
 
 	// Provide Networking Clients
 	single { TmdbClient(get()) }
@@ -40,12 +45,19 @@ val sharedModule = module {
 	// Provide the local database (platformModule supplies the platform builder)
 	single { buildMoviqueDatabase(get()) }
 	single { get<MoviqueDatabase>().savedMediaDao() }
+	single { get<MoviqueDatabase>().mediaMetadataDao() }
+	single { get<MoviqueDatabase>().responseCacheDao() }
 
 	// Provide Repositories
 	single { TmdbRepository(get()) }
 	single { UserLibraryRepository(get()) }
 	single { RecommendationRepository(get(), get()) }
 	single { FeedRepository(get(), get()) }
+
+	// Recommendation engine (background, see RecommendationEngine)
+	single { BackgroundTmdb(get()) }
+	single { MetadataStore(get(), get()) }
+	single { RecommendationEngine(get(), get()) }
 
 	// Provide ViewModels
 	viewModelOf(::HomeViewModel)

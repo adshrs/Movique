@@ -18,6 +18,7 @@ import org.example.movique.data.models.media.TvSeriesResponseModel
 import org.example.movique.data.models.mediadetails.MovieDetailsResponseModel
 import org.example.movique.data.models.mediadetails.TvSeriesDetailsResponseModel
 import org.example.movique.data.models.search.MultiSearchResponseModel
+import org.example.movique.data.models.metadata.MetadataResponseModel
 import org.example.movique.getTmdbApiKey
 import org.example.movique.util.NetworkError
 import org.example.movique.util.Result
@@ -43,6 +44,13 @@ class TmdbClient(
 		parameter("append_to_response", append)
 		parameter("language", "en-US")
 	}
+
+	/** Genres, keywords, franchise, language, year: what the recommendation engine stores per title. */
+	suspend fun getMetadata(mediaType: String, id: Int): Result<MetadataResponseModel, NetworkError> =
+		get("$mediaType/$id") {
+			parameter("append_to_response", "keywords")
+			parameter("language", "en-US")
+		}
 
 	suspend fun multiSearch(query: String, page: Int = 1): Result<MultiSearchResponseModel, NetworkError> {
 		if (query.isBlank()) throw IllegalArgumentException("Query cannot be blank")

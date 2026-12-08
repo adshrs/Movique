@@ -1,5 +1,6 @@
 package org.example.movique.data.local
 
+import androidx.room3.AutoMigration
 import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
@@ -10,10 +11,19 @@ import kotlinx.coroutines.IO
 
 const val DATABASE_FILE_NAME = "movique.db"
 
-@Database(entities = [SavedMedia::class], version = 1, exportSchema = true)
+// Version history: 1 library only · 2 adds the recommendation engine's metadata and response cache.
+// Only ever add AutoMigrations (or hand-written ones): a destructive fallback would wipe libraries.
+@Database(
+	entities = [SavedMedia::class, MediaMetadata::class, CachedResponse::class],
+	version = 2,
+	exportSchema = true,
+	autoMigrations = [AutoMigration(from = 1, to = 2)]
+)
 @ConstructedBy(MoviqueDatabaseConstructor::class)
 abstract class MoviqueDatabase : RoomDatabase() {
 	abstract fun savedMediaDao(): SavedMediaDao
+	abstract fun mediaMetadataDao(): MediaMetadataDao
+	abstract fun responseCacheDao(): ResponseCacheDao
 }
 
 // Room's code generator writes the actual implementations for each platform.

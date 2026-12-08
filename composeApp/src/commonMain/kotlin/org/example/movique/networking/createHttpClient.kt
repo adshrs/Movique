@@ -7,10 +7,17 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logging
 import io.ktor.serialization.kotlinx.json.json
-import io.ktor.util.logging.Logger
+import io.ktor.client.plugins.logging.Logger
 import kotlinx.serialization.json.Json
 
-fun createHttpClient(engine: HttpClientEngine): HttpClient {
+/** Koin name of the platform's "is this a debug build" flag (see the platform modules). */
+const val DEBUG_BUILD = "debugBuild"
+
+/**
+ * @param logRequests one line per request and response (method, URL, status), API key masked.
+ *   Debug builds only: full body logging cost real CPU and memory on every call.
+ */
+fun createHttpClient(engine: HttpClientEngine, logRequests: Boolean): HttpClient {
 	 return HttpClient(engine) {
 		 // Without this, a stalled connection can hang a screen indefinitely.
 		 install(HttpTimeout) {
@@ -18,8 +25,13 @@ fun createHttpClient(engine: HttpClientEngine): HttpClient {
 			 requestTimeoutMillis = 30_000
 			 socketTimeoutMillis = 20_000
 		 }
-		 install(Logging) {
-			 level = LogLevel.ALL
+		 if (logRequests) {
+			 install(Logging) {
+				 level = LogLevel.INFO
+				 logger = object : Logger {
+					 override fun log(message: String) = println(message.replace(ApiKeyParam, "api_key=***"))
+				 }
+			 }
 		 }
 		 install(ContentNegotiation) {
 			 json(
@@ -32,3 +44,5 @@ fun createHttpClient(engine: HttpClientEngine): HttpClient {
 		 }
 	 }
 }
+
+private val ApiKeyParam = Regex("api_key=[^&\\s]+")
