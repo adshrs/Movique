@@ -105,6 +105,7 @@ import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerState
+import org.example.movique.ui.components.drawer.MoviqueDrawerSheet
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -149,6 +150,7 @@ import org.example.movique.ui.MediaListScreen
 import org.example.movique.ui.ProfileScreen
 import org.example.movique.ui.SearchScreen
 import org.example.movique.ui.SettingsScreen
+import org.example.movique.ui.AboutScreen
 import org.example.movique.ui.SplashScreen
 import org.koin.compose.getKoin
 import org.koin.core.context.startKoin
@@ -207,7 +209,7 @@ private fun MoviqueAppContent(
 			drawerState = drawerState,
 			gesturesEnabled = isHomeScreen, // Enable drawer gestures only on Home screen
 			drawerContent = {
-				MoviqueModalDrawerSheet(scope, drawerState, navController, currentRoute)
+				MoviqueDrawerSheet(scope, drawerState, navController, currentRoute)
 			}
 		) {
 			Box(
@@ -248,6 +250,7 @@ private fun MoviqueAppContent(
 							heroComposable<FavoritesScreen> { FavoritesScreen(navController, PaddingValues()) }
 							heroComposable<ProfileScreen> { ProfileScreen(navController, PaddingValues()) }
 							heroComposable<SettingsScreen> { SettingsScreen(navController, PaddingValues()) }
+							heroComposable<AboutScreen> { AboutScreen(navController) }
 						}
 					}
 				}
@@ -327,220 +330,6 @@ private fun MoviqueAppContent(
 					}
 				}
 			}
-		}
-	}
-}
-
-// Drawer Sheet Content
-@Composable
-private fun MoviqueModalDrawerSheet(
-	scope: CoroutineScope,
-	drawerState: DrawerState,
-	navController: NavHostController,
-	currentRoute: String?
-) {
-	// Drawer items that open the Library screen on a given tab.
-	val libraryTabRequest = koinInject<LibraryTabRequest>()
-	val openLibrary: (LibraryTab) -> Unit = { tab ->
-		libraryTabRequest.request(tab)
-		navController.navigate(FavoritesScreen) {
-			popUpTo(navController.graph.startDestinationId) { saveState = true }
-			launchSingleTop = true
-			restoreState = true
-		}
-	}
-	ModalDrawerSheet(
-		modifier = Modifier.width(IntrinsicSize.Max)
-	) {
-		Column(
-			modifier = Modifier
-				.fillMaxHeight()
-				.verticalScroll(rememberScrollState()),
-			verticalArrangement = Arrangement.spacedBy(4.dp)
-		) {
-			// Drawer Header
-			Row(
-				modifier = Modifier
-					.padding(top = 4.dp, bottom = 8.dp)
-					.padding(horizontal = 12.dp),
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(2.dp)
-			) {
-				IconButton(onClick = { scope.launch { drawerState.close() } }) {
-					Icon(
-						imageVector = Icons.Rounded.Menu,
-						contentDescription = "Menu",
-						tint = MaterialTheme.colorScheme.onSurface
-					)
-				}
-				Text(
-					text = "Movique Menu",
-					style = MaterialTheme.typography.titleLarge,
-					color = MaterialTheme.colorScheme.onSurface,
-				)
-			}
-
-			//Explore Section
-			Text(
-				text = "Explore",
-				style = MaterialTheme.typography.titleSmall,
-				color = MaterialTheme.colorScheme.primary,
-				modifier = Modifier.padding(start = 24.dp)
-			)
-			NavigationDrawerItem(
-				icon = {
-					Icon(
-						modifier = Modifier.padding(end = 8.dp).size(20.dp),
-						imageVector = Icons.Rounded.Movie,
-						contentDescription = "Browse Movies"
-					)
-				},
-				label = { Text("Browse Movies", style = MaterialTheme.typography.titleMedium) },
-				selected = false,
-				onClick = {
-					scope.launch { drawerState.close() }
-				},
-				modifier = Modifier
-					.padding(horizontal = 8.dp)
-					.padding(top = 4.dp, bottom = 2.dp)
-					.height(48.dp)
-			)
-			NavigationDrawerItem(
-				icon = {
-					Icon(
-						modifier = Modifier.padding(end = 8.dp).size(20.dp),
-						imageVector = Icons.Rounded.Visibility,
-						contentDescription = "Watched"
-					)
-				},
-				label = { Text("Watched", style = MaterialTheme.typography.titleMedium) },
-				selected = false,
-				onClick = {
-					scope.launch { drawerState.close() }
-					openLibrary(LibraryTab.WATCHED)
-				},
-				modifier = Modifier
-					.padding(horizontal = 8.dp, vertical = 2.dp)
-					.height(48.dp)
-			)
-			NavigationDrawerItem(
-				icon = {
-					Icon(
-						modifier = Modifier.padding(end = 8.dp).size(20.dp),
-						imageVector = Icons.Rounded.WatchLater,
-						contentDescription = "Watchlist"
-					)
-				},
-				label = { Text("Watchlist", style = MaterialTheme.typography.titleMedium) },
-				selected = false,
-				onClick = {
-					scope.launch { drawerState.close() }
-					openLibrary(LibraryTab.WATCHLIST)
-				},
-				modifier = Modifier
-					.padding(horizontal = 8.dp, vertical = 2.dp)
-					.height(48.dp)
-			)
-			NavigationDrawerItem(
-				icon = {
-					Icon(
-						modifier = Modifier.padding(end = 8.dp).size(20.dp),
-						imageVector = Icons.Rounded.Favorite,
-						contentDescription = "Favorites"
-					)
-				},
-				label = { Text("Favorites", style = MaterialTheme.typography.titleMedium) },
-				selected = currentRoute == FavoritesScreen::class.qualifiedName,
-				onClick = {
-					scope.launch { drawerState.close() }
-					openLibrary(LibraryTab.FAVORITES)
-				},
-				modifier = Modifier
-					.padding(horizontal = 8.dp)
-					.padding(top = 2.dp, bottom = 4.dp)
-					.height(48.dp)
-			)
-
-			// Tools Section
-			Text(
-				text = "Tools",
-				style = MaterialTheme.typography.titleSmall,
-				color = MaterialTheme.colorScheme.primary,
-				modifier = Modifier.padding(start = 24.dp, top = 8.dp)
-			)
-			NavigationDrawerItem(
-				icon = {
-					Icon(
-						modifier = Modifier.padding(end = 8.dp).size(20.dp),
-						imageVector = Icons.Rounded.Shuffle,
-						contentDescription = "Random Movie Generator"
-					)
-				},
-				label = {
-					Text(
-						"Random Movie Generator",
-						style = MaterialTheme.typography.titleMedium
-					)
-				},
-				selected = false,
-				onClick = {
-					scope.launch { drawerState.close() }
-				},
-				modifier = Modifier
-					.padding(horizontal = 8.dp, vertical = 4.dp)
-					.height(48.dp)
-			)
-
-			// Account Section
-			Text(
-				text = "Account",
-				style = MaterialTheme.typography.titleSmall,
-				color = MaterialTheme.colorScheme.primary,
-				modifier = Modifier.padding(start = 24.dp, top = 8.dp)
-			)
-			NavigationDrawerItem(
-				icon = {
-					Icon(
-						modifier = Modifier.padding(end = 8.dp).size(20.dp),
-						imageVector = Icons.Rounded.Person,
-						contentDescription = "Profile"
-					)
-				},
-				label = { Text("Profile", style = MaterialTheme.typography.titleMedium) },
-				selected = currentRoute == ProfileScreen::class.qualifiedName,
-				onClick = {
-					scope.launch { drawerState.close() }
-				},
-				modifier = Modifier
-					.padding(horizontal = 8.dp)
-					.padding(top = 4.dp, bottom = 2.dp)
-					.height(48.dp)
-			)
-			NavigationDrawerItem(
-				icon = {
-					Icon(
-						modifier = Modifier.padding(end = 8.dp).size(20.dp),
-						imageVector = Icons.Rounded.Settings,
-						contentDescription = "Settings"
-					)
-				},
-				label = { Text("Settings", style = MaterialTheme.typography.titleMedium) },
-				selected = false,
-				onClick = {
-					navController.navigate(SettingsScreen) {
-						popUpTo(navController.graph.startDestinationId) {
-							saveState = true
-						}
-						launchSingleTop = true
-						restoreState = true
-					}
-					scope.launch { drawerState.close() }
-				},
-				modifier = Modifier
-					.padding(horizontal = 8.dp)
-					.padding(top = 2.dp, bottom = 4.dp)
-					.height(48.dp)
-			)
 		}
 	}
 }

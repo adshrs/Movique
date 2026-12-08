@@ -5,6 +5,8 @@ import org.example.movique.data.local.moviqueDatabaseBuilder
 import org.example.movique.networking.TmdbClient
 import org.example.movique.networking.createHttpClient
 import org.example.movique.networking.DEBUG_BUILD
+import org.example.movique.networking.APP_VERSION
+import platform.Foundation.NSBundle
 import org.koin.core.qualifier.named
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.Platform
@@ -15,6 +17,7 @@ actual val platformModule = module {
 	single { Darwin.create() } // Provides the Darwin engine
 	@OptIn(ExperimentalNativeApi::class)
 	single(named(DEBUG_BUILD)) { Platform.isDebugBinary }
+	single(named(APP_VERSION)) { NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "" }
 	single { createHttpClient(get(), logRequests = get(named(DEBUG_BUILD))) } // Provides the HttpClient using the Darwin engine
 	single { TmdbClient(get()) }
 	single { moviqueDatabaseBuilder() }

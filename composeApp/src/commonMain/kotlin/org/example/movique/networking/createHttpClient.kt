@@ -13,6 +13,9 @@ import kotlinx.serialization.json.Json
 /** Koin name of the platform's "is this a debug build" flag (see the platform modules). */
 const val DEBUG_BUILD = "debugBuild"
 
+/** Koin name of the app's version name, e.g. "1.0" (see the platform modules). */
+const val APP_VERSION = "appVersion"
+
 /**
  * @param logRequests one line per request and response (method, URL, status), API key masked.
  *   Debug builds only: full body logging cost real CPU and memory on every call.

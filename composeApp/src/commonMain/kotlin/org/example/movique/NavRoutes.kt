@@ -35,3 +35,5 @@ object ProfileScreen
 
 @Serializable
 object SettingsScreen
+@Serializable
+object AboutScreen
