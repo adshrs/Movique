@@ -28,6 +28,15 @@ class HomeViewModel(
 
 	init {
 		loadMode(HomeMode.HOME)
+		// The personal row appears as soon as the engine has something, and comes back after a
+		// failure, without waiting for Home to be reopened. A row already showing cards is left
+		// alone (no reshuffle under the user's finger); it refreshes when Home is next shown.
+		viewModelScope.launch {
+			feedRepository.recommendationUpdates.collect {
+				val shown = (_feeds.value[MediaFeed.RECOMMENDED] as? Result.Success)?.data?.items
+				if (shown.isNullOrEmpty() && MediaFeed.RECOMMENDED !in inFlight) load(MediaFeed.RECOMMENDED)
+			}
+		}
 	}
 
 	fun setMode(mode: HomeMode) {

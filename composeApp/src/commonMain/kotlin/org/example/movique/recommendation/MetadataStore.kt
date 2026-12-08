@@ -3,7 +3,9 @@ package org.example.movique.recommendation
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import org.example.movique.data.local.CachedResponse
 import org.example.movique.data.local.MediaKey
+import org.example.movique.data.local.ResponseCacheDao
 import org.example.movique.data.local.MediaMetadata
 import org.example.movique.data.local.MediaMetadataDao
 import org.example.movique.data.local.SavedMedia
@@ -22,6 +24,7 @@ import kotlin.time.Duration.Companion.days
 class MetadataStore(
 	private val tmdb: BackgroundTmdb,
 	private val dao: MediaMetadataDao,
+	private val cache: ResponseCacheDao,
 	private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() }
 ) {
 	suspend fun getAll(): List<MediaMetadata> = dao.getAll()
@@ -32,8 +35,10 @@ class MetadataStore(
 	 */
 	suspend fun backfill(library: List<SavedMedia>): BackfillResult {
 		val fresh = dao.freshKeys(freshSince = now() - RefreshAfter.inWholeMilliseconds).toHashSet()
+		// Titles TMDB couldn't return lately (removed, broken): not worth a request every run.
+		val failedLately = cache.keysWithPrefix(FailedPrefix, since = now() - RetryFailedAfter.inWholeMilliseconds).toHashSet()
 		val missing = library
-			.filter { MediaKey(it.id, it.mediaType) !in fresh }
+			.filter { MediaKey(it.id, it.mediaType) !in fresh && failedKey(it.mediaType, it.id) !in failedLately }
 			.sortedWith(compareByDescending<SavedMedia> { it.signalStrength() }.thenByDescending { it.updatedAt })
 		if (missing.isEmpty()) return BackfillResult(fetched = 0, remaining = 0, stoppedBy = null)
 
@@ -49,6 +54,11 @@ class MetadataStore(
 			}
 			if (rows.isNotEmpty()) dao.upsertAll(rows)
 			fetched += rows.size
+			results.forEach { (media, result) ->
+				if (result is Result.Error && result.error in TitleProblems) {
+					cache.upsert(CachedResponse(failedKey(media.mediaType, media.id), body = "", fetchedAt = now()))
+				}
+			}
 
 			val fatal = results.firstNotNullOfOrNull { (_, result) -> (result as? Result.Error)?.error?.takeIf { it in Fatal } }
 			if (fatal != null) return BackfillResult(fetched, remaining = missing.size - fetched, stoppedBy = fatal)
@@ -64,6 +74,11 @@ class MetadataStore(
 		/** Ratings, popularity and keywords drift; refetch rows older than this. */
 		val RefreshAfter = 60.days
 		val Fatal = setOf(NetworkError.NO_INTERNET, NetworkError.UNAUTHORIZED)
+		/** Errors about the title itself (gone from TMDB, unreadable), not the connection. */
+		val TitleProblems = setOf(NetworkError.UNKNOWN, NetworkError.SERIALIZATION)
+		val RetryFailedAfter = 7.days
+		const val FailedPrefix = "metafail:"
+		fun failedKey(mediaType: String, id: Int) = "$FailedPrefix$mediaType:$id"
 	}
 }
 

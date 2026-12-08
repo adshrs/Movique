@@ -1,0 +1,56 @@
+package org.example.movique.recommendation
+
+import kotlinx.serialization.Serializable
+import org.example.movique.data.local.MediaSummary
+
+/**
+ * A finished set of personal rows, saved in the database so Home shows it instantly (and
+ * offline) on the next launch. Rebuilt in the background; the old one stays until the new is ready.
+ */
+@Serializable
+data class FeedSnapshot(
+	val builtAt: Long,
+	/** Library state it was built from; a different library means it's due a rebuild. */
+	val signature: String,
+	val rows: List<FeedRow>,
+	/** False when some sources failed (offline, TMDB down): rebuilt at the next chance. */
+	val complete: Boolean
+) {
+	fun row(id: String): FeedRow? = rows.firstOrNull { it.id == id }
+}
+
+@Serializable
+data class FeedRow(val id: String, val title: String, val items: List<FeedItem>)
+
+@Serializable
+data class FeedItem(
+	val id: Int,
+	val mediaType: String,
+	val title: String,
+	val posterPath: String?,
+	val backdropPath: String?,
+	val overview: String?,
+	val releaseDate: String?,
+	val voteAverage: Double?,
+	/** Why it's here ("Because you liked Iron Man"); for the debug sheet and future labels. */
+	val reason: String?
+) {
+	fun toSummary() = MediaSummary(id, mediaType, title, posterPath, backdropPath, overview, releaseDate, voteAverage)
+}
+
+internal fun Ranked.toItem() = FeedItem(
+	id = candidate.id,
+	mediaType = candidate.mediaType,
+	title = candidate.title,
+	posterPath = candidate.posterPath,
+	backdropPath = candidate.backdropPath,
+	overview = candidate.overview,
+	releaseDate = candidate.releaseDate,
+	voteAverage = candidate.voteAverage,
+	reason = reason
+)
+
+/** Row ids, also used by Home and "View more". */
+object FeedRows {
+	const val TopPicks = "top_picks"
+}

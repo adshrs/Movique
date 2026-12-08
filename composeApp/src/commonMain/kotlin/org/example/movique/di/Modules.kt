@@ -6,10 +6,10 @@ import org.example.movique.data.local.MoviqueDatabase
 import org.example.movique.data.local.buildMoviqueDatabase
 import org.example.movique.data.repository.TmdbRepository
 import org.example.movique.data.repository.UserLibraryRepository
-import org.example.movique.data.repository.RecommendationRepository
 import org.example.movique.data.repository.FeedRepository
 import org.example.movique.recommendation.BackgroundTmdb
 import org.example.movique.recommendation.MetadataStore
+import org.example.movique.recommendation.CandidateSource
 import org.example.movique.recommendation.RecommendationEngine
 import org.example.movique.networking.TmdbClient
 import org.example.movique.networking.createHttpClient
@@ -51,13 +51,13 @@ val sharedModule = module {
 	// Provide Repositories
 	single { TmdbRepository(get()) }
 	single { UserLibraryRepository(get()) }
-	single { RecommendationRepository(get(), get()) }
 	single { FeedRepository(get(), get()) }
 
 	// Recommendation engine (background, see RecommendationEngine)
 	single { BackgroundTmdb(get()) }
-	single { MetadataStore(get(), get()) }
-	single { RecommendationEngine(get(), get()) }
+	single { MetadataStore(get(), get(), get()) }
+	single { CandidateSource(get(), get()) }
+	single { RecommendationEngine(get(), get(), get(), get()) }
 
 	// Provide ViewModels
 	viewModelOf(::HomeViewModel)

@@ -26,6 +26,10 @@ interface ResponseCacheDao {
 	@Query("SELECT * FROM response_cache WHERE `key` = :key")
 	suspend fun get(key: String): CachedResponse?
 
+	/** Keys starting with [prefix] stored at or after [since]. */
+	@Query("SELECT `key` FROM response_cache WHERE `key` LIKE :prefix || '%' AND fetchedAt >= :since")
+	suspend fun keysWithPrefix(prefix: String, since: Long): List<String>
+
 	/** Housekeeping: drops entries nothing will read again. */
 	@Query("DELETE FROM response_cache WHERE fetchedAt < :before")
 	suspend fun deleteOlderThan(before: Long)

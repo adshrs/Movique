@@ -2,44 +2,301 @@ package org.example.movique.recommendation
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import org.example.movique.data.local.CachedResponse
+import org.example.movique.data.local.MediaKey
+import org.example.movique.data.local.MediaType
+import org.example.movique.data.local.ResponseCacheDao
+import org.example.movique.data.local.SavedMedia
 import org.example.movique.data.repository.UserLibraryRepository
+import org.example.movique.util.Result
+import kotlin.random.Random
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+
+/** What Home can show for the personal rows right now. */
+sealed interface FeedState {
+	/** Nothing saved yet and the first build hasn't finished. */
+	data object Loading : FeedState
+	data class Ready(val snapshot: FeedSnapshot) : FeedState
+	/** The first build failed (e.g. offline on first launch); retried at the next chance. */
+	data object Unavailable : FeedState
+}
 
 /**
- * Runs the recommendation engine's background work while the app is in the foreground:
- * started by the app's lifecycle (see MoviqueApp), cancelled the moment it goes to the background,
- * so it never runs while the app is closed.
+ * The recommendation engine. While the app is in the foreground it keeps library metadata filled
+ * in and rebuilds the personal feed when it's due: no feed yet, the library changed, or the feed
+ * is a few hours old. A build:
  *
- * All of it runs on [Dispatchers.Default] (the database on its own IO threads), never on the main
- * thread, and only after the first screen has had time to draw.
+ * 1. weighs every library title (Signals) and builds the taste profile (TasteProfile);
+ * 2. gathers candidates: TMDB recommendations for a weighted sample of library titles (cached per
+ *    title, so a big library contributes over a few sessions), Discover queries built from the
+ *    profile, and popular titles for exploration (CandidateSource);
+ * 3. ranks them with variety and exploration (Ranker) and saves the result (FeedSnapshot).
+ *
+ * Everything runs on [Dispatchers.Default], cancels cleanly when the app goes to the background
+ * or the library changes mid-build, and never replaces a good feed with a failed one.
  */
-class RecommendationEngine(
+class RecommendationEngine internal constructor(
 	private val library: UserLibraryRepository,
-	private val metadata: MetadataStore
+	private val metadata: MetadataStore,
+	private val candidates: CandidateSource,
+	private val cache: ResponseCacheDao,
+	private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() }
 ) {
+	private val json = Json { ignoreUnknownKeys = true }
+	private val _state = MutableStateFlow<FeedState>(FeedState.Loading)
+	val state: StateFlow<FeedState> = _state.asStateFlow()
+
+	private val loadLock = Mutex()
+	private var loaded = false
+
+	/** The current feed, waiting for the first build if there's none yet. Null if it failed. */
+	suspend fun awaitFeed(): FeedSnapshot? {
+		loadSaved()
+		return when (val s = _state.first { it != FeedState.Loading }) {
+			is FeedState.Ready -> s.snapshot
+			else -> null
+		}
+	}
+
 	@OptIn(FlowPreview::class)
 	suspend fun runWhileForeground() = withContext(Dispatchers.Default) {
+		loadSaved()
 		delay(StartDelayMs)
+		cache.deleteOlderThan(now() - CacheKeepFor.inWholeMilliseconds)
 		library.observeAll()
 			.debounce(LibraryQuietMs) // a burst of taps becomes one run
 			.collectLatest { saved ->
-				// A newer library state cancels this run; finished batches are already saved.
-				val result = EngineLog.timed("metadata backfill (${saved.size} titles in library)") {
-					metadata.backfill(saved)
+				// A newer library state cancels this run; finished work is already saved.
+				val signature = signatureOf(saved)
+				var snapshot = (_state.value as? FeedState.Ready)?.snapshot
+				if (snapshot == null) snapshot = rebuild(saved, signature, fullRefresh = true) // first feed: don't wait for metadata
+
+				val backfill = EngineLog.timed("metadata backfill (${saved.size} titles)") { metadata.backfill(saved) }
+				if (backfill.fetched > 0 || backfill.stoppedBy != null) {
+					EngineLog.log("metadata: fetched ${backfill.fetched}, missing ${backfill.remaining}" + (backfill.stoppedBy?.let { ", stopped: $it" } ?: ""))
 				}
-				EngineLog.log(
-					"metadata: fetched ${result.fetched}, still missing ${result.remaining}" +
-						(result.stoppedBy?.let { ", stopped by $it" } ?: "")
-				)
+
+				val age = snapshot?.let { now() - it.builtAt }
+				val due = when {
+					snapshot == null -> true
+					snapshot.signature != signature -> true
+					age!! > RebuildAfter.inWholeMilliseconds -> true
+					!snapshot.complete && age > RetryIncompleteAfter.inWholeMilliseconds -> true
+					backfill.fetched >= maxOf(5, saved.size / 10) -> true // the profile learned a lot more
+					else -> false
+				}
+				if (due) rebuild(saved, signature, fullRefresh = snapshot == null || age!! > RebuildAfter.inWholeMilliseconds)
 			}
 	}
 
+	private suspend fun loadSaved() = loadLock.withLock {
+		if (loaded) return@withLock
+		loaded = true
+		val saved = cache.get(FeedKey)?.let { runCatching { json.decodeFromString(FeedSnapshot.serializer(), it.body) }.getOrNull() }
+		if (saved != null && _state.value == FeedState.Loading) _state.value = FeedState.Ready(saved)
+	}
+
+	/** Builds and publishes a new feed; keeps the old one if this build found nothing to show. */
+	private suspend fun rebuild(saved: List<SavedMedia>, signature: String, fullRefresh: Boolean): FeedSnapshot? {
+		val snapshot = EngineLog.timed("feed build (${if (fullRefresh) "full" else "update"})") { build(saved, signature, fullRefresh) }
+		if (snapshot == null) {
+			if (_state.value == FeedState.Loading) _state.value = FeedState.Unavailable
+			return (_state.value as? FeedState.Ready)?.snapshot
+		}
+		cache.upsert(CachedResponse(FeedKey, json.encodeToString(FeedSnapshot.serializer(), snapshot), snapshot.builtAt))
+		_state.value = FeedState.Ready(snapshot)
+		return snapshot
+	}
+
+	private suspend fun build(saved: List<SavedMedia>, signature: String, fullRefresh: Boolean): FeedSnapshot? = coroutineScope {
+		val nowMs = now()
+		val titles = Signals.weigh(saved, nowMs)
+		val positives = titles.filter { it.weight > 0 }
+		if (positives.isEmpty()) {
+			// Nothing to go on yet: no personal rows (Home shows its general rows).
+			return@coroutineScope FeedSnapshot(nowMs, signature, rows = emptyList(), complete = true)
+		}
+		val meta = metadata.getAll().associateBy { MediaKey(it.id, it.mediaType) }
+		val profile = TasteProfile.build(titles, meta)
+
+		// 1. Seeds: the latest strong titles always, then a weighted random draw over the whole library.
+		//    Cached recommendations cost nothing, so every seed with fresh ones joins; only a few new
+		//    ones are fetched per build.
+		val latest = positives.sortedByDescending { it.media.updatedAt }.take(AlwaysSeedLatest)
+		val order = (latest + Signals.sample(positives, positives.size)).distinctBy { it.key }
+		val seedLists = ArrayList<SourcedList>()
+		val toFetch = ArrayList<WeightedTitle>()
+		val networkBudget = if (fullRefresh) FullRefreshFetches else UpdateFetches
+		// One query for which seeds have fresh cached recommendations, not one per library title.
+		val cachedSeeds = cache.keysWithPrefix(SeedPrefix, since = nowMs - SeedTtl.inWholeMilliseconds).toHashSet()
+		for (seed in order) {
+			if (seedLists.size + toFetch.size >= MaxSeeds) break
+			val cached = if (seedKey(seed) in cachedSeeds) candidates.cached(seedKey(seed), SeedTtl) else null
+			when {
+				cached != null -> seedLists += SourcedList(Origin.Seed(seed), cached)
+				toFetch.size < networkBudget -> toFetch += seed
+			}
+		}
+
+		val fetches = toFetch.map { seed ->
+			async {
+				candidates.get(seedKey(seed), SeedTtl, "${seed.media.mediaType}/${seed.media.id}/recommendations", mediaType = null)
+					.let { r -> (r as? Result.Success)?.let { SourcedList(Origin.Seed(seed), it.data) } }
+			}
+		} + tasteQueries(profile).map { q ->
+			async {
+				candidates.get(q.cacheKey, TasteTtl, q.path, q.mediaType, q.params)
+					.let { r -> (r as? Result.Success)?.let { SourcedList(Origin.Taste(q.strength, q.label), it.data) } }
+			}
+		} + exploreQueries(profile, nowMs).map { q ->
+			async {
+				candidates.get(q.cacheKey, q.ttl, q.path, q.mediaType, q.params)
+					.let { r -> (r as? Result.Success)?.let { SourcedList(Origin.Explore, it.data) } }
+			}
+		}
+		val fetched = fetches.awaitAll()
+		val failures = fetched.count { it == null }
+		val lists = seedLists + fetched.filterNotNull()
+		if (lists.none { it.items.isNotEmpty() }) return@coroutineScope null // offline with nothing cached
+
+		val exclude = saved.mapTo(HashSet()) { MediaKey(it.id, it.mediaType) }
+		val ranked = EngineLog.timed("ranking ${lists.sumOf { it.items.size }} candidates from ${lists.size} lists") {
+			Ranker.rank(lists, profile, exclude, DateMarks(Instant.fromEpochMilliseconds(nowMs)), limit = FeedSize)
+		}
+		EngineLog.log("feed: ${ranked.size} picks, ${seedLists.size} cached + ${toFetch.size} fetched seeds, profile from ${profile.learnedFrom} titles, $failures failed requests")
+		FeedSnapshot(
+			builtAt = nowMs,
+			signature = signature,
+			rows = listOf(FeedRow(FeedRows.TopPicks, "Top Picks For You", ranked.map { it.toItem() })),
+			complete = failures == 0
+		)
+	}
+
+	private data class Query(
+		val path: String,
+		/** Null when each result says its own kind (trending). */
+		val mediaType: String?,
+		val params: Map<String, String>,
+		val strength: Double,
+		val label: String,
+		val ttl: Duration = TasteTtl
+	) {
+		val cacheKey = "list:$path?" + params.entries.sortedBy { it.key }.joinToString("&") { "${it.key}=${it.value}" }
+	}
+
+	/** Discover queries for the user's strongest genres, keywords and language, per kind they watch. */
+	private fun tasteQueries(profile: TasteProfile): List<Query> {
+		if (profile.learnedFrom == 0) return emptyList()
+		val kinds = profile.mediaTypes.filter { it.value >= 0.25 }.keys.ifEmpty { setOf(MediaType.MOVIE) }
+		val topGenres = profile.topGenres(3)
+		val topKeywords = profile.topKeywords(5)
+		val language = profile.topLanguages(1).firstOrNull()?.takeIf { it.first != "en" && it.second >= 0.5 }
+
+		return kinds.flatMap { kind ->
+			val votes = if (kind == MediaType.TV) 50 else 100
+			val genreIds = topGenres.mapNotNull { (id, score) -> Genres.forDiscover(id, kind)?.let { it to score } }.distinctBy { it.first }
+			buildList {
+				if (genreIds.size >= 2) {
+					val (a, b) = genreIds[0] to genreIds[1]
+					add(Query(
+						"discover/$kind", kind,
+						mapOf("with_genres" to "${a.first},${b.first}", "sort_by" to "popularity.desc", "vote_count.gte" to "$votes"),
+						strength = (a.second + b.second) / 2, label = "Matches your love of ${nameOf(a.first)} & ${nameOf(b.first)}"
+					))
+				}
+				genreIds.firstOrNull()?.let { (id, score) ->
+					add(Query(
+						"discover/$kind", kind,
+						mapOf("with_genres" to "$id", "sort_by" to "vote_average.desc", "vote_count.gte" to "${votes * 5}"),
+						strength = score * 0.8, label = "Acclaimed ${nameOf(id)}"
+					))
+				}
+				if (topKeywords.size >= 2) {
+					add(Query(
+						"discover/$kind", kind,
+						mapOf("with_keywords" to topKeywords.joinToString("|") { "${it.first}" }, "sort_by" to "popularity.desc", "vote_count.gte" to "${votes / 2}"),
+						strength = topKeywords.map { it.second }.average() * 0.8, label = "Matches your taste"
+					))
+				}
+				if (language != null && genreIds.isNotEmpty()) {
+					add(Query(
+						"discover/$kind", kind,
+						mapOf("with_original_language" to language.first, "with_genres" to "${genreIds[0].first}", "sort_by" to "popularity.desc", "vote_count.gte" to "${votes / 2}"),
+						strength = language.second * 0.7, label = "Matches your taste"
+					))
+				}
+			}
+		}
+	}
+
+	/** Trending this week, plus acclaimed titles in a genre the user doesn't usually watch (changes daily). */
+	private fun exploreQueries(profile: TasteProfile, nowMs: Long): List<Query> {
+		val usual = profile.topGenres(5).map { it.first }.toSet()
+		val disliked = profile.genres.filter { it.value < 0 }.keys
+		val options = (Genres.all - usual - disliked).filter { Genres.forDiscover(it, MediaType.MOVIE) != null }.sorted()
+		val day = nowMs / 1.days.inWholeMilliseconds
+		val different = options.takeIf { it.isNotEmpty() }?.let { it[Random(day).nextInt(it.size)] }
+		return buildList {
+			add(Query("trending/all/week", null, emptyMap(), 0.0, "Popular right now", ttl = 12.hours))
+			if (different != null) add(Query(
+				"discover/movie", MediaType.MOVIE,
+				mapOf("with_genres" to "$different", "sort_by" to "vote_average.desc", "vote_count.gte" to "1000"),
+				0.0, "Something different", ttl = 7.days
+			))
+		}
+	}
+
+	private fun nameOf(genreId: Int) = Genres.names[genreId] ?: "these"
+
+	private fun seedKey(seed: WeightedTitle) = "$SeedPrefix${seed.media.mediaType}:${seed.media.id}"
+
+	/** Changes whenever any library title's flags or rating change. Cheap: one pass, no allocation per field. */
+	private fun signatureOf(saved: List<SavedMedia>): String {
+		var hash = 17L
+		saved.sortedWith(compareBy({ it.mediaType }, { it.id })).forEach {
+			hash = hash * 31 + it.id
+			hash = hash * 31 + it.mediaType.hashCode()
+			hash = hash * 31 + (if (it.isFavorite) 1 else 0) + (if (it.isWatched) 2 else 0) + (if (it.isWatchlist) 4 else 0)
+			hash = hash * 31 + (it.userRating?.times(2)?.toInt() ?: -1)
+		}
+		return "${saved.size}:$hash"
+	}
+
 	private companion object {
+		const val FeedKey = "engine:feed"
+		const val SeedPrefix = "recs:"
 		/** Lets the first screen and its images load before the engine asks for anything. */
 		const val StartDelayMs = 2_000L
 		const val LibraryQuietMs = 1_500L
+		const val FeedSize = 60
+		const val MaxSeeds = 40
+		const val AlwaysSeedLatest = 3
+		/** New seed fetches per build: more on a scheduled refresh, few after a library change. */
+		const val FullRefreshFetches = 8
+		const val UpdateFetches = 3
+		val SeedTtl = 14.days
+		val TasteTtl = 3.days
+		val RebuildAfter = 6.hours
+		val RetryIncompleteAfter = 5.minutes
+		val CacheKeepFor = 30.days
 	}
 }
