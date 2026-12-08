@@ -173,6 +173,7 @@ fun SimilarMediaSection(
 						},
 						onAddActionClick = { },
 						onDetailActionClick = {
+							activeCardId = null // closed when we come back, as on Home
 							navController.navigate(
 								MediaDetailsScreen(
 									mediaId = item.id ?: 0,

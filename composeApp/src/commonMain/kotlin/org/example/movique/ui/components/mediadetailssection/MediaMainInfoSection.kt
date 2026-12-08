@@ -429,7 +429,9 @@ fun MediaMainInfoSection(
 			}
 
 			var isOverviewOverflowing by remember { mutableStateOf(false) }
-			var wasOverviewOverflowing by remember { mutableStateOf(false) }
+			// Saved: on coming back the "Read more" row must be there from the first frame, or the page is
+			// briefly shorter and its scroll position gets cut back.
+			var wasOverviewOverflowing by rememberSaveable { mutableStateOf(false) }
 			var isOverviewExpanded by rememberSaveable { mutableStateOf(false) }
 
 			if (!tagline.isNullOrBlank()) {

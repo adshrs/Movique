@@ -105,9 +105,13 @@ fun HomeScreen(
 	val topBarState = rememberTopAppBarState()
 	val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(topBarState)
 
+	// Home came into view: swap in newer personal rows, unless we're back from a title or list
+	// opened from Home. Then Home stays exactly as it was left, so the poster can fly back into
+	// its card and nothing changes under the user.
+	var openedFromHere by rememberSaveable { mutableStateOf(false) }
 	LaunchedEffect(Unit) {
 		activeCardId = null
-		homeViewModel.refreshRecommendations()
+		if (openedFromHere) openedFromHere = false else homeViewModel.refreshRecommendations()
 	}
 
 	Box(modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
@@ -142,12 +146,16 @@ fun HomeScreen(
 							activeCardId = activeCardId,
 							onCardClick = { clicked -> activeCardId = if (activeCardId == clicked) null else clicked },
 							onRetry = { homeViewModel.load(feed) },
-							onViewMore = { navController.navigate(MediaListScreen(feed.id)) },
+							onViewMore = {
+								openedFromHere = true
+								navController.navigate(MediaListScreen(feed.id))
+							},
 							onLongPress = if (debugBuild && feed.isPersonal) { item -> whyFor = feed to item } else null,
 							onSeen = if (feed.isPersonal) {
 								{ seen -> tracker.seen(seen.map { Triple(it.id, it.mediaType, it.title) }) }
 							} else null,
 							onOpen = { item ->
+								openedFromHere = true
 								navController.navigate(
 									MediaDetailsScreen(
 										mediaId = item.id,

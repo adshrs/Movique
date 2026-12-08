@@ -1,6 +1,7 @@
 package org.example.movique.ui.components.home
 
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.delay
@@ -125,9 +126,10 @@ fun HomeSection(
 			is Result.Error -> SectionErrorRow(error = state.error, onRetry = onRetry)
 			is Result.Success -> {
 				val items = state.data.items.take(MaxRowItems)
-				// A new list (refresh) starts from its first card. Without this the row would scroll to
-				// follow whichever card was first before, which looks like the row sliding by itself.
-				val rowState = remember(items) { LazyListState() }
+				// Saved, so coming back from a details page finds the row where it was and the poster
+				// can fly back into its card. A new list (refresh) starts from its first card: without
+				// that the row would follow whichever card was first before, sliding by itself.
+				val rowState = rememberSaveable(items, saver = LazyListState.Saver) { LazyListState() }
 				if (onSeen != null) {
 					LaunchedEffect(rowState) {
 						// Read from layout info outside composition: no recomposition while scrolling.

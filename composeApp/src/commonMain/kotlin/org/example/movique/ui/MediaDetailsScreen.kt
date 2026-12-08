@@ -205,10 +205,15 @@ fun MediaDetailsScreen(
 	// similar titles mid-flight froze a frame for ~100 ms. The details are shown once they are loaded
 	// AND the animation has landed, then cascade in (revealStep, draw phase only).
 	val navScope = LocalNavAnimatedVisibilityScope.current
-	var landed by remember(mediaId, mediaType) { mutableStateOf(navScope == null) }
+	val detailsLoaded = if (mediaType == "tv") loadedTvSeries != null else loadedMovie != null
+	// Back on this page (from a title opened from it): its details are still loaded, so it comes
+	// back fully built at once, scrolled where it was. Built in stages it would look like a
+	// reload, lose its scroll position, and the card the poster flies back into wouldn't exist yet.
+	val returning = remember(mediaId, mediaType) { detailsLoaded }
+	var landed by remember(mediaId, mediaType) { mutableStateOf(navScope == null || returning) }
 	LaunchedEffect(navScope) {
 		// Watched outside composition, so the animation starting/stopping doesn't rebuild the page.
-		if (navScope != null) {
+		if (navScope != null && !landed) {
 			// The page's own fade ends before the poster lands; wait for both.
 			val start = TimeSource.Monotonic.markNow()
 			snapshotFlow { navScope.transition.isRunning }.first { !it }
@@ -217,15 +222,15 @@ fun MediaDetailsScreen(
 			landed = true
 		}
 	}
-	val detailsLoaded = if (mediaType == "tv") loadedTvSeries != null else loadedMovie != null
 	val isPreview = !(detailsLoaded && landed)
 	// Build the page in stages, one per frame, instead of all at once (which froze one frame for
 	// ~130 ms): 1 = header text, 2 = cast/crew tabs, 3 = similar titles, 4 = start the reveal.
-	var buildStage by remember(mediaId, mediaType) { mutableIntStateOf(0) }
+	var buildStage by remember(mediaId, mediaType) { mutableIntStateOf(if (returning) 4 else 0) }
 	// Tint fade of the page background: 0 = theme colour, 1 = the movie's tint (see pageBackground).
 	val tintFraction = remember(mediaId, mediaType) { Animatable(0f) }
 	LaunchedEffect(isPreview) {
 		if (isPreview) { buildStage = 0; return@LaunchedEffect }
+		if (buildStage >= 4) return@LaunchedEffect // came back already built
 		for (stage in 1..3) {
 			withFrameNanos { }
 			buildStage = stage
@@ -331,7 +336,7 @@ fun MediaDetailsScreen(
 	// rebuilds the page. The other tinted colours (cards etc.) switch once, when the fade starts:
 	// usually before the content is built, so the content simply appears in the movie's colours.
 	var fadingHue by remember(mediaId, mediaType) { mutableStateOf<Float?>(null) }
-	var settledHue by remember(mediaId, mediaType) { mutableStateOf<Float?>(null) }
+	var settledHue by remember(mediaId, mediaType) { mutableStateOf(if (returning) posterHue else null) } // back: no fade again
 	var fadeFrom by remember(mediaId, mediaType) { mutableStateOf(baseScheme.background) }
 	val settledScheme = settledHue?.let { baseScheme.tintedWith(it, isDarkTheme) } ?: baseScheme
 	val fadeTo = fadingHue?.let { baseScheme.tintedWith(it, isDarkTheme).background }
