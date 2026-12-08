@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.example.movique.recommendation.FeedItem
+import org.example.movique.recommendation.FeedSnapshot
 import org.example.movique.recommendation.FeedState
 import org.example.movique.recommendation.RecommendationEngine
 import org.example.movique.util.NetworkError
@@ -15,8 +17,8 @@ class FeedRepository(
 	private val tmdb: TmdbRepository,
 	private val engine: RecommendationEngine
 ) {
-	/** builtAt of the personal feed last handed out per row, to tell when a newer one is ready. */
-	private val delivered = HashMap<MediaFeed, Long>()
+	/** The personal feed last handed out per row: to tell when a newer one is ready, and for "Why this?". */
+	private val delivered = HashMap<MediaFeed, FeedSnapshot>()
 
 	private val rebuildLock = Mutex()
 	private var rebuildsDone = 0
@@ -27,7 +29,7 @@ class FeedRepository(
 		val snapshot = engine.awaitFeed()
 			// Only the main row shows the error (with Retry); the others just stay hidden.
 			?: return if (feed == MediaFeed.RECOMMENDED) Result.Error(NetworkError.NO_INTERNET) else Result.Success(FeedPage(emptyList(), 1))
-		delivered[feed] = snapshot.builtAt
+		delivered[feed] = snapshot
 		val row = snapshot.row(rowId)
 		return Result.Success(FeedPage(row?.items.orEmpty().map { it.toSummary() }, 1, row?.title, row?.screenTitle))
 	}
@@ -55,8 +57,12 @@ class FeedRepository(
 	fun isStale(feed: MediaFeed): Boolean {
 		if (!feed.isPersonal) return false
 		val ready = engine.state.value as? FeedState.Ready ?: return false
-		return ready.snapshot.builtAt != delivered[feed]
+		return ready.snapshot.builtAt != delivered[feed]?.builtAt
 	}
+
+	/** The engine's notes on a card in a personal row, from the build that row is showing. */
+	fun why(feed: MediaFeed, id: Int, mediaType: String): FeedItem? =
+		feed.personalRow?.let { delivered[feed]?.row(it) }?.items?.firstOrNull { it.id == id && it.mediaType == mediaType }
 
 	/** Emits whenever the engine's feed state changes (first build done, failed, rebuilt). */
 	val recommendationUpdates: Flow<FeedState> = engine.state.map { it }.distinctUntilChanged()

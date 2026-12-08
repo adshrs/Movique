@@ -74,7 +74,9 @@ fun HomeSection(
 	onOpen: (MediaSummary) -> Unit,
 	modifier: Modifier = Modifier,
 	/** Cards that stayed fully on screen for a moment; null = this row isn't tracked. */
-	onSeen: ((List<MediaSummary>) -> Unit)? = null
+	onSeen: ((List<MediaSummary>) -> Unit)? = null,
+	/** Long-press on a card; null = none. */
+	onLongPress: ((MediaSummary) -> Unit)? = null
 ) {
 	Column(
 		modifier = modifier.fillMaxWidth().padding(bottom = 28.dp),
@@ -159,7 +161,8 @@ fun HomeSection(
 							heroKey = heroKey,
 							quickActionMedia = item,
 							onCardClick = onCardClick,
-							onDetailActionClick = { onOpen(item) }
+							onDetailActionClick = { onOpen(item) },
+							onLongPress = onLongPress?.let { { it(item) } }
 						)
 					}
 				}

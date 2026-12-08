@@ -38,6 +38,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,7 +100,9 @@ fun MediaCard(
 	heroKey: String? = null,
 	onCardClick: (Int?) -> Unit = {},
 	onAddActionClick: () -> Unit = {},
-	onDetailActionClick: () -> Unit = {}
+	onDetailActionClick: () -> Unit = {},
+	/** Long-press; null = none (debug builds use it for "Why this?" on personal rows). */
+	onLongPress: (() -> Unit)? = null
 ) {
 	// Where this card is on screen, so the quick-actions popup can lift it in place.
 	var boundsInWindow by remember { mutableStateOf(Rect.Zero) }
@@ -153,16 +156,18 @@ fun MediaCard(
 			modifier = if (fixedWidth)
 				Modifier
 					.width(120.dp)
-					.clickable(
+					.combinedClickable(
 						indication = null,
 						interactionSource = null,
+						onLongClick = onLongPress,
 						onClick = onTap
 					)
 			else
 				Modifier
-					.clickable(
+					.combinedClickable(
 						indication = null,
 						interactionSource = null,
+						onLongClick = onLongPress,
 						onClick = onTap
 					),
 			colors = CardDefaults.cardColors(
@@ -259,9 +264,10 @@ fun MediaCard(
 					shape = RoundedCornerShape(12.dp)
 				)
 				.clip(RoundedCornerShape(12.dp))
-				.clickable(
+				.combinedClickable(
 					indication = null,
 					interactionSource = null,
+					onLongClick = onLongPress,
 					onClick = onTap
 				)
 				.animateContentSize()

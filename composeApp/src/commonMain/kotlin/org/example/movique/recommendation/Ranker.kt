@@ -26,7 +26,12 @@ internal data class Ranked(
 	val score: Double,
 	/** Short "why", e.g. "Because you liked Iron Man". */
 	val reason: String?,
-	val isExploration: Boolean
+	val isExploration: Boolean,
+	/** What the score is made of, weighted, for the debug "Why this?" sheet. */
+	val parts: List<Pair<String, Double>> = emptyList(),
+	/** The lists that suggested it (first few) and how many there were. */
+	val sources: List<String> = emptyList(),
+	val sourceCount: Int = 0
 )
 
 /**
@@ -40,6 +45,17 @@ internal object Ranker {
 	private const val MaxGenreShare = 0.35
 	private const val ExploreEvery = 8
 	private const val ExploreOffset = 5 // first exploration pick in slot 6, never the first cards
+	private const val MaxSourcesKept = 6
+
+	private fun sourceLabel(origin: Origin): String = when (origin) {
+		is Origin.Seed -> when {
+			origin.seed.liked -> "Liked: ${origin.seed.title}"
+			origin.seed.fromLibrary -> "In your library: ${origin.seed.title}"
+			else -> "Looked at: ${origin.seed.title}"
+		}
+		is Origin.Taste -> "Taste list: ${origin.label}"
+		is Origin.Explore -> if (origin.differentGenre != null) "Something different" else "Trending"
+	}
 
 	fun rank(
 		lists: List<SourcedList>,
@@ -69,20 +85,26 @@ internal object Ranker {
 			if (a.collab == 0.0 && a.taste == 0.0) {
 				// Exploration only: don't push genres the user rates low.
 				if (genreFit < -0.3) continue
-				val score = 0.55 * quality + 0.30 * popularity + 0.15 * genreFit - penalty
-				explore += Ranked(c, score, "Popular right now", isExploration = true)
+				val parts = listOf(
+					"Rating" to 0.55 * quality, "Popularity" to 0.30 * popularity,
+					"Genre fit" to 0.15 * genreFit, "Seen before" to -penalty
+				)
+				explore += Ranked(c, parts.sumOf { it.second }, "Popular right now", isExploration = true, parts, a.sources, a.sourceCount)
 				continue
 			}
 			val year = c.releaseDate?.take(4)?.toIntOrNull()
-			val score = 0.30 * sqrt(a.collab / maxCollab) +
-				0.12 * (a.taste / maxTaste) +
-				0.22 * genreFit +
-				0.08 * profile.languageFit(c.originalLanguage) +
-				0.04 * profile.decadeFit(year) +
-				0.14 * quality +
-				0.05 * popularity +
-				0.05 * freshness(c.releaseDate, dates) -
-				penalty
+			val parts = listOf(
+				"Your titles" to 0.30 * sqrt(a.collab / maxCollab), // recommended for titles you like
+				"Taste lists" to 0.12 * (a.taste / maxTaste),       // Discover queries from your profile
+				"Genre fit" to 0.22 * genreFit,
+				"Language" to 0.08 * profile.languageFit(c.originalLanguage),
+				"Decade" to 0.04 * profile.decadeFit(year),
+				"Rating" to 0.14 * quality,
+				"Popularity" to 0.05 * popularity,
+				"New release" to 0.05 * freshness(c.releaseDate, dates),
+				"Seen before" to -penalty
+			)
+			val score = parts.sumOf { it.second }
 			val seed = a.bestSeed
 			val reason = when {
 				seed != null && a.collab >= a.taste ->
@@ -94,7 +116,7 @@ internal object Ranker {
 				a.tasteLabel != null -> a.tasteLabel
 				else -> null
 			}
-			main += Ranked(c, score, reason, isExploration = false)
+			main += Ranked(c, score, reason, isExploration = false, parts, a.sources, a.sourceCount)
 		}
 		main.sortByDescending { it.score }
 		explore.sortByDescending { it.score }
@@ -108,6 +130,13 @@ internal object Ranker {
 		var bestSeedShare = 0.0
 		var tasteLabel: String? = null
 		var bestTasteShare = 0.0
+		val sources = ArrayList<String>(MaxSourcesKept)
+		var sourceCount = 0
+
+		fun addSource(label: String) {
+			sourceCount++
+			if (sources.size < MaxSourcesKept) sources += label
+		}
 	}
 
 	private fun aggregate(lists: List<SourcedList>, exclude: Set<MediaKey>, dates: DateMarks): Map<MediaKey, Acc> {
@@ -118,6 +147,7 @@ internal object Ranker {
 				if (!c.isRecommendable(exclude, dates)) return@forEachIndexed
 				val a = acc.getOrPut(c.key) { Acc(c) }
 				val position = 1.0 - index / (n + 10.0) // higher in a list = stronger
+				a.addSource(sourceLabel(list.origin))
 				when (val origin = list.origin) {
 					is Origin.Seed -> {
 						val share = origin.seed.weight * position
@@ -172,22 +202,36 @@ internal object Ranker {
 			Genres.canonical(r.candidate.genreIds).firstOrNull()?.let { genreCount[it] = (genreCount[it] ?: 0) + 1 }
 		}
 
+		fun genreOf(r: Ranked) = Genres.canonical(r.candidate.genreIds).firstOrNull()
+		fun franchiseFull(r: Ranked) = (franchiseCount[franchiseOf(r.candidate.title)] ?: 0) >= MaxPerFranchise
+		fun genreFull(r: Ranked): Boolean {
+			if (!varyGenres) return false
+			val genre = genreOf(r) ?: return false
+			return (genreCount[genre] ?: 0) >= maxOf(3.0, MaxGenreShare * (result.size + 1))
+		}
+
 		while (result.size < limit) {
 			if (result.size % ExploreEvery == ExploreOffset && exploreQueue.isNotEmpty()) {
 				add(exploreQueue.removeFirst()); continue
 			}
-			var picked: Ranked? = null
-			while (next < main.size && picked == null) {
+			deferred.removeAll { franchiseFull(it) } // its franchise filled up meanwhile
+			// Best first: a held-back title whose genre has room again (the cap grows with the row)
+			// outscores anything still unread in main.
+			var picked: Ranked? = deferred.firstOrNull { !genreFull(it) }?.also { deferred.remove(it) }
+			while (picked == null && next < main.size) {
 				val r = main[next++]
-				if ((franchiseCount[franchiseOf(r.candidate.title)] ?: 0) >= MaxPerFranchise) continue // dropped
-				val genre = Genres.canonical(r.candidate.genreIds).firstOrNull()
-				val genreCap = maxOf(3.0, MaxGenreShare * (result.size + 1))
-				if (varyGenres && genre != null && (genreCount[genre] ?: 0) >= genreCap) { deferred += r; continue }
-				picked = r
+				when {
+					franchiseFull(r) -> Unit // dropped
+					genreFull(r) -> deferred += r
+					else -> picked = r
+				}
+			}
+			if (picked == null && deferred.isNotEmpty()) {
+				// Every genre left is at its cap: the one shown least goes next, its best title first.
+				picked = deferred.minBy { r -> genreOf(r)?.let { genreCount[it] } ?: 0 }.also { deferred.remove(it) }
 			}
 			when {
 				picked != null -> add(picked)
-				deferred.isNotEmpty() -> add(deferred.removeAt(0)) // ran out of variety: best of the rest
 				exploreQueue.isNotEmpty() -> add(exploreQueue.removeFirst())
 				else -> break
 			}

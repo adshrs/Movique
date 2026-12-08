@@ -43,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -71,6 +72,10 @@ import org.example.movique.ui.components.home.homeHeroPrefix
 import org.example.movique.viewmodel.HomeViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.compose.koinInject
+import org.koin.core.qualifier.named
+import org.example.movique.networking.DEBUG_BUILD
+import org.example.movique.data.local.MediaSummary
+import org.example.movique.ui.components.debug.WhyThisSheet
 import org.example.movique.recommendation.InteractionTracker
 
 @Composable
@@ -82,6 +87,9 @@ fun HomeScreen(
 	val scope = rememberCoroutineScope()
 	val homeViewModel = koinViewModel<HomeViewModel>()
 	val tracker = koinInject<InteractionTracker>()
+	// Debug builds: long-press a personal row's card for the engine's "Why this?" notes.
+	val debugBuild = koinInject<Boolean>(named(DEBUG_BUILD))
+	var whyFor by remember { mutableStateOf<Pair<MediaFeed, MediaSummary>?>(null) }
 	val mode by homeViewModel.mode.collectAsState()
 	val feeds by homeViewModel.feeds.collectAsState()
 	val isRefreshing by homeViewModel.isRefreshing.collectAsState()
@@ -135,6 +143,7 @@ fun HomeScreen(
 							onCardClick = { clicked -> activeCardId = if (activeCardId == clicked) null else clicked },
 							onRetry = { homeViewModel.load(feed) },
 							onViewMore = { navController.navigate(MediaListScreen(feed.id)) },
+							onLongPress = if (debugBuild && feed.isPersonal) { item -> whyFor = feed to item } else null,
 							onSeen = if (feed.isPersonal) {
 								{ seen -> tracker.seen(seen.map { Triple(it.id, it.mediaType, it.title) }) }
 							} else null,
@@ -213,6 +222,15 @@ fun HomeScreen(
 				}
 			)
 		}
+	}
+
+	whyFor?.let { (feed, media) ->
+		WhyThisSheet(
+			media = media,
+			rowTitle = (feeds[feed] as? Result.Success)?.data?.title ?: feed.sectionTitle,
+			item = homeViewModel.why(feed, media.id, media.mediaType),
+			onDismiss = { whyFor = null }
+		)
 	}
 }
 

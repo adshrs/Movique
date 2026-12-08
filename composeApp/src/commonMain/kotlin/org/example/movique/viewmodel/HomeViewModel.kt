@@ -113,6 +113,9 @@ class HomeViewModel(
 		}
 	}
 
+	/** Debug "Why this?": the engine's notes on a personal row's card. */
+	fun why(feed: MediaFeed, id: Int, mediaType: String) = feedRepository.why(feed, id, mediaType)
+
 	private companion object {
 		val PersonalFeeds = HomeMode.HOME.feeds.filter { it.isPersonal }
 	}

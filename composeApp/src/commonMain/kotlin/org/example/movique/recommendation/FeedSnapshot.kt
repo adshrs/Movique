@@ -37,7 +37,9 @@ data class FeedItem(
 	val releaseDate: String?,
 	val voteAverage: Double?,
 	/** Why it's here ("Because you liked Iron Man"); for the debug sheet and future labels. */
-	val reason: String?
+	val reason: String?,
+	/** How it was scored; shown by the debug "Why this?" sheet. */
+	val why: WhyThis? = null
 ) {
 	fun toSummary() = MediaSummary(id, mediaType, title, posterPath, backdropPath, overview, releaseDate, voteAverage)
 }
@@ -51,8 +53,28 @@ internal fun Ranked.toItem() = FeedItem(
 	overview = candidate.overview,
 	releaseDate = candidate.releaseDate,
 	voteAverage = candidate.voteAverage,
-	reason = reason
+	reason = reason,
+	why = WhyThis(
+		score = score,
+		parts = parts.map { (label, value) -> WhyPart(label, value) },
+		sources = sources,
+		sourceCount = sourceCount,
+		exploration = isExploration
+	)
 )
+
+/** A pick's score, part by part, and the lists that suggested it. Debug only. */
+@Serializable
+data class WhyThis(
+	val score: Double,
+	val parts: List<WhyPart>,
+	val sources: List<String>,
+	val sourceCount: Int,
+	val exploration: Boolean
+)
+
+@Serializable
+data class WhyPart(val label: String, val value: Double)
 
 /** Row ids, also used by Home and "View more". */
 object FeedRows {
