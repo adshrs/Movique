@@ -27,6 +27,10 @@ class MediaListViewModel(
 	private val _items = MutableStateFlow<Result<List<MediaSummary>, NetworkError>?>(null)
 	val items: StateFlow<Result<List<MediaSummary>, NetworkError>?> get() = _items
 
+	/** The list's own title, for personal rows ("Because You Liked Dune"); null = the feed's. */
+	private val _title = MutableStateFlow<String?>(null)
+	val title: StateFlow<String?> get() = _title
+
 	private var nextPage = 1
 	private var totalPages = Int.MAX_VALUE
 
@@ -50,6 +54,7 @@ class MediaListViewModel(
 				when (result) {
 					is Result.Success -> {
 						_items.value = Result.Success(result.data.items.distinctBy { it.mediaType to it.id })
+						result.data.screenTitle?.let { _title.value = it }
 						totalPages = result.data.totalPages
 						nextPage = 2
 						_loadMoreError.value = false
@@ -83,6 +88,7 @@ class MediaListViewModel(
 					// TMDB pages can overlap while a list re-ranks; keep each title once.
 					val merged = (old + result.data.items).distinctBy { it.mediaType to it.id }
 					_items.value = Result.Success(merged)
+					result.data.screenTitle?.let { _title.value = it }
 					totalPages = result.data.totalPages
 					nextPage++
 				}

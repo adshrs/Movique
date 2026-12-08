@@ -201,7 +201,7 @@ class RecommendationEngine internal constructor(
 		} + exploreQueries(profile, nowMs).map { q ->
 			async {
 				candidates.get(q.cacheKey, q.ttl, q.path, q.mediaType, q.params)
-					.let { r -> (r as? Result.Success)?.let { SourcedList(Origin.Explore, it.data) } }
+					.let { r -> (r as? Result.Success)?.let { SourcedList(Origin.Explore(q.differentGenre), it.data) } }
 			}
 		}
 		val fetched = fetches.awaitAll()
@@ -210,8 +210,12 @@ class RecommendationEngine internal constructor(
 		if (lists.none { it.items.isNotEmpty() }) return@coroutineScope null // offline with nothing cached
 
 		val fatigue = Signals.fatigue(interestRows, nowMs)
+		val dates = DateMarks(Instant.fromEpochMilliseconds(nowMs))
 		val ranked = EngineLog.timed("ranking ${lists.sumOf { it.items.size }} candidates from ${lists.size} lists") {
-			Ranker.rank(lists, profile, libraryKeys, DateMarks(Instant.fromEpochMilliseconds(nowMs)), limit = FeedSize, penalties = fatigue)
+			Ranker.rank(lists, profile, libraryKeys, dates, limit = FeedSize, penalties = fatigue)
+		}
+		val rows = EngineLog.timed("personal rows") {
+			PersonalRows.build(ranked, lists, profile, libraryKeys, dates, fatigue)
 		}
 		val seeds = seedLists.map { (it.origin as Origin.Seed).seed } + toFetch
 		EngineLog.log(
@@ -220,10 +224,11 @@ class RecommendationEngine internal constructor(
 				"${lookedAt.size} looked-at titles, ${fatigue.size} faded, $failures failed requests, " +
 				"scores #1 ${ranked.firstOrNull()?.score.fmt()} #10 ${ranked.getOrNull(9)?.score.fmt()} #20 ${ranked.getOrNull(19)?.score.fmt()} #60 ${ranked.lastOrNull()?.score.fmt()}"
 		)
+		EngineLog.log("rows: " + rows.joinToString { "${it.title} (${it.items.size})" })
 		FeedSnapshot(
 			builtAt = nowMs,
 			signature = signature,
-			rows = listOf(FeedRow(FeedRows.TopPicks, "Top Picks For You", ranked.map { it.toItem() })),
+			rows = rows,
 			complete = failures == 0
 		)
 	}
@@ -235,7 +240,9 @@ class RecommendationEngine internal constructor(
 		val params: Map<String, String>,
 		val strength: Double,
 		val label: String,
-		val ttl: Duration = TasteTtl
+		val ttl: Duration = TasteTtl,
+		/** Set on the "something different" query: the genre it's for. */
+		val differentGenre: Int? = null
 	) {
 		val cacheKey = "list:$path?" + params.entries.sortedBy { it.key }.joinToString("&") { "${it.key}=${it.value}" }
 	}
@@ -297,7 +304,7 @@ class RecommendationEngine internal constructor(
 			if (different != null) add(Query(
 				"discover/movie", MediaType.MOVIE,
 				mapOf("with_genres" to "$different", "sort_by" to "vote_average.desc", "vote_count.gte" to "1000"),
-				0.0, "Something different", ttl = 7.days
+				0.0, "Something different", ttl = 7.days, differentGenre = different
 			))
 		}
 	}

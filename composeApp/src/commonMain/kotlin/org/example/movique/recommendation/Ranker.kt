@@ -12,8 +12,11 @@ internal sealed interface Origin {
 	data class Seed(val seed: WeightedTitle) : Origin
 	/** A Discover query built from the taste profile; [strength] is how central that taste is. */
 	data class Taste(val strength: Double, val label: String) : Origin
-	/** Popular titles outside the profile, so the feed can find new interests. */
-	data object Explore : Origin
+	/**
+	 * Popular titles outside the profile, so the feed can find new interests. [differentGenre]
+	 * is set on the list of acclaimed titles from a genre the user doesn't usually watch.
+	 */
+	data class Explore(val differentGenre: Int? = null) : Origin
 }
 
 internal data class SourcedList(val origin: Origin, val items: List<Candidate>)
@@ -45,7 +48,9 @@ internal object Ranker {
 		dates: DateMarks,
 		limit: Int,
 		/** Held back by this much: titles seen often and never opened (see Signals.fatigue). */
-		penalties: Map<MediaKey, Double> = emptyMap()
+		penalties: Map<MediaKey, Double> = emptyMap(),
+		/** False for a row that is one genre on purpose ("More Crime"): no genre share cap. */
+		varyGenres: Boolean = true
 	): List<Ranked> {
 		val acc = aggregate(lists, exclude, dates)
 		if (acc.isEmpty()) return emptyList()
@@ -81,7 +86,11 @@ internal object Ranker {
 			val seed = a.bestSeed
 			val reason = when {
 				seed != null && a.collab >= a.taste ->
-					if (seed.fromLibrary) "Because you liked ${seed.title}" else "Because you looked at ${seed.title}"
+					when {
+						seed.liked -> "Because you liked ${seed.title}"
+						seed.fromLibrary -> "Similar to ${seed.title}"
+						else -> "Because you looked at ${seed.title}"
+					}
 				a.tasteLabel != null -> a.tasteLabel
 				else -> null
 			}
@@ -89,7 +98,7 @@ internal object Ranker {
 		}
 		main.sortByDescending { it.score }
 		explore.sortByDescending { it.score }
-		return diversify(main, explore, limit)
+		return diversify(main, explore, limit, varyGenres)
 	}
 
 	private class Acc(val candidate: Candidate) {
@@ -120,7 +129,7 @@ internal object Ranker {
 						a.taste += share
 						if (share > a.bestTasteShare) { a.bestTasteShare = share; a.tasteLabel = origin.label }
 					}
-					Origin.Explore -> Unit
+					is Origin.Explore -> Unit
 				}
 			}
 		}
@@ -149,7 +158,7 @@ internal object Ranker {
 		else -> 0.0
 	}
 
-	private fun diversify(main: List<Ranked>, explore: List<Ranked>, limit: Int): List<Ranked> {
+	private fun diversify(main: List<Ranked>, explore: List<Ranked>, limit: Int, varyGenres: Boolean): List<Ranked> {
 		val result = ArrayList<Ranked>(limit)
 		val franchiseCount = HashMap<String, Int>()
 		val genreCount = HashMap<Int, Int>()
@@ -173,7 +182,7 @@ internal object Ranker {
 				if ((franchiseCount[franchiseOf(r.candidate.title)] ?: 0) >= MaxPerFranchise) continue // dropped
 				val genre = Genres.canonical(r.candidate.genreIds).firstOrNull()
 				val genreCap = maxOf(3.0, MaxGenreShare * (result.size + 1))
-				if (genre != null && (genreCount[genre] ?: 0) >= genreCap) { deferred += r; continue }
+				if (varyGenres && genre != null && (genreCount[genre] ?: 0) >= genreCap) { deferred += r; continue }
 				picked = r
 			}
 			when {

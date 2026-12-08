@@ -3,7 +3,8 @@ package org.example.movique.data.repository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import org.example.movique.recommendation.FeedRows
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.example.movique.recommendation.FeedState
 import org.example.movique.recommendation.RecommendationEngine
 import org.example.movique.util.NetworkError
@@ -14,34 +15,47 @@ class FeedRepository(
 	private val tmdb: TmdbRepository,
 	private val engine: RecommendationEngine
 ) {
-	/** builtAt of the personal feed last handed out, to tell when a newer one is ready. */
-	private var deliveredBuild = 0L
+	/** builtAt of the personal feed last handed out per row, to tell when a newer one is ready. */
+	private val delivered = HashMap<MediaFeed, Long>()
 
-	suspend fun getFeed(feed: MediaFeed, page: Int = 1): Result<FeedPage, NetworkError> = when {
-		feed != MediaFeed.RECOMMENDED -> tmdb.getFeed(feed, page)
-		page > 1 -> Result.Success(FeedPage(emptyList(), totalPages = 1)) // one ranked list, no paging
-		else -> {
-			val snapshot = engine.awaitFeed()
-			if (snapshot == null) Result.Error(NetworkError.NO_INTERNET)
-			else {
-				deliveredBuild = snapshot.builtAt
-				val items = snapshot.row(FeedRows.TopPicks)?.items.orEmpty().map { it.toSummary() }
-				Result.Success(FeedPage(items, totalPages = 1))
-			}
-		}
+	private val rebuildLock = Mutex()
+	private var rebuildsDone = 0
+
+	suspend fun getFeed(feed: MediaFeed, page: Int = 1): Result<FeedPage, NetworkError> {
+		val rowId = feed.personalRow ?: return tmdb.getFeed(feed, page)
+		if (page > 1) return Result.Success(FeedPage(emptyList(), totalPages = 1)) // one ranked list, no paging
+		val snapshot = engine.awaitFeed()
+			// Only the main row shows the error (with Retry); the others just stay hidden.
+			?: return if (feed == MediaFeed.RECOMMENDED) Result.Error(NetworkError.NO_INTERNET) else Result.Success(FeedPage(emptyList(), 1))
+		delivered[feed] = snapshot.builtAt
+		val row = snapshot.row(rowId)
+		return Result.Success(FeedPage(row?.items.orEmpty().map { it.toSummary() }, 1, row?.title, row?.screenTitle))
 	}
 
 	/** Pull-to-refresh: personal rows are rebuilt from scratch first; TMDB lists are just fetched again. */
 	suspend fun refresh(feed: MediaFeed): Result<FeedPage, NetworkError> {
-		if (feed == MediaFeed.RECOMMENDED) engine.refreshNow()
+		if (feed.isPersonal) rebuildOnce()
 		return getFeed(feed)
 	}
 
-	/** True when the engine has finished a newer personal feed than the one last shown. */
+	/**
+	 * Home refreshes all its personal rows at once; they share one rebuild. A caller that arrives
+	 * while a rebuild runs waits for that one instead of starting another.
+	 */
+	private suspend fun rebuildOnce() {
+		val before = rebuildsDone
+		rebuildLock.withLock {
+			if (rebuildsDone != before) return
+			engine.refreshNow()
+			rebuildsDone++
+		}
+	}
+
+	/** True when the engine has finished a newer personal feed than the one last shown in [feed]. */
 	fun isStale(feed: MediaFeed): Boolean {
-		if (feed != MediaFeed.RECOMMENDED) return false
+		if (!feed.isPersonal) return false
 		val ready = engine.state.value as? FeedState.Ready ?: return false
-		return ready.snapshot.builtAt != deliveredBuild
+		return ready.snapshot.builtAt != delivered[feed]
 	}
 
 	/** Emits whenever the engine's feed state changes (first build done, failed, rebuilt). */

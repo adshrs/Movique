@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.unit.dp
 import org.example.movique.data.local.MediaSummary
 import org.example.movique.data.repository.FeedPage
@@ -90,8 +91,11 @@ fun HomeSection(
 			)
 			Spacer(modifier = Modifier.width(8.dp))
 			Text(
-				modifier = Modifier.weight(1f),
-				text = feed.sectionTitle,
+				// Scrolls sideways when too long, like the details page title; still otherwise.
+				modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE, velocity = 50.dp),
+				// Personal rows name themselves ("Because You Liked - Dune").
+				text = (state as? Result.Success)?.data?.title ?: feed.sectionTitle,
+				maxLines = 1,
 				style = MaterialTheme.typography.titleMedium,
 				fontWeight = FontWeight.Bold,
 				color = MaterialTheme.colorScheme.onSurface

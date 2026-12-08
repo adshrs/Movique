@@ -19,8 +19,12 @@ data class FeedSnapshot(
 	fun row(id: String): FeedRow? = rows.firstOrNull { it.id == id }
 }
 
+/**
+ * One personal row. [title] is the Home section title ("Because You Liked - Dune"),
+ * [screenTitle] the "View more" top bar title.
+ */
 @Serializable
-data class FeedRow(val id: String, val title: String, val items: List<FeedItem>)
+data class FeedRow(val id: String, val title: String, val items: List<FeedItem>, val screenTitle: String? = null)
 
 @Serializable
 data class FeedItem(
@@ -53,4 +57,8 @@ internal fun Ranked.toItem() = FeedItem(
 /** Row ids, also used by Home and "View more". */
 object FeedRows {
 	const val TopPicks = "top_picks"
+	const val Because1 = "because_1"
+	const val Because2 = "because_2"
+	const val MoreGenre = "more_genre"
+	const val Different = "different"
 }

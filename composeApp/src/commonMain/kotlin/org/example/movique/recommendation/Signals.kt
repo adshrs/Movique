@@ -18,7 +18,9 @@ internal data class WeightedTitle(
 	val title: String,
 	val updatedAt: Long,
 	val weight: Double,
-	val fromLibrary: Boolean = true
+	val fromLibrary: Boolean = true,
+	/** A favourite or rated 4★+: enough to say "because you liked it". */
+	val liked: Boolean = false
 )
 
 /**
@@ -41,7 +43,10 @@ internal object Signals {
 	fun weigh(library: List<SavedMedia>, now: Long): List<WeightedTitle> =
 		library.mapNotNull { media ->
 			weightOf(media, now).takeIf { it != 0.0 }?.let {
-				WeightedTitle(MediaKey(media.id, media.mediaType), media.title, media.updatedAt, it)
+				WeightedTitle(
+					MediaKey(media.id, media.mediaType), media.title, media.updatedAt, it,
+					liked = media.isFavorite || (media.userRating ?: 0f) >= 4f
+				)
 			}
 		}
 

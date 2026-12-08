@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -86,6 +87,7 @@ fun MediaListScreen(
 	val loadMoreError by mediaListViewModel.loadMoreError.collectAsState()
 	val itemsState by mediaListViewModel.items.collectAsState()
 	val isRefreshing by mediaListViewModel.isRefreshing.collectAsState()
+	val listTitle by mediaListViewModel.title.collectAsState()
 	// Pull-to-refresh disc comes out from under the top bar.
 	val contentTopPx = WindowInsets.statusBars.getTop(LocalDensity.current) + with(LocalDensity.current) { TopBarHeight.toPx() }
 	val listState = rememberLazyGridState()
@@ -227,7 +229,9 @@ fun MediaListScreen(
 					contentAlignment = Alignment.Center
 				) {
 					Text(
-						text = feed.screenTitle,
+						modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, velocity = 50.dp),
+						text = listTitle ?: feed.screenTitle,
+						maxLines = 1,
 						style = MaterialTheme.typography.topBarTitle,
 						color = MaterialTheme.colorScheme.onSurface
 					)

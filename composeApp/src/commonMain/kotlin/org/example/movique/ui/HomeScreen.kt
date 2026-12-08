@@ -119,7 +119,14 @@ fun HomeScreen(
 						Spacer(Modifier.collapsingHeaderSpace(topBarState, { headerHeight }, extra = 16.dp))
 					}
 					// A row with nothing in it is left out, e.g. recommendations before the library has anything.
-					val visibleFeeds = mode.feeds.filterNot { (feeds[it] as? Result.Success)?.data?.items?.isEmpty() == true }
+					// Extra personal rows show only once they have cards (no shimmer or error for a row that may not come).
+					val visibleFeeds = mode.feeds.filter { feed ->
+						val items = (feeds[feed] as? Result.Success)?.data?.items
+						when {
+							items != null -> items.isNotEmpty()
+							else -> !feed.isPersonal || feed == MediaFeed.RECOMMENDED
+						}
+					}
 					items(visibleFeeds, key = { it.id }) { feed ->
 						HomeSection(
 							feed = feed,
@@ -128,7 +135,7 @@ fun HomeScreen(
 							onCardClick = { clicked -> activeCardId = if (activeCardId == clicked) null else clicked },
 							onRetry = { homeViewModel.load(feed) },
 							onViewMore = { navController.navigate(MediaListScreen(feed.id)) },
-							onSeen = if (feed == MediaFeed.RECOMMENDED) {
+							onSeen = if (feed.isPersonal) {
 								{ seen -> tracker.seen(seen.map { Triple(it.id, it.mediaType, it.title) }) }
 							} else null,
 							onOpen = { item ->

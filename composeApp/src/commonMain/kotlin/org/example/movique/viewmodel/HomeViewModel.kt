@@ -56,13 +56,15 @@ class HomeViewModel(
 
 	init {
 		loadMode(HomeMode.HOME)
-		// The personal row appears as soon as the engine has something, and comes back after a
-		// failure, without waiting for Home to be reopened. A row already showing cards is left
-		// alone (no reshuffle under the user's finger); it refreshes when Home is next shown.
+		// Personal rows appear as soon as the engine has something, and come back after a failure,
+		// without waiting for Home to be reopened. A row already showing cards is left alone (no
+		// reshuffle under the user's finger); it refreshes when Home is next shown.
 		viewModelScope.launch {
 			feedRepository.recommendationUpdates.collect {
-				val shown = (_feeds.value[MediaFeed.RECOMMENDED] as? Result.Success)?.data?.items
-				if (shown.isNullOrEmpty() && MediaFeed.RECOMMENDED !in inFlight) load(MediaFeed.RECOMMENDED)
+				PersonalFeeds.forEach { feed ->
+					val shown = (_feeds.value[feed] as? Result.Success)?.data?.items
+					if (shown.isNullOrEmpty() && feed !in inFlight) load(feed)
+				}
 			}
 		}
 	}
@@ -81,12 +83,16 @@ class HomeViewModel(
 	}
 
 	/**
-	 * Home came back into view: rebuilds "Recommended for you" if the library changed meanwhile.
-	 * The old row stays up until the new one is ready, so nothing flashes.
+	 * Home came back into view: swaps in the personal rows of a newer build (library changed, or
+	 * a scheduled rebuild). The old rows stay up until the new ones are ready, so nothing flashes.
 	 */
 	fun refreshRecommendations() {
-		val feed = MediaFeed.RECOMMENDED
-		if (_mode.value != HomeMode.HOME || feed in inFlight) return
+		if (_mode.value != HomeMode.HOME) return
+		PersonalFeeds.forEach { refreshPersonal(it) }
+	}
+
+	private fun refreshPersonal(feed: MediaFeed) {
+		if (feed in inFlight) return
 		viewModelScope.launch {
 			if (!feedRepository.isStale(feed) || !inFlight.add(feed)) return@launch
 			val result = feedRepository.getFeed(feed)
@@ -107,4 +113,7 @@ class HomeViewModel(
 		}
 	}
 
+	private companion object {
+		val PersonalFeeds = HomeMode.HOME.feeds.filter { it.isPersonal }
+	}
 }

@@ -4,6 +4,7 @@ import org.example.movique.data.local.MediaSummary
 import org.example.movique.data.local.MediaType
 import org.example.movique.data.local.mediaSummaryOf
 import org.example.movique.data.models.search.MultiSearchResponseModel
+import org.example.movique.recommendation.FeedRows
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 
@@ -19,7 +20,9 @@ enum class MediaFeed(
 	/** Home section title, in the "Group - Detail" style of the existing rows. */
 	val sectionTitle: String,
 	/** Top bar title of the full list. */
-	val screenTitle: String
+	val screenTitle: String,
+	/** For the personal rows: which row of the engine's feed this is (see FeedRows). */
+	val personalRow: String? = null
 ) {
 	TRENDING_ALL("trending_this_week", "trending/all/week", null, "Trending - This Week", "Trending This Week"),
 	TRENDING_MOVIES("trending_movies", "trending/movie/week", MediaType.MOVIE, "Trending - This Week", "Trending Movies"),
@@ -38,10 +41,16 @@ enum class MediaFeed(
 	ANIME_POPULAR_MOVIES("anime_popular_movies", "discover/movie", MediaType.MOVIE, "Anime - Popular Movies", "Popular Anime Movies"),
 	ANIME_TOP_RATED_TV("anime_top_rated_tv", "discover/tv", MediaType.TV, "Anime - Top Rated Series", "Top Rated Anime Series"),
 	ANIME_TOP_RATED_MOVIES("anime_top_rated_movies", "discover/movie", MediaType.MOVIE, "Anime - Top Rated Movies", "Top Rated Anime Movies"),
-	// Built on the device from the user's library, not a TMDB list (see RecommendationRepository).
-	RECOMMENDED("recommended", "", null, "Recommended - For You", "Recommended For You");
+	// Personal rows, built on the device by the recommendation engine, not TMDB lists. The titles
+	// here are fallbacks; each build names its rows ("Because You Liked - Dune").
+	RECOMMENDED("recommended", "", null, "Recommended - For You", "Recommended For You", FeedRows.TopPicks),
+	BECAUSE_1("because_1", "", null, "Because You Liked", "Because You Liked", FeedRows.Because1),
+	BECAUSE_2("because_2", "", null, "Because You Liked", "Because You Liked", FeedRows.Because2),
+	MORE_GENRE("more_genre", "", null, "More - For You", "More For You", FeedRows.MoreGenre),
+	SOMETHING_DIFFERENT("something_different", "", null, "Something Different", "Something Different", FeedRows.Different);
 
 	val isMixed: Boolean get() = mediaType == null
+	val isPersonal: Boolean get() = personalRow != null
 
 	/** Extra query parameters, worked out at request time. */
 	fun requestParams(): Map<String, String> = when (this) {
@@ -79,7 +88,19 @@ enum class MediaFeed(
 enum class HomeMode(val label: String, val feeds: List<MediaFeed>) {
 	HOME(
 		"Home",
-		listOf(MediaFeed.RECOMMENDED, MediaFeed.TRENDING_ALL, MediaFeed.POPULAR_MOVIES, MediaFeed.POPULAR_TV, MediaFeed.NOW_PLAYING, MediaFeed.ON_THE_AIR)
+		// Personal rows woven between the general ones, so Home isn't five personal rows and then the rest.
+		listOf(
+			MediaFeed.RECOMMENDED,
+			MediaFeed.BECAUSE_1,
+			MediaFeed.TRENDING_ALL,
+			MediaFeed.MORE_GENRE,
+			MediaFeed.POPULAR_MOVIES,
+			MediaFeed.BECAUSE_2,
+			MediaFeed.POPULAR_TV,
+			MediaFeed.SOMETHING_DIFFERENT,
+			MediaFeed.NOW_PLAYING,
+			MediaFeed.ON_THE_AIR
+		)
 	),
 	MOVIES(
 		"Movies",
@@ -101,8 +122,16 @@ enum class HomeMode(val label: String, val feeds: List<MediaFeed>) {
 	)
 }
 
-/** One page of a feed, already turned into card-ready summaries. */
-data class FeedPage(val items: List<MediaSummary>, val totalPages: Int)
+/**
+ * One page of a feed, already turned into card-ready summaries. Personal rows carry their own
+ * titles ([title] for Home, [screenTitle] for "View more"); null = the feed's fixed ones.
+ */
+data class FeedPage(
+	val items: List<MediaSummary>,
+	val totalPages: Int,
+	val title: String? = null,
+	val screenTitle: String? = null
+)
 
 internal fun MultiSearchResponseModel.toFeedPage(feed: MediaFeed) = FeedPage(
 	items = results
