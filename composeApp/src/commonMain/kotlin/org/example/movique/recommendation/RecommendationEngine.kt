@@ -24,6 +24,10 @@ import org.example.movique.data.local.ResponseCacheDao
 import org.example.movique.data.local.SavedMedia
 import org.example.movique.data.local.TitleInterest
 import org.example.movique.data.local.TitleInterestDao
+import org.example.movique.data.local.TasteSettingsDao
+import org.example.movique.data.local.GenreDial
+import org.example.movique.data.local.toDials
+import kotlinx.coroutines.flow.combine
 import org.example.movique.data.repository.UserLibraryRepository
 import org.example.movique.util.Result
 import kotlin.math.abs
@@ -66,6 +70,7 @@ class RecommendationEngine internal constructor(
 	private val candidates: CandidateSource,
 	private val cache: ResponseCacheDao,
 	private val interest: TitleInterestDao,
+	private val tasteSettings: TasteSettingsDao,
 	private val tracker: InteractionTracker,
 	private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() }
 ) {
@@ -95,13 +100,13 @@ class RecommendationEngine internal constructor(
 		delay(StartDelayMs)
 		cache.deleteOlderThan(now() - CacheKeepFor.inWholeMilliseconds)
 		interest.deleteInactiveSince(now() - InterestKeepFor.inWholeMilliseconds)
-		library.observeAll()
+		combine(library.observeAll(), tasteSettings.observeGenrePreferences()) { saved, prefs -> saved to prefs.toDials() }
 			.debounce(LibraryQuietMs) // a burst of taps becomes one run
-			.collectLatest { saved ->
-				// A newer library state cancels this run; finished work is already saved.
-				val signature = signatureOf(saved)
+			.collectLatest { (saved, dials) ->
+				// A newer library state (or a changed genre dial) cancels this run; finished work is already saved.
+				val signature = signatureOf(saved, dials)
 				var snapshot = (_state.value as? FeedState.Ready)?.snapshot
-				if (snapshot == null) snapshot = rebuild(saved, signature, fullRefresh = true) // first feed: don't wait for metadata
+				if (snapshot == null) snapshot = rebuild(saved, dials, signature, fullRefresh = true) // first feed: don't wait for metadata
 
 				val toDescribe = metadataOrder(saved, interest.getAll())
 				val backfill = EngineLog.timed("metadata backfill (${toDescribe.size} titles)") { metadata.backfill(toDescribe) }
@@ -118,7 +123,7 @@ class RecommendationEngine internal constructor(
 					backfill.fetched >= maxOf(5, saved.size / 10) -> true // the profile learned a lot more
 					else -> false
 				}
-				if (due) rebuild(saved, signature, fullRefresh = snapshot == null || age!! > RebuildAfter.inWholeMilliseconds)
+				if (due) rebuild(saved, dials, signature, fullRefresh = snapshot == null || age!! > RebuildAfter.inWholeMilliseconds)
 			}
 	}
 
@@ -137,12 +142,13 @@ class RecommendationEngine internal constructor(
 		loadSaved()
 		tracker.flush() // so cards seen just now count in this build
 		val saved = library.observeAll().first()
-		rebuild(saved, signatureOf(saved), fullRefresh = true)
+		val dials = tasteSettings.getGenrePreferences().toDials()
+		rebuild(saved, dials, signatureOf(saved, dials), fullRefresh = true)
 	}
 
 	/** Builds and publishes a new feed; keeps the old one if this build found nothing to show. */
-	private suspend fun rebuild(saved: List<SavedMedia>, signature: String, fullRefresh: Boolean): FeedSnapshot? = buildLock.withLock {
-		val snapshot = EngineLog.timed("feed build (${if (fullRefresh) "full" else "update"})") { build(saved, signature, fullRefresh) }
+	private suspend fun rebuild(saved: List<SavedMedia>, dials: Map<Int, GenreDial>, signature: String, fullRefresh: Boolean): FeedSnapshot? = buildLock.withLock {
+		val snapshot = EngineLog.timed("feed build (${if (fullRefresh) "full" else "update"})") { build(saved, dials, signature, fullRefresh) }
 		if (snapshot == null) {
 			if (_state.value == FeedState.Loading) _state.value = FeedState.Unavailable
 			return@withLock (_state.value as? FeedState.Ready)?.snapshot
@@ -152,7 +158,7 @@ class RecommendationEngine internal constructor(
 		snapshot
 	}
 
-	private suspend fun build(saved: List<SavedMedia>, signature: String, fullRefresh: Boolean): FeedSnapshot? = coroutineScope {
+	private suspend fun build(saved: List<SavedMedia>, dials: Map<Int, GenreDial>, signature: String, fullRefresh: Boolean): FeedSnapshot? = coroutineScope {
 		val nowMs = now()
 		val libraryKeys = saved.mapTo(HashSet()) { MediaKey(it.id, it.mediaType) }
 		val interestRows = interest.getAll()
@@ -165,7 +171,7 @@ class RecommendationEngine internal constructor(
 			return@coroutineScope FeedSnapshot(nowMs, signature, rows = emptyList(), complete = true)
 		}
 		val meta = metadata.getAll().associateBy { MediaKey(it.id, it.mediaType) }
-		val profile = TasteProfile.build(titles, meta)
+		val profile = TasteProfile.build(titles, meta).withDials(dials)
 
 		// 1. Seeds: the latest strong library titles and the latest looked-at ones always (so what
 		//    the user just did shows on the next refresh), then a weighted random draw over the rest.
@@ -330,8 +336,8 @@ class RecommendationEngine internal constructor(
 		return fromLibrary + lookedAt
 	}
 
-	/** Changes whenever any library title's flags or rating change. Cheap: one pass, no allocation per field. */
-	private fun signatureOf(saved: List<SavedMedia>): String {
+	/** Changes whenever any library title's flags or rating, or a genre dial, change. Cheap: one pass, no allocation per field. */
+	private fun signatureOf(saved: List<SavedMedia>, dials: Map<Int, GenreDial>): String {
 		var hash = 17L
 		saved.sortedWith(compareBy({ it.mediaType }, { it.id })).forEach {
 			hash = hash * 31 + it.id
@@ -339,8 +345,57 @@ class RecommendationEngine internal constructor(
 			hash = hash * 31 + (if (it.isFavorite) 1 else 0) + (if (it.isWatched) 2 else 0) + (if (it.isWatchlist) 4 else 0)
 			hash = hash * 31 + (it.userRating?.times(2)?.toInt() ?: -1)
 		}
+		dials.entries.sortedBy { it.key }.forEach { hash = hash * 31 + it.key * 7 + it.value.code }
 		return "${saved.size}:$hash"
 	}
+
+	/**
+	 * What the engine has learned, for the Your Taste screen: the profile before the user's dials
+	 * (so the screen shows what was learned, next to how it's tuned) and the titles that count most.
+	 * Local only: library, metadata and interest rows, no network.
+	 */
+	suspend fun tasteReport(): TasteReport = withContext(Dispatchers.Default) {
+		val nowMs = now()
+		val saved = library.observeAll().first()
+		val savedByKey = saved.associateBy { MediaKey(it.id, it.mediaType) }
+		val lookedAt = Signals.weighInterest(interest.getAll(), savedByKey.keys, nowMs)
+		val libraryTitles = Signals.weigh(saved, nowMs)
+		val titles = libraryTitles + lookedAt
+		val meta = metadata.getAll().associateBy { MediaKey(it.id, it.mediaType) }
+		val profile = TasteProfile.build(titles, meta)
+		val counted = titles.filter { it.weight > 0 && it.key in meta }
+		val total = counted.sumOf { it.weight }.takeIf { it > 0 } ?: 1.0
+
+		val influences = counted.filter { it.fromLibrary }
+			.sortedByDescending { it.weight }
+			.take(TasteReport.MaxInfluences)
+			.mapNotNull { title ->
+				val media = savedByKey[title.key] ?: return@mapNotNull null
+				TasteReport.Influence(
+					id = media.id, mediaType = media.mediaType, title = media.title, posterPath = media.posterPath,
+					why = whyItCounts(media), share = title.weight / total
+				)
+			}
+		val movie = profile.mediaTypes[MediaType.MOVIE]?.coerceAtLeast(0.0) ?: 0.0
+		val tv = profile.mediaTypes[MediaType.TV]?.coerceAtLeast(0.0) ?: 0.0
+		TasteReport(
+			learnedFrom = profile.learnedFrom,
+			libraryCount = saved.size,
+			genres = profile.genres.filterKeys { it in Genres.names }.mapValues { it.value },
+			themes = profile.topKeywords(TasteReport.MaxThemes),
+			decades = profile.decades.filterValues { it > 0 }.toList().sortedBy { it.first },
+			languages = profile.topLanguages(TasteReport.MaxLanguages),
+			movieShare = if (movie + tv > 0) movie / (movie + tv) else null,
+			influences = influences
+		)
+	}
+
+	private fun whyItCounts(media: SavedMedia): String = buildList {
+		if (media.isFavorite) add("Favourite")
+		media.userRating?.let { add("Rated ${if (it % 1f == 0f) it.toInt().toString() else it.toString()}★") }
+		if (media.isWatched && media.userRating == null) add("Watched")
+		if (media.isWatchlist && !media.isWatched) add("On your watchlist")
+	}.joinToString(" · ")
 
 	private companion object {
 		const val FeedKey = "engine:feed"

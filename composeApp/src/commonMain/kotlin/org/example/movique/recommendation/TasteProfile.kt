@@ -1,5 +1,6 @@
 package org.example.movique.recommendation
 
+import org.example.movique.data.local.GenreDial
 import org.example.movique.data.local.MediaKey
 import org.example.movique.data.local.MediaMetadata
 import kotlin.math.abs
@@ -19,8 +20,34 @@ internal class TasteProfile(
 	val decades: Map<Int, Double>,
 	val mediaTypes: Map<String, Double>,
 	/** Library titles that had metadata to learn from. */
-	val learnedFrom: Int
+	val learnedFrom: Int,
+	/** Genres set to Never on the Your Taste screen: titles in them are never recommended. */
+	val blockedGenres: Set<Int> = emptySet()
 ) {
+	/** True when any of a title's (canonical) genres is set to Never. */
+	fun blocks(canonicalGenres: List<Int>): Boolean = blockedGenres.isNotEmpty() && canonicalGenres.any { it in blockedGenres }
+
+	/**
+	 * This profile with the user's genre dials applied on top of what was learned. More lifts a
+	 * genre near the top (a bit more the more it's already liked), Less turns it into a mild
+	 * dislike, Never a full one, and also blocks it outright.
+	 */
+	fun withDials(dials: Map<Int, GenreDial>): TasteProfile {
+		if (dials.isEmpty()) return this
+		val tuned = HashMap(genres)
+		dials.forEach { (id, dial) ->
+			val learned = genres[id] ?: 0.0
+			when (dial) {
+				GenreDial.MORE -> tuned[id] = 0.85 + 0.3 * learned.coerceAtLeast(0.0)
+				GenreDial.LESS -> tuned[id] = -0.5 + 0.5 * learned.coerceAtMost(0.0)
+				GenreDial.NEVER -> tuned[id] = -1.0
+				GenreDial.NORMAL -> Unit
+			}
+		}
+		val blocked = dials.filterValues { it == GenreDial.NEVER }.keys
+		return TasteProfile(tuned, keywords, languages, decades, mediaTypes, learnedFrom, blockedGenres + blocked)
+	}
+
 	/** -1..1: how well a set of (canonical) genres fits. Averaged, so a title with many genres isn't favoured. */
 	fun genreFit(canonicalGenres: List<Int>): Double {
 		if (canonicalGenres.isEmpty()) return 0.0

@@ -78,6 +78,7 @@ internal object Ranker {
 		for (a in acc.values) {
 			val c = a.candidate
 			val genres = Genres.canonical(c.genreIds)
+			if (profile.blocks(genres)) continue // a genre the user set to Never
 			val genreFit = profile.genreFit(genres)
 			val quality = quality(c)
 			val popularity = (ln(1 + c.popularity) / ln(501.0)).coerceIn(0.0, 1.0)

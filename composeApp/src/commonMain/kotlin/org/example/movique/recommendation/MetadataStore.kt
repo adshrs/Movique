@@ -8,6 +8,8 @@ import org.example.movique.data.local.MediaKey
 import org.example.movique.data.local.ResponseCacheDao
 import org.example.movique.data.local.MediaMetadata
 import org.example.movique.data.local.MediaMetadataDao
+import org.example.movique.data.local.KeywordName
+import org.example.movique.data.local.TasteSettingsDao
 import org.example.movique.data.local.toIdText
 import org.example.movique.data.models.metadata.MetadataResponseModel
 import org.example.movique.util.NetworkError
@@ -24,6 +26,7 @@ class MetadataStore(
 	private val tmdb: BackgroundTmdb,
 	private val dao: MediaMetadataDao,
 	private val cache: ResponseCacheDao,
+	private val tasteSettings: TasteSettingsDao,
 	private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() }
 ) {
 	suspend fun getAll(): List<MediaMetadata> = dao.getAll()
@@ -51,6 +54,10 @@ class MetadataStore(
 				(result as? Result.Success)?.data?.toMetadata(media.mediaType, now())
 			}
 			if (rows.isNotEmpty()) dao.upsertAll(rows)
+			// Keyword names come in the same response: kept for the Your Taste screen.
+			val names = results.flatMap { (_, result) -> (result as? Result.Success)?.data?.keywordList().orEmpty() }
+				.filter { it.name.isNotBlank() }.distinctBy { it.id }.map { KeywordName(it.id, it.name) }
+			if (names.isNotEmpty()) tasteSettings.upsertKeywordNames(names)
 			fetched += rows.size
 			results.forEach { (media, result) ->
 				if (result is Result.Error && result.error in TitleProblems) {
@@ -62,6 +69,23 @@ class MetadataStore(
 			if (fatal != null) return BackfillResult(fetched, remaining = missing.size - fetched, stoppedBy = fatal)
 		}
 		return BackfillResult(fetched, remaining = missing.size - fetched, stoppedBy = null)
+	}
+
+	/**
+	 * Names for [ids], from the device when known (saved during backfill), else asked of TMDB
+	 * once and kept. Ids TMDB can't name are left out.
+	 */
+	suspend fun keywordNames(ids: List<Int>): Map<Int, String> {
+		if (ids.isEmpty()) return emptyMap()
+		val known = tasteSettings.keywordNames(ids).associate { it.id to it.name }
+		val missing = ids.filter { it !in known }
+		if (missing.isEmpty()) return known
+		val fetched = coroutineScope {
+			missing.map { id -> async { tmdb.call { getKeyword(id) } } }.awaitAll()
+		}.mapNotNull { (it as? Result.Success)?.data?.takeIf { k -> k.id > 0 && k.name.isNotBlank() } }
+			.map { KeywordName(it.id, it.name) }
+		if (fetched.isNotEmpty()) tasteSettings.upsertKeywordNames(fetched)
+		return known + fetched.associate { it.id to it.name }
 	}
 
 	data class BackfillResult(val fetched: Int, val remaining: Int, val stoppedBy: NetworkError?)
@@ -84,7 +108,7 @@ private fun MetadataResponseModel.toMetadata(mediaType: String, fetchedAt: Long)
 	id = id,
 	mediaType = mediaType,
 	genreIds = genres.map { it.id }.toIdText(),
-	keywordIds = (keywords?.keywords.orEmpty() + keywords?.results.orEmpty()).map { it.id }.distinct().take(MaxKeywords).toIdText(),
+	keywordIds = keywordList().map { it.id }.distinct().take(MaxKeywords).toIdText(),
 	collectionId = collection?.id?.takeIf { it > 0 },
 	originalLanguage = originalLanguage?.takeIf { it.isNotBlank() },
 	year = (releaseDate ?: firstAirDate)?.take(4)?.toIntOrNull(),
@@ -94,6 +118,8 @@ private fun MetadataResponseModel.toMetadata(mediaType: String, fetchedAt: Long)
 	popularity = popularity,
 	fetchedAt = fetchedAt
 )
+
+private fun MetadataResponseModel.keywordList() = keywords?.keywords.orEmpty() + keywords?.results.orEmpty()
 
 /** TMDB lists keywords most-relevant first; the tail is mostly noise. */
 private const val MaxKeywords = 20

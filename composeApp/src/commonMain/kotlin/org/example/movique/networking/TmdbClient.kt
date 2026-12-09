@@ -52,6 +52,9 @@ class TmdbClient(
 			parameter("language", "en-US")
 		}
 
+	/** A keyword's name, for keywords stored before their names were kept. */
+	suspend fun getKeyword(id: Int): Result<MetadataResponseModel.Named, NetworkError> = get("keyword/$id")
+
 	suspend fun multiSearch(query: String, page: Int = 1): Result<MultiSearchResponseModel, NetworkError> {
 		if (query.isBlank()) throw IllegalArgumentException("Query cannot be blank")
 		return get("search/multi") {

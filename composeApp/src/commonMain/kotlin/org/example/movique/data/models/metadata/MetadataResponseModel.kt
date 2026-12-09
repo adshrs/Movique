@@ -29,7 +29,10 @@ data class MetadataResponseModel(
 	/** Movies send keywords.keywords, TV sends keywords.results. */
 	@Serializable
 	data class Keywords(
-		@SerialName("keywords") val keywords: List<IdOnly> = emptyList(),
-		@SerialName("results") val results: List<IdOnly> = emptyList()
+		@SerialName("keywords") val keywords: List<Named> = emptyList(),
+		@SerialName("results") val results: List<Named> = emptyList()
 	)
+
+	@Serializable
+	data class Named(@SerialName("id") val id: Int = 0, @SerialName("name") val name: String = "")
 }

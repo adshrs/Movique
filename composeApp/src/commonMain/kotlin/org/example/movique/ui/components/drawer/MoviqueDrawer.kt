@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
 import org.example.movique.AboutScreen
 import org.example.movique.RandomPickScreen
 import org.example.movique.SettingsScreen
+import org.example.movique.YourTasteScreen
 import org.example.movique.theme.logoBrush
 import org.example.movique.theme.topBarTitle
 
@@ -59,7 +60,7 @@ private val DiscoverEntries = listOf(
 	DrawerEntry("Franchises", Icons.Rounded.VideoLibrary, null)
 )
 private val YouEntries = listOf(
-	DrawerEntry("Your Taste", Icons.Rounded.AutoAwesome, null),
+	DrawerEntry("Your Taste", Icons.Rounded.AutoAwesome, YourTasteScreen),
 	DrawerEntry("Not Interested", Icons.Rounded.VisibilityOff, null)
 )
 private val AppEntries = listOf(
