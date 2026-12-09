@@ -98,6 +98,7 @@ import org.example.movique.theme.Accent
 import org.example.movique.theme.TopBarHeight
 import org.example.movique.ui.components.loader.MoviquePullToRefresh
 import org.example.movique.ui.components.topbar.BackTopBar
+import org.example.movique.ui.components.chip.CountFilterChip
 import org.example.movique.viewmodel.ComingSoonFilter
 import org.example.movique.viewmodel.ComingSoonViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -231,48 +232,11 @@ private fun FilterRow(selected: ComingSoonFilter, items: List<UpcomingItem>, ena
 				ComingSoonFilter.LIBRARY -> LibraryColor
 				ComingSoonFilter.FOR_YOU -> ForYouColor
 			}
-			FilterChip(filter.label, count.takeIf { enabled }, dot, filter == selected) { onSelect(filter) }
+			CountFilterChip(filter.label, count.takeIf { enabled }, dot, filter == selected) { onSelect(filter) }
 		}
 	}
 }
 
-@Composable
-private fun FilterChip(label: String, count: Int?, dot: Color?, selected: Boolean, onClick: () -> Unit) {
-	val colors = MaterialTheme.colorScheme
-	val content = if (selected) colors.onPrimary else colors.onSurface
-	Row(
-		modifier = Modifier
-			.height(IntrinsicSize.Min)
-			.clip(CircleShape)
-			.background(if (selected) colors.primary else colors.surfaceContainer)
-			.clickable(onClick = onClick)
-			.padding(
-				start = if (dot != null) 12.dp else 14.dp,
-				end = if (count != null) 5.dp else 14.dp,
-				top = 5.dp,
-				bottom = 5.dp
-			),
-		verticalAlignment = Alignment.CenterVertically
-	) {
-		if (dot != null) {
-			Box(Modifier.size(7.dp).background(dot, CircleShape))
-			Spacer(Modifier.width(6.dp))
-		}
-		// Same height with or without a count, so the chips line up.
-		Text(label, style = MaterialTheme.typography.labelLarge, color = content)
-		if (count != null) {
-			Spacer(Modifier.width(6.dp))
-			Box(
-				Modifier
-					.background(content.copy(alpha = 0.12f), CircleShape)
-					.padding(horizontal = 8.dp, vertical = 2.dp),
-				contentAlignment = Alignment.Center
-			) {
-				Text("$count", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = content)
-			}
-		}
-	}
-}
 
 @Composable
 private fun IncompleteNotice(onRetry: () -> Unit) {

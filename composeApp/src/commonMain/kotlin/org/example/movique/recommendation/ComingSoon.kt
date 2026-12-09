@@ -1,5 +1,6 @@
 package org.example.movique.recommendation
 
+import org.example.movique.data.repository.NotInterestedRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -59,6 +60,7 @@ class ComingSoon internal constructor(
 	private val tmdb: BackgroundTmdb,
 	private val cache: ResponseCacheDao,
 	private val candidates: CandidateSource,
+	private val notInterested: NotInterestedRepository,
 	private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() }
 ) {
 	private val json = Json { ignoreUnknownKeys = true }
@@ -166,7 +168,8 @@ class ComingSoon internal constructor(
 			}
 		}.awaitAll()
 
-		val libraryKeys = saved.mapTo(HashSet()) { it.mediaType to it.id }
+		// Library titles show in their own section; Not interested ones never come back here.
+		val libraryKeys = saved.mapTo(HashSet()) { it.mediaType to it.id } + notInterested.keys().map { it.mediaType to it.id }
 		val picks = lists.flatMap { (it as? Result.Success)?.data.orEmpty() }
 			.distinctBy { it.mediaType to it.id }
 			.filter { !it.adult && (it.mediaType to it.id) !in libraryKeys && it.posterPath != null }

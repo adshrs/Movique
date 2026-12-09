@@ -27,6 +27,8 @@ import org.example.movique.data.local.TitleInterestDao
 import org.example.movique.data.local.TasteSettingsDao
 import org.example.movique.data.local.GenreDial
 import org.example.movique.data.local.toDials
+import org.example.movique.data.local.NotInterested
+import org.example.movique.data.local.NotInterestedDao
 import kotlinx.coroutines.flow.combine
 import org.example.movique.data.repository.UserLibraryRepository
 import org.example.movique.util.Result
@@ -71,6 +73,7 @@ class RecommendationEngine internal constructor(
 	private val cache: ResponseCacheDao,
 	private val interest: TitleInterestDao,
 	private val tasteSettings: TasteSettingsDao,
+	private val notInterested: NotInterestedDao,
 	private val tracker: InteractionTracker,
 	private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() }
 ) {
@@ -100,15 +103,19 @@ class RecommendationEngine internal constructor(
 		delay(StartDelayMs)
 		cache.deleteOlderThan(now() - CacheKeepFor.inWholeMilliseconds)
 		interest.deleteInactiveSince(now() - InterestKeepFor.inWholeMilliseconds)
-		combine(library.observeAll(), tasteSettings.observeGenrePreferences()) { saved, prefs -> saved to prefs.toDials() }
+		combine(library.observeAll(), tasteSettings.observeGenrePreferences(), notInterested.observeAll()) { saved, prefs, hidden ->
+			Inputs(saved, prefs.toDials(), hidden)
+		}
 			.debounce(LibraryQuietMs) // a burst of taps becomes one run
-			.collectLatest { (saved, dials) ->
-				// A newer library state (or a changed genre dial) cancels this run; finished work is already saved.
-				val signature = signatureOf(saved, dials)
+			.collectLatest { inputs ->
+				// A newer library state (or a changed genre dial, or a title marked Not interested)
+				// cancels this run; finished work is already saved.
+				val saved = inputs.saved
+				val signature = signatureOf(inputs)
 				var snapshot = (_state.value as? FeedState.Ready)?.snapshot
-				if (snapshot == null) snapshot = rebuild(saved, dials, signature, fullRefresh = true) // first feed: don't wait for metadata
+				if (snapshot == null) snapshot = rebuild(inputs, signature, fullRefresh = true) // first feed: don't wait for metadata
 
-				val toDescribe = metadataOrder(saved, interest.getAll())
+				val toDescribe = metadataOrder(saved, interest.getAll(), inputs.hidden)
 				val backfill = EngineLog.timed("metadata backfill (${toDescribe.size} titles)") { metadata.backfill(toDescribe) }
 				if (backfill.fetched > 0 || backfill.stoppedBy != null) {
 					EngineLog.log("metadata: fetched ${backfill.fetched}, missing ${backfill.remaining}" + (backfill.stoppedBy?.let { ", stopped: $it" } ?: ""))
@@ -123,7 +130,7 @@ class RecommendationEngine internal constructor(
 					backfill.fetched >= maxOf(5, saved.size / 10) -> true // the profile learned a lot more
 					else -> false
 				}
-				if (due) rebuild(saved, dials, signature, fullRefresh = snapshot == null || age!! > RebuildAfter.inWholeMilliseconds)
+				if (due) rebuild(inputs, signature, fullRefresh = snapshot == null || age!! > RebuildAfter.inWholeMilliseconds)
 			}
 	}
 
@@ -141,14 +148,13 @@ class RecommendationEngine internal constructor(
 	suspend fun refreshNow() = withContext(Dispatchers.Default) {
 		loadSaved()
 		tracker.flush() // so cards seen just now count in this build
-		val saved = library.observeAll().first()
-		val dials = tasteSettings.getGenrePreferences().toDials()
-		rebuild(saved, dials, signatureOf(saved, dials), fullRefresh = true)
+		val inputs = Inputs(library.observeAll().first(), tasteSettings.getGenrePreferences().toDials(), notInterested.getAll())
+		rebuild(inputs, signatureOf(inputs), fullRefresh = true)
 	}
 
 	/** Builds and publishes a new feed; keeps the old one if this build found nothing to show. */
-	private suspend fun rebuild(saved: List<SavedMedia>, dials: Map<Int, GenreDial>, signature: String, fullRefresh: Boolean): FeedSnapshot? = buildLock.withLock {
-		val snapshot = EngineLog.timed("feed build (${if (fullRefresh) "full" else "update"})") { build(saved, dials, signature, fullRefresh) }
+	private suspend fun rebuild(inputs: Inputs, signature: String, fullRefresh: Boolean): FeedSnapshot? = buildLock.withLock {
+		val snapshot = EngineLog.timed("feed build (${if (fullRefresh) "full" else "update"})") { build(inputs, signature, fullRefresh) }
 		if (snapshot == null) {
 			if (_state.value == FeedState.Loading) _state.value = FeedState.Unavailable
 			return@withLock (_state.value as? FeedState.Ready)?.snapshot
@@ -158,13 +164,17 @@ class RecommendationEngine internal constructor(
 		snapshot
 	}
 
-	private suspend fun build(saved: List<SavedMedia>, dials: Map<Int, GenreDial>, signature: String, fullRefresh: Boolean): FeedSnapshot? = coroutineScope {
+	private suspend fun build(inputs: Inputs, signature: String, fullRefresh: Boolean): FeedSnapshot? = coroutineScope {
+		val (saved, dials, hiddenRows) = inputs
 		val nowMs = now()
 		val libraryKeys = saved.mapTo(HashSet()) { MediaKey(it.id, it.mediaType) }
+		val hidden = hiddenRows.mapTo(HashSet()) { it.key }
+		// Never recommended again: treated like titles already in the library.
+		val exclude = libraryKeys + hidden
 		val interestRows = interest.getAll()
 		val libraryTitles = Signals.weigh(saved, nowMs)
-		val lookedAt = Signals.weighInterest(interestRows, libraryKeys, nowMs)
-		val titles = libraryTitles + lookedAt
+		val lookedAt = Signals.weighInterest(interestRows, exclude, nowMs)
+		val titles = libraryTitles + lookedAt + Signals.weighNotInterested(hiddenRows, libraryKeys, nowMs)
 		val positives = titles.filter { it.weight > 0 }
 		if (positives.isEmpty()) {
 			// Nothing to go on yet: no personal rows (Home shows its general rows).
@@ -218,16 +228,16 @@ class RecommendationEngine internal constructor(
 		val fatigue = Signals.fatigue(interestRows, nowMs)
 		val dates = DateMarks(Instant.fromEpochMilliseconds(nowMs))
 		val ranked = EngineLog.timed("ranking ${lists.sumOf { it.items.size }} candidates from ${lists.size} lists") {
-			Ranker.rank(lists, profile, libraryKeys, dates, limit = FeedSize, penalties = fatigue)
+			Ranker.rank(lists, profile, exclude, dates, limit = FeedSize, penalties = fatigue)
 		}
 		val rows = EngineLog.timed("personal rows") {
-			PersonalRows.build(ranked, lists, profile, libraryKeys, dates, fatigue)
+			PersonalRows.build(ranked, lists, profile, exclude, dates, fatigue)
 		}
 		val seeds = seedLists.map { (it.origin as Origin.Seed).seed } + toFetch
 		EngineLog.log(
 			"feed: ${ranked.size} picks, ${seedLists.size} cached + ${toFetch.size} fetched seeds " +
 				"(${seeds.count { !it.fromLibrary }} looked-at), profile from ${profile.learnedFrom} titles, " +
-				"${lookedAt.size} looked-at titles, ${fatigue.size} faded, $failures failed requests, " +
+				"${lookedAt.size} looked-at titles, ${hidden.size} not interested, ${fatigue.size} faded, $failures failed requests, " +
 				"scores #1 ${ranked.firstOrNull()?.score.fmt()} #10 ${ranked.getOrNull(9)?.score.fmt()} #20 ${ranked.getOrNull(19)?.score.fmt()} #60 ${ranked.lastOrNull()?.score.fmt()}"
 		)
 		EngineLog.log("rows: " + rows.joinToString { "${it.title} (${it.items.size})" })
@@ -325,7 +335,7 @@ class RecommendationEngine internal constructor(
 	 * Titles to keep metadata for, most telling first: the library by signal strength, then the
 	 * titles the user looked at most (capped, they matter less).
 	 */
-	private fun metadataOrder(saved: List<SavedMedia>, interestRows: List<TitleInterest>): List<MediaKey> {
+	private fun metadataOrder(saved: List<SavedMedia>, interestRows: List<TitleInterest>, hidden: List<NotInterested>): List<MediaKey> {
 		val nowMs = now()
 		val libraryKeys = saved.mapTo(HashSet()) { MediaKey(it.id, it.mediaType) }
 		val fromLibrary = saved.sortedByDescending { abs(Signals.weightOf(it, nowMs)) }.map { MediaKey(it.id, it.mediaType) }
@@ -333,11 +343,14 @@ class RecommendationEngine internal constructor(
 			.sortedByDescending { it.weight }
 			.take(MaxLookedAtWithMetadata)
 			.map { it.key }
-		return fromLibrary + lookedAt
+		// Not-interested titles teach a little too, so they need metadata (newest first, capped).
+		val notInterested = hidden.asSequence().map { it.key }.filter { it !in libraryKeys }.take(MaxNotInterestedWithMetadata).toList()
+		return fromLibrary + lookedAt + notInterested
 	}
 
 	/** Changes whenever any library title's flags or rating, or a genre dial, change. Cheap: one pass, no allocation per field. */
-	private fun signatureOf(saved: List<SavedMedia>, dials: Map<Int, GenreDial>): String {
+	private fun signatureOf(inputs: Inputs): String {
+		val (saved, dials, hidden) = inputs
 		var hash = 17L
 		saved.sortedWith(compareBy({ it.mediaType }, { it.id })).forEach {
 			hash = hash * 31 + it.id
@@ -346,7 +359,8 @@ class RecommendationEngine internal constructor(
 			hash = hash * 31 + (it.userRating?.times(2)?.toInt() ?: -1)
 		}
 		dials.entries.sortedBy { it.key }.forEach { hash = hash * 31 + it.key * 7 + it.value.code }
-		return "${saved.size}:$hash"
+		hidden.sortedWith(compareBy({ it.mediaType }, { it.id })).forEach { hash = hash * 31 + it.id * 3 + it.mediaType.hashCode() }
+		return "${saved.size}:${hidden.size}:$hash"
 	}
 
 	/**
@@ -358,9 +372,10 @@ class RecommendationEngine internal constructor(
 		val nowMs = now()
 		val saved = library.observeAll().first()
 		val savedByKey = saved.associateBy { MediaKey(it.id, it.mediaType) }
-		val lookedAt = Signals.weighInterest(interest.getAll(), savedByKey.keys, nowMs)
+		val hiddenRows = notInterested.getAll()
+		val lookedAt = Signals.weighInterest(interest.getAll(), savedByKey.keys + hiddenRows.map { it.key }, nowMs)
 		val libraryTitles = Signals.weigh(saved, nowMs)
-		val titles = libraryTitles + lookedAt
+		val titles = libraryTitles + lookedAt + Signals.weighNotInterested(hiddenRows, savedByKey.keys, nowMs)
 		val meta = metadata.getAll().associateBy { MediaKey(it.id, it.mediaType) }
 		val profile = TasteProfile.build(titles, meta)
 		val counted = titles.filter { it.weight > 0 && it.key in meta }
@@ -395,7 +410,10 @@ class RecommendationEngine internal constructor(
 		val nowMs = now()
 		val saved = library.observeAll().first()
 		val libraryKeys = saved.mapTo(HashSet()) { MediaKey(it.id, it.mediaType) }
-		val titles = Signals.weigh(saved, nowMs) + Signals.weighInterest(interest.getAll(), libraryKeys, nowMs)
+		val hiddenRows = notInterested.getAll()
+		val titles = Signals.weigh(saved, nowMs) +
+			Signals.weighInterest(interest.getAll(), libraryKeys + hiddenRows.map { it.key }, nowMs) +
+			Signals.weighNotInterested(hiddenRows, libraryKeys, nowMs)
 		val meta = metadata.getAll().associateBy { MediaKey(it.id, it.mediaType) }
 		TasteProfile.build(titles, meta).withDials(tasteSettings.getGenrePreferences().toDials())
 	}
@@ -430,5 +448,9 @@ class RecommendationEngine internal constructor(
 		/** Looked-at titles with no activity this long are forgotten. */
 		val InterestKeepFor = 180.days
 		const val MaxLookedAtWithMetadata = 100
+		const val MaxNotInterestedWithMetadata = 200
 	}
+
+	/** What a feed is built from; any change to it makes a new feed due. */
+	private data class Inputs(val saved: List<SavedMedia>, val dials: Map<Int, GenreDial>, val hidden: List<NotInterested>)
 }

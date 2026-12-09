@@ -22,7 +22,6 @@ import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,6 +41,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.example.movique.AboutScreen
 import org.example.movique.ComingSoonScreen
+import org.example.movique.NotInterestedScreen
+import androidx.compose.material.icons.rounded.ThumbDown
 import org.example.movique.RandomPickScreen
 import org.example.movique.SettingsScreen
 import org.example.movique.YourTasteScreen
@@ -62,7 +63,7 @@ private val DiscoverEntries = listOf(
 )
 private val YouEntries = listOf(
 	DrawerEntry("Your Taste", Icons.Rounded.AutoAwesome, YourTasteScreen),
-	DrawerEntry("Not Interested", Icons.Rounded.VisibilityOff, null)
+	DrawerEntry("Not Interested", Icons.Rounded.ThumbDown, NotInterestedScreen)
 )
 private val AppEntries = listOf(
 	DrawerEntry("Settings", Icons.Rounded.Settings, SettingsScreen),

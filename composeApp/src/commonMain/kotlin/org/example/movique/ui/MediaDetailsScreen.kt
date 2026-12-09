@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbDown
 import org.example.movique.ui.components.loader.MoviqueLoader
 import org.example.movique.theme.TopBarHeight
 import androidx.compose.ui.unit.sp
@@ -260,6 +262,7 @@ fun MediaDetailsScreen(
 
 	// User library: saved state from Room, and snackbars ("Added to Watchlist", with Undo)
 	val savedMedia by mediaDetailsViewModel.savedMedia.collectAsStateWithLifecycle()
+	val notInterested by mediaDetailsViewModel.isNotInterested.collectAsStateWithLifecycle()
 	val mediaSummary = remember(loadedMovie, loadedTvSeries, mediaType) {
 		if (mediaType == MediaType.TV) loadedTvSeries?.toMediaSummary() else loadedMovie?.toMediaSummary()
 	}
@@ -544,7 +547,14 @@ fun MediaDetailsScreen(
 				}
 
 				// Static Top Bar (Only Icon Buttons)
-				DetailsBackBar(onBack = { navController.popBackStack() })
+				DetailsBackBar(
+					onBack = { navController.popBackStack() },
+					actions = {
+						if (mediaSummary != null) NotInterestedButton(notInterested, round = true) {
+							mediaSummary?.let(mediaDetailsViewModel::toggleNotInterested)
+						}
+					}
+				)
 
 				// Animated Top Bar (Icon Buttons + Title)
 				AnimatedVisibility(
@@ -615,6 +625,13 @@ fun MediaDetailsScreen(
 									}
 								}
 							},
+							actions = {
+								if (mediaSummary != null) Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
+									NotInterestedButton(notInterested, round = false) {
+										mediaSummary?.let(mediaDetailsViewModel::toggleNotInterested)
+									}
+								}
+							},
 							colors = TopAppBarDefaults.topAppBarColors(
 								containerColor = Color.Transparent
 							)
@@ -655,7 +672,7 @@ fun MediaDetailsScreen(
 
 /** Transparent top bar with only the round Back button, drawn over the backdrop, loading and error states. */
 @Composable
-private fun DetailsBackBar(onBack: () -> Unit) {
+private fun DetailsBackBar(onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
 	TopAppBar(
 		expandedHeight = TopBarHeight,
 		modifier = Modifier.background(Color.Transparent),
@@ -680,10 +697,33 @@ private fun DetailsBackBar(onBack: () -> Unit) {
 				}
 			}
 		},
+		actions = {
+			Box(modifier = Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) { actions() }
+		},
 		colors = TopAppBarDefaults.topAppBarColors(
 			containerColor = Color.Transparent
 		)
 	)
+}
+
+/**
+ * Not interested: a thumbs-down in the top bar. Filled (in the error colour) once marked; tap again
+ * to take it back. [round] gives it the same translucent disc as the Back button over the backdrop.
+ */
+@Composable
+private fun NotInterestedButton(active: Boolean, round: Boolean, onClick: () -> Unit) {
+	IconButton(
+		onClick = onClick,
+		colors = if (round) IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(0.4f))
+		else IconButtonDefaults.iconButtonColors()
+	) {
+		Icon(
+			imageVector = if (active) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
+			contentDescription = if (active) "Undo not interested" else "Not interested",
+			tint = if (active) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+			modifier = Modifier.size(22.dp)
+		)
+	}
 }
 
 /** How long the page takes to fade into a movie's tint. */

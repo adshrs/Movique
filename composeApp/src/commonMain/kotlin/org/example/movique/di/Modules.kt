@@ -6,6 +6,7 @@ import org.example.movique.data.local.MoviqueDatabase
 import org.example.movique.data.local.buildMoviqueDatabase
 import org.example.movique.data.repository.TmdbRepository
 import org.example.movique.data.repository.UserLibraryRepository
+import org.example.movique.data.repository.NotInterestedRepository
 import org.example.movique.data.repository.FeedRepository
 import org.example.movique.recommendation.BackgroundTmdb
 import org.example.movique.recommendation.InteractionTracker
@@ -27,6 +28,7 @@ import org.example.movique.viewmodel.LibraryViewModel
 import org.example.movique.viewmodel.RandomPickViewModel
 import org.example.movique.viewmodel.YourTasteViewModel
 import org.example.movique.viewmodel.ComingSoonViewModel
+import org.example.movique.viewmodel.NotInterestedViewModel
 import org.example.movique.viewmodel.LibraryTabRequest
 import org.example.movique.viewmodel.MediaListViewModel
 import org.example.movique.viewmodel.SearchViewModel
@@ -54,19 +56,21 @@ val sharedModule = module {
 	single { get<MoviqueDatabase>().responseCacheDao() }
 	single { get<MoviqueDatabase>().titleInterestDao() }
 	single { get<MoviqueDatabase>().tasteSettingsDao() }
+	single { get<MoviqueDatabase>().notInterestedDao() }
 
 	// Provide Repositories
 	single { TmdbRepository(get()) }
 	single { UserLibraryRepository(get()) }
-	single { FeedRepository(get(), get()) }
+	single { NotInterestedRepository(get()) }
+	single { FeedRepository(get(), get(), get()) }
 
 	// Recommendation engine (background, see RecommendationEngine)
 	single { BackgroundTmdb(get()) }
 	single { MetadataStore(get(), get(), get(), get()) }
 	single { CandidateSource(get(), get()) }
 	single { InteractionTracker(get()) }
-	single { RecommendationEngine(get(), get(), get(), get(), get(), get(), get()) }
-	single { ComingSoon(get(), get(), get(), get(), get()) }
+	single { RecommendationEngine(get(), get(), get(), get(), get(), get(), get(), get()) }
+	single { ComingSoon(get(), get(), get(), get(), get(), get()) }
 
 	// Provide ViewModels
 	viewModelOf(::HomeViewModel)
@@ -79,5 +83,6 @@ val sharedModule = module {
 	viewModelOf(::RandomPickViewModel)
 	viewModelOf(::YourTasteViewModel)
 	viewModelOf(::ComingSoonViewModel)
+	viewModelOf(::NotInterestedViewModel)
 	single { LibraryTabRequest() }
 }

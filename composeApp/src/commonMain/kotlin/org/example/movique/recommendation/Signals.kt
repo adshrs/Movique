@@ -1,6 +1,7 @@
 package org.example.movique.recommendation
 
 import org.example.movique.data.local.MediaKey
+import org.example.movique.data.local.NotInterested
 import org.example.movique.data.local.SavedMedia
 import org.example.movique.data.local.TitleInterest
 import kotlin.math.min
@@ -39,6 +40,22 @@ internal object Signals {
 	private const val SeenPenalty = 0.035
 	private const val SeenTodayPenalty = 0.03
 	private const val OpenedPenalty = 0.04
+	/** A low rating is -2.5; Not interested is a gentle nudge. */
+	private const val NotInterestedWeight = -0.8
+
+	/**
+	 * Titles marked Not interested: a mild dislike, so similar titles drop a little. Much weaker
+	 * than a low rating (it may only mean "not now" or "seen elsewhere"), and it fades, but never
+	 * to nothing while the title stays on the list. Titles also in the library are skipped: what
+	 * the user did with them there says more.
+	 */
+	fun weighNotInterested(rows: List<NotInterested>, libraryKeys: Set<MediaKey>, now: Long): List<WeightedTitle> =
+		rows.mapNotNull { row ->
+			if (row.key in libraryKeys) return@mapNotNull null
+			val ageDays = (now - row.markedAt).coerceAtLeast(0) / DayMs
+			val weight = NotInterestedWeight * max(0.5.pow(ageDays / HalfLifeDays), 0.4)
+			WeightedTitle(row.key, row.title, row.markedAt, weight, fromLibrary = false)
+		}
 
 	fun weigh(library: List<SavedMedia>, now: Long): List<WeightedTitle> =
 		library.mapNotNull { media ->

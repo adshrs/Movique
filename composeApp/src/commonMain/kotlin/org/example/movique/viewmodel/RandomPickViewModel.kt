@@ -1,5 +1,6 @@
 package org.example.movique.viewmodel
 
+import org.example.movique.data.repository.NotInterestedRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -61,7 +62,8 @@ data class RandomPickState(
  */
 class RandomPickViewModel(
 	private val client: TmdbClient,
-	private val library: UserLibraryRepository
+	private val library: UserLibraryRepository,
+	private val notInterested: NotInterestedRepository
 ) : ViewModel() {
 	private val _state = MutableStateFlow(RandomPickState())
 	val state: StateFlow<RandomPickState> = _state.asStateFlow()
@@ -242,15 +244,19 @@ class RandomPickViewModel(
 		refill = viewModelScope.launch {
 			val options = _state.value
 			val watched = library.observeWatched().first().mapTo(HashSet()) { it.mediaType to it.id }
+			// Discover also skips titles marked Not interested; the user's own watchlist doesn't.
+			val hidden = if (options.source == PickSource.ANYTHING) notInterested.keys().mapTo(HashSet()) { it.mediaType to it.id } else emptySet()
 			val found = when (options.source) {
-				PickSource.ANYTHING -> fromDiscover(options.kind, QueueTarget - queue.size) { key(it) !in shown && (it.mediaType to it.id) !in watched }
+				PickSource.ANYTHING -> fromDiscover(options.kind, QueueTarget - queue.size) {
+					key(it) !in shown && (it.mediaType to it.id) !in watched && (it.mediaType to it.id) !in hidden
+				}
 				PickSource.WATCHLIST -> Result.Success(fromWatchlist(options.kind))
 			}
 			if (gen != generation) return@launch
 			refill = null
 			when (found) {
 				is Result.Success -> {
-					val fresh = found.data.filter { key(it) !in shown && (it.mediaType to it.id) !in watched }
+					val fresh = found.data.filter { key(it) !in shown && (it.mediaType to it.id) !in watched && (it.mediaType to it.id) !in hidden }
 					fresh.forEach { shown += key(it) }
 					queue += fresh
 					// Every watchlist title has been shown once: go round again (the last one shown goes last).

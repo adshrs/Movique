@@ -23,13 +23,15 @@ import org.example.movique.data.models.mediadetails.MovieDetailsResponseModel
 import org.example.movique.data.models.mediadetails.TvSeriesDetailsResponseModel
 import org.example.movique.data.repository.TmdbRepository
 import org.example.movique.data.repository.UserLibraryRepository
+import org.example.movique.data.repository.NotInterestedRepository
 import org.example.movique.util.NetworkError
 import org.example.movique.util.Result
 import org.example.movique.util.map
 
 class MediaDetailsViewModel(
 	private val tmdbRepository: TmdbRepository,
-	private val userLibrary: UserLibraryRepository
+	private val userLibrary: UserLibraryRepository,
+	private val notInterested: NotInterestedRepository
 ) : ViewModel() {
 	private val _isLoading = MutableStateFlow(false)
 	val isLoading: StateFlow<Boolean> get() = _isLoading
@@ -76,6 +78,13 @@ class MediaDetailsViewModel(
 		.flatMapLatest { (id, type) -> userLibrary.observeSavedMedia(id, type) }
 		.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+	/** Whether the title on screen is marked Not interested. */
+	@OptIn(ExperimentalCoroutinesApi::class)
+	val isNotInterested: StateFlow<Boolean> = libraryKey
+		.filterNotNull()
+		.flatMapLatest { (id, type) -> notInterested.observeIsHidden(id, type) }
+		.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
 	private val _libraryEvents = Channel<LibraryEvent>(Channel.BUFFERED)
 	val libraryEvents: Flow<LibraryEvent> = _libraryEvents.receiveAsFlow()
 
@@ -87,6 +96,19 @@ class MediaDetailsViewModel(
 	fun toggleWatched(media: MediaSummary) = runLibraryAction(Action.WATCHED) { userLibrary.toggleWatched(media) }
 	fun toggleWatchlist(media: MediaSummary) = runLibraryAction(Action.WATCHLIST) { userLibrary.toggleWatchlist(media) }
 	fun setRating(media: MediaSummary, rating: Float?) = runLibraryAction(Action.RATING) { userLibrary.setRating(media, rating) }
+
+	/** Marks or unmarks the title as Not interested, with Undo. */
+	fun toggleNotInterested(media: MediaSummary) {
+		viewModelScope.launch {
+			if (isNotInterested.value) {
+				notInterested.restore(media.id, media.mediaType)
+				_libraryEvents.send(LibraryEvent("Back in your recommendations") { viewModelScope.launch { notInterested.hide(media) } })
+			} else {
+				notInterested.hide(media)
+				_libraryEvents.send(LibraryEvent("Won't be recommended again") { viewModelScope.launch { notInterested.restore(media.id, media.mediaType) } })
+			}
+		}
+	}
 
 	private fun runLibraryAction(action: Action, block: suspend () -> LibraryChange) {
 		viewModelScope.launch {

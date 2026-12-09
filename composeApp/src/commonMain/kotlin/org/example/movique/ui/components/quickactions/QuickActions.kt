@@ -37,6 +37,8 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreTime
@@ -138,6 +140,7 @@ fun QuickActionsHost(content: @Composable () -> Unit) {
 	val viewModel = koinViewModel<QuickActionsViewModel>()
 	val snackbarHostState = remember { SnackbarHostState() }
 	val savedMedia by viewModel.savedMedia.collectAsStateWithLifecycle()
+	val notInterested by viewModel.isNotInterested.collectAsStateWithLifecycle()
 	val haptics = rememberStepHaptics()
 
 	// The last target stays drawn while the closing animation runs.
@@ -213,6 +216,7 @@ fun QuickActionsHost(content: @Composable () -> Unit) {
 				target = target,
 				progress = { progress.value },
 				saved = savedMedia,
+				notInterested = notInterested,
 				viewModel = viewModel,
 				onDismiss = state::dismiss
 			)
@@ -235,6 +239,7 @@ private fun Spotlight(
 	target: QuickActionTarget,
 	progress: () -> Float,
 	saved: org.example.movique.data.local.SavedMedia?,
+	notInterested: Boolean,
 	viewModel: QuickActionsViewModel,
 	onDismiss: () -> Unit
 ) {
@@ -272,6 +277,8 @@ private fun Spotlight(
 				onWatched = { haptics.click(); viewModel.toggleWatched(media) },
 				onRate = { showRating = true },
 				onWatchlist = { haptics.click(); viewModel.toggleWatchlist(media) },
+				notInterested = notInterested,
+				onNotInterested = { haptics.click(); viewModel.toggleNotInterested(media) },
 				onView = target.onView?.let { view -> { onDismiss(); view() } }
 			)
 		}
@@ -329,6 +336,8 @@ private fun ActionPill(
 	onWatched: () -> Unit,
 	onRate: () -> Unit,
 	onWatchlist: () -> Unit,
+	notInterested: Boolean,
+	onNotInterested: () -> Unit,
 	onView: (() -> Unit)?
 ) {
 	val primary = MaterialTheme.colorScheme.primary
@@ -372,6 +381,14 @@ private fun ActionPill(
 			activeColor = primary, inactiveColor = primary,
 			description = if (saved?.isWatchlist == true) "Remove from watchlist" else "Add to watchlist",
 			onClick = onWatchlist
+		)
+		VerticalDivider(Modifier.size(width = 0.5.dp, height = 22.dp), color = divider)
+		PillAction(
+			active = notInterested,
+			activeIcon = Icons.Rounded.ThumbDown, inactiveIcon = Icons.Outlined.ThumbDown,
+			activeColor = MaterialTheme.colorScheme.error, inactiveColor = primary,
+			description = if (notInterested) "Undo not interested" else "Not interested",
+			onClick = onNotInterested
 		)
 		if (onView != null) {
 			Spacer(Modifier.width(4.dp))

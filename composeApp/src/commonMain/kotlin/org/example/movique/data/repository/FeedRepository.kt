@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.example.movique.recommendation.FeedItem
+import org.example.movique.data.local.MediaKey
 import org.example.movique.recommendation.FeedSnapshot
 import org.example.movique.recommendation.FeedState
 import org.example.movique.recommendation.RecommendationEngine
@@ -15,8 +16,17 @@ import org.example.movique.util.Result
 /** Where every [MediaFeed] comes from: TMDB lists, or the recommendation engine's saved feed. */
 class FeedRepository(
 	private val tmdb: TmdbRepository,
-	private val engine: RecommendationEngine
+	private val engine: RecommendationEngine,
+	private val notInterested: NotInterestedRepository
 ) {
+	/**
+	 * Titles marked Not interested, as (mediaType, id). Personal rows drop them at once, without
+	 * waiting for the engine's next build (which leaves them out for good).
+	 */
+	val hiddenKeys: Flow<Set<Pair<String, Int>>> = notInterested.observeAll()
+		.map { rows -> rows.mapTo(HashSet()) { it.mediaType to it.id } }
+		.distinctUntilChanged()
+
 	/** The personal feed last handed out per row: to tell when a newer one is ready, and for "Why this?". */
 	private val delivered = HashMap<MediaFeed, FeedSnapshot>()
 
@@ -31,7 +41,9 @@ class FeedRepository(
 			?: return if (feed == MediaFeed.RECOMMENDED) Result.Error(NetworkError.NO_INTERNET) else Result.Success(FeedPage(emptyList(), 1))
 		delivered[feed] = snapshot
 		val row = snapshot.row(rowId)
-		return Result.Success(FeedPage(row?.items.orEmpty().map { it.toSummary() }, 1, row?.title, row?.screenTitle))
+		val hidden = notInterested.keys()
+		val items = row?.items.orEmpty().filter { MediaKey(it.id, it.mediaType) !in hidden }.map { it.toSummary() }
+		return Result.Success(FeedPage(items, 1, row?.title, row?.screenTitle))
 	}
 
 	/** Pull-to-refresh: personal rows are rebuilt from scratch first; TMDB lists are just fetched again. */

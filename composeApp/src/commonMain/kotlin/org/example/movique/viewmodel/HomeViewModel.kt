@@ -6,6 +6,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import org.example.movique.util.lastingAtLeast
 import kotlinx.coroutines.coroutineScope
@@ -24,7 +27,16 @@ class HomeViewModel(
 
 	/** First page of every feed fetched so far; a missing key means loading. Kept across mode switches. */
 	private val _feeds = MutableStateFlow<Map<MediaFeed, Result<FeedPage, NetworkError>>>(emptyMap())
-	val feeds: StateFlow<Map<MediaFeed, Result<FeedPage, NetworkError>>> = _feeds.asStateFlow()
+	/** [_feeds] with titles marked Not interested taken out of the personal rows straight away. */
+	val feeds: StateFlow<Map<MediaFeed, Result<FeedPage, NetworkError>>> =
+		combine(_feeds, feedRepository.hiddenKeys) { feeds, hidden ->
+			if (hidden.isEmpty()) feeds
+			else feeds.mapValues { (feed, result) ->
+				if (feed.isPersonal && result is Result.Success)
+					Result.Success(result.data.copy(items = result.data.items.filter { (it.mediaType to it.id) !in hidden }))
+				else result
+			}
+		}.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
 	private val inFlight = mutableSetOf<MediaFeed>()
 
