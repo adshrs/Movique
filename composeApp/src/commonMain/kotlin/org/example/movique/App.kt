@@ -153,6 +153,7 @@ import org.example.movique.ui.SettingsScreen
 import org.example.movique.ui.AboutScreen
 import org.example.movique.ui.RandomPickScreen
 import org.example.movique.ui.YourTasteScreen
+import org.example.movique.ui.ComingSoonScreen
 import org.example.movique.ui.SplashScreen
 import org.koin.compose.getKoin
 import org.koin.core.context.startKoin
@@ -255,6 +256,7 @@ private fun MoviqueAppContent(
 							heroComposable<AboutScreen> { AboutScreen(navController) }
 							heroComposable<RandomPickScreen> { RandomPickScreen(navController) }
 							heroComposable<YourTasteScreen> { YourTasteScreen(navController) }
+							heroComposable<ComingSoonScreen> { ComingSoonScreen(navController) }
 						}
 					}
 				}

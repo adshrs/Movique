@@ -19,6 +19,7 @@ import org.example.movique.data.models.mediadetails.MovieDetailsResponseModel
 import org.example.movique.data.models.mediadetails.TvSeriesDetailsResponseModel
 import org.example.movique.data.models.search.MultiSearchResponseModel
 import org.example.movique.data.models.metadata.MetadataResponseModel
+import org.example.movique.data.models.metadata.ScheduleResponseModel
 import org.example.movique.getTmdbApiKey
 import org.example.movique.util.NetworkError
 import org.example.movique.util.Result
@@ -51,6 +52,10 @@ class TmdbClient(
 			parameter("append_to_response", "keywords")
 			parameter("language", "en-US")
 		}
+
+	/** Release date, status and (for a show) the next episode: what Coming Soon shows. */
+	suspend fun getSchedule(mediaType: String, id: Int): Result<ScheduleResponseModel, NetworkError> =
+		get("$mediaType/$id") { parameter("language", "en-US") }
 
 	/** A keyword's name, for keywords stored before their names were kept. */
 	suspend fun getKeyword(id: Int): Result<MetadataResponseModel.Named, NetworkError> = get("keyword/$id")

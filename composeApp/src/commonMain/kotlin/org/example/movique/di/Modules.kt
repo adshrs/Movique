@@ -12,6 +12,7 @@ import org.example.movique.recommendation.InteractionTracker
 import org.example.movique.recommendation.MetadataStore
 import org.example.movique.recommendation.CandidateSource
 import org.example.movique.recommendation.RecommendationEngine
+import org.example.movique.recommendation.ComingSoon
 import org.example.movique.networking.TmdbClient
 import org.example.movique.networking.createHttpClient
 import org.example.movique.networking.DEBUG_BUILD
@@ -25,6 +26,7 @@ import org.example.movique.viewmodel.LibraryStatusViewModel
 import org.example.movique.viewmodel.LibraryViewModel
 import org.example.movique.viewmodel.RandomPickViewModel
 import org.example.movique.viewmodel.YourTasteViewModel
+import org.example.movique.viewmodel.ComingSoonViewModel
 import org.example.movique.viewmodel.LibraryTabRequest
 import org.example.movique.viewmodel.MediaListViewModel
 import org.example.movique.viewmodel.SearchViewModel
@@ -64,6 +66,7 @@ val sharedModule = module {
 	single { CandidateSource(get(), get()) }
 	single { InteractionTracker(get()) }
 	single { RecommendationEngine(get(), get(), get(), get(), get(), get(), get()) }
+	single { ComingSoon(get(), get(), get(), get(), get()) }
 
 	// Provide ViewModels
 	viewModelOf(::HomeViewModel)
@@ -75,5 +78,6 @@ val sharedModule = module {
 	viewModelOf(::LibraryViewModel)
 	viewModelOf(::RandomPickViewModel)
 	viewModelOf(::YourTasteViewModel)
+	viewModelOf(::ComingSoonViewModel)
 	single { LibraryTabRequest() }
 }

@@ -41,6 +41,7 @@ import androidx.navigation.NavHostController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.example.movique.AboutScreen
+import org.example.movique.ComingSoonScreen
 import org.example.movique.RandomPickScreen
 import org.example.movique.SettingsScreen
 import org.example.movique.YourTasteScreen
@@ -56,7 +57,7 @@ private class DrawerEntry(val label: String, val icon: ImageVector, val route: A
 // Only things not reachable from the bottom bar, Home's tabs or the Library's tabs.
 private val DiscoverEntries = listOf(
 	DrawerEntry("Random Pick", Icons.Rounded.Shuffle, RandomPickScreen),
-	DrawerEntry("Coming Soon", Icons.Rounded.CalendarMonth, null),
+	DrawerEntry("Coming Soon", Icons.Rounded.CalendarMonth, ComingSoonScreen),
 	DrawerEntry("Franchises", Icons.Rounded.VideoLibrary, null)
 )
 private val YouEntries = listOf(

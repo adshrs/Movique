@@ -41,3 +41,5 @@ object AboutScreen
 object RandomPickScreen
 @Serializable
 object YourTasteScreen
+@Serializable
+object ComingSoonScreen

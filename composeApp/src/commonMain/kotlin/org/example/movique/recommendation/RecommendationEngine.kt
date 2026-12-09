@@ -390,6 +390,16 @@ class RecommendationEngine internal constructor(
 		)
 	}
 
+	/** The taste profile as the feed uses it (with the genre dials), for other screens (Coming Soon). Local only. */
+	internal suspend fun currentProfile(): TasteProfile = withContext(Dispatchers.Default) {
+		val nowMs = now()
+		val saved = library.observeAll().first()
+		val libraryKeys = saved.mapTo(HashSet()) { MediaKey(it.id, it.mediaType) }
+		val titles = Signals.weigh(saved, nowMs) + Signals.weighInterest(interest.getAll(), libraryKeys, nowMs)
+		val meta = metadata.getAll().associateBy { MediaKey(it.id, it.mediaType) }
+		TasteProfile.build(titles, meta).withDials(tasteSettings.getGenrePreferences().toDials())
+	}
+
 	private fun whyItCounts(media: SavedMedia): String = buildList {
 		if (media.isFavorite) add("Favourite")
 		media.userRating?.let { add("Rated ${if (it % 1f == 0f) it.toInt().toString() else it.toString()}★") }
