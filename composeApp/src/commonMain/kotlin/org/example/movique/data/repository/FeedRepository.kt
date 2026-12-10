@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.example.movique.recommendation.FeedItem
+import org.example.movique.recommendation.FeedRows
 import org.example.movique.data.local.MediaKey
 import org.example.movique.data.local.MediaSummary
 import org.example.movique.data.local.MediaType
@@ -46,7 +47,10 @@ class FeedRepository(
 			return Result.Success(FeedPage(items, 1))
 		}
 		val rowId = feed.personalRow ?: return tmdb.getFeed(feed, page)
-		if (page > 1) return Result.Success(FeedPage(emptyList(), totalPages = 1)) // one ranked list, no paging
+		if (page > 1) {
+			// Only "Recommended For You" goes on past its built list; the other personal rows are one list.
+			return if (feed == MediaFeed.RECOMMENDED) morePicks(page) else Result.Success(FeedPage(emptyList(), totalPages = 1))
+		}
 		val snapshot = engine.awaitFeed()
 			// Only the main row shows the error (with Retry); the others just stay hidden.
 			?: return if (feed == MediaFeed.RECOMMENDED) Result.Error(NetworkError.NO_INTERNET) else Result.Success(FeedPage(emptyList(), 1))
@@ -54,7 +58,33 @@ class FeedRepository(
 		val row = snapshot.row(rowId)
 		val hidden = notInterested.keys()
 		val items = row?.items.orEmpty().filter { MediaKey(it.id, it.mediaType) !in hidden }.map { it.toSummary() }
-		return Result.Success(FeedPage(items, 1, row?.title, row?.screenTitle))
+		val endless = feed == MediaFeed.RECOMMENDED && items.isNotEmpty()
+		return Result.Success(FeedPage(items, if (endless) Int.MAX_VALUE else 1, row?.title, row?.screenTitle))
+	}
+
+	/** Where "Recommended For You" has got to past its built list; starts over with each new build. */
+	private class More(val builtAt: Long, val shown: HashSet<MediaKey>, var nextSourcePage: Int = 2, val items: ArrayList<FeedItem> = ArrayList())
+	private var more: More? = null
+	private val moreLock = Mutex()
+
+	private suspend fun morePicks(page: Int): Result<FeedPage, NetworkError> = moreLock.withLock {
+		val snapshot = delivered[MediaFeed.RECOMMENDED] ?: engine.awaitFeed() ?: return Result.Error(NetworkError.NO_INTERNET)
+		val state = more?.takeIf { it.builtAt == snapshot.builtAt }
+			?: More(snapshot.builtAt, snapshot.row(FeedRows.TopPicks)?.items.orEmpty().mapTo(HashSet()) { MediaKey(it.id, it.mediaType) })
+				.also { more = it }
+		return when (val r = engine.morePicks(state.nextSourcePage, state.shown)) {
+			is Result.Success -> {
+				val picks = r.data
+				state.nextSourcePage = picks.nextSourcePage
+				picks.items.forEach { state.shown += MediaKey(it.id, it.mediaType) }
+				state.items += picks.items
+				// When every source is out, the page count ends here so the list stops asking.
+				val total = if (picks.exhausted) (if (picks.items.isEmpty()) page - 1 else page) else Int.MAX_VALUE
+				Result.Success(FeedPage(picks.items.map { it.toSummary() }, total))
+			}
+			is Result.Error -> r
+			Result.Loading -> Result.Error(NetworkError.UNKNOWN)
+		}
 	}
 
 	/** Pull-to-refresh: personal rows are rebuilt from scratch first; TMDB lists are just fetched again. */
@@ -87,6 +117,7 @@ class FeedRepository(
 	/** The engine's notes on a card in a personal row, from the build that row is showing. */
 	fun why(feed: MediaFeed, id: Int, mediaType: String): FeedItem? =
 		feed.personalRow?.let { delivered[feed]?.row(it) }?.items?.firstOrNull { it.id == id && it.mediaType == mediaType }
+			?: more?.takeIf { feed == MediaFeed.RECOMMENDED }?.items?.firstOrNull { it.id == id && it.mediaType == mediaType }
 
 	/** Emits whenever the engine's feed state changes (first build done, failed, rebuilt). */
 	val recommendationUpdates: Flow<FeedState> = engine.state.map { it }.distinctUntilChanged()

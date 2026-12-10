@@ -56,13 +56,15 @@ internal class CandidateSource(
 		path: String,
 		/** Fixed kind for lists that don't say (Discover); null when each result says (recommendations, trending). */
 		mediaType: String?,
-		params: Map<String, String> = emptyMap()
+		params: Map<String, String> = emptyMap(),
+		/** TMDB page; [key] must already tell pages apart. */
+		page: Int = 1
 	): Result<List<Candidate>, NetworkError> {
 		val stored = cache.get(key)
 		if (stored != null && now() - stored.fetchedAt <= maxAge.inWholeMilliseconds) {
 			stored.decode()?.let { return Result.Success(it) }
 		}
-		return when (val result = tmdb.call { getList(path, page = 1, params) }) {
+		return when (val result = tmdb.call { getList(path, page = page, params) }) {
 			is Result.Success -> {
 				val items = result.data.toCandidates(mediaType)
 				cache.upsert(CachedResponse(key, json.encodeToString(CandidateList.serializer(), CandidateList(items)), now()))

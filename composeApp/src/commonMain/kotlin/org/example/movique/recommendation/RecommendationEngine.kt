@@ -33,6 +33,7 @@ import org.example.movique.data.local.FollowedPerson
 import org.example.movique.data.local.FollowedPersonDao
 import kotlinx.coroutines.flow.combine
 import org.example.movique.data.repository.UserLibraryRepository
+import org.example.movique.util.NetworkError
 import org.example.movique.util.Result
 import kotlin.math.abs
 import kotlin.random.Random
@@ -51,6 +52,9 @@ sealed interface FeedState {
 	/** The first build failed (e.g. offline on first launch); retried at the next chance. */
 	data object Unavailable : FeedState
 }
+
+/** A batch past the built feed; [nextSourcePage] is the TMDB page to ask for next time. */
+internal data class MorePicks(val items: List<FeedItem>, val nextSourcePage: Int, val exhausted: Boolean)
 
 /**
  * The recommendation engine. While the app is in the foreground it keeps library metadata filled
@@ -257,6 +261,64 @@ class RecommendationEngine internal constructor(
 		)
 	}
 
+	/**
+	 * More for "Recommended For You" past the built feed, so the full list never runs out: the same
+	 * sources (the strongest library titles, the taste and follow lists, trending) one TMDB page
+	 * deeper, ranked the same way, leaving out everything in [shown]. Tries a few pages on if one
+	 * holds nothing new. Discover lists run hundreds of pages deep, so this keeps going for as long
+	 * as anyone scrolls; [MorePicks.exhausted] only when every source is out.
+	 */
+	internal suspend fun morePicks(sourcePage: Int, shown: Set<MediaKey>): Result<MorePicks, NetworkError> = withContext(Dispatchers.Default) {
+		val nowMs = now()
+		val saved = library.observeAll().first()
+		val libraryKeys = saved.mapTo(HashSet()) { MediaKey(it.id, it.mediaType) }
+		val hiddenRows = notInterested.getAll()
+		val interestRows = interest.getAll()
+		val exclude = libraryKeys + hiddenRows.map { it.key }
+		val titles = Signals.weigh(saved, nowMs) + Signals.weighInterest(interestRows, exclude, nowMs) +
+			Signals.weighNotInterested(hiddenRows, libraryKeys, nowMs)
+		val positives = titles.filter { it.weight > 0 }
+		if (positives.isEmpty()) return@withContext Result.Success(MorePicks(emptyList(), sourcePage, exhausted = true))
+		val meta = metadata.getAll().associateBy { MediaKey(it.id, it.mediaType) }
+		val profile = TasteProfile.build(titles, meta).withDials(tasteSettings.getGenrePreferences().toDials())
+		val seeds = positives.sortedByDescending { it.weight }.take(MoreSeeds)
+		val queries = tasteQueries(profile) + followQueries(following.getAll()) + exploreQueries(profile, nowMs)
+		val fatigue = Signals.fatigue(interestRows, nowMs)
+		val dates = DateMarks(Instant.fromEpochMilliseconds(nowMs))
+
+		var page = sourcePage
+		repeat(MorePageTries) {
+			val fetched = coroutineScope {
+				seeds.map { seed ->
+					async {
+						candidates.get("${seedKey(seed)}@$page", SeedTtl, "${seed.key.mediaType}/${seed.key.id}/recommendations", mediaType = null, page = page)
+							.let { r -> (r as? Result.Success)?.let { SourcedList(Origin.Seed(seed), it.data) } }
+					}
+				} + queries.map { q ->
+					async {
+						candidates.get("${q.cacheKey}&page=$page", q.ttl, q.path, q.mediaType, q.params, page = page)
+							.let { r ->
+								(r as? Result.Success)?.let {
+									val origin = if (q.strength > 0) Origin.Taste(q.strength, q.label) else Origin.Explore(q.differentGenre)
+									SourcedList(origin, it.data)
+								}
+							}
+					}
+				}
+			}.awaitAll()
+			val lists = fetched.filterNotNull()
+			if (lists.isEmpty()) return@withContext Result.Error(NetworkError.NO_INTERNET)
+			if (lists.all { it.items.isEmpty() }) return@withContext Result.Success(MorePicks(emptyList(), page + 1, exhausted = true))
+			val ranked = Ranker.rank(lists, profile, exclude + shown, dates, limit = MorePerPage, penalties = fatigue)
+			page++
+			if (ranked.isNotEmpty()) {
+				EngineLog.log("more picks: ${ranked.size} from source page ${page - 1}")
+				return@withContext Result.Success(MorePicks(ranked.map { it.toItem() }, page, exhausted = false))
+			}
+		}
+		Result.Success(MorePicks(emptyList(), page, exhausted = true))
+	}
+
 	private data class Query(
 		val path: String,
 		/** Null when each result says its own kind (trending). */
@@ -454,6 +516,10 @@ class RecommendationEngine internal constructor(
 		const val StartDelayMs = 2_000L
 		const val LibraryQuietMs = 1_500L
 		const val FeedSize = 60
+		/** Past the feed (see morePicks): library titles asked for one more page each, and titles per batch. */
+		const val MoreSeeds = 10
+		const val MorePerPage = 40
+		const val MorePageTries = 3
 		const val MaxSeeds = 40
 		const val AlwaysSeedLatest = 3
 		const val AlwaysSeedLookedAt = 2
