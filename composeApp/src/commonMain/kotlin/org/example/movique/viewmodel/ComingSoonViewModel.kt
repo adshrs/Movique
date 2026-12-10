@@ -14,7 +14,7 @@ import org.example.movique.recommendation.ComingSoon
 import org.example.movique.recommendation.UpcomingItem
 import kotlin.time.Clock
 
-enum class ComingSoonFilter(val label: String) { ALL("All"), LIBRARY("Your library"), FOR_YOU("For you") }
+enum class ComingSoonFilter(val label: String) { ALL("All"), LIBRARY("Your library"), FOLLOWING("Following"), FOR_YOU("For you") }
 
 data class ComingSoonState(
 	val loading: Boolean = true,
@@ -30,7 +30,8 @@ data class ComingSoonState(
 		get() = when (filter) {
 			ComingSoonFilter.ALL -> items
 			ComingSoonFilter.LIBRARY -> items.filter { it.fromLibrary }
-			ComingSoonFilter.FOR_YOU -> items.filter { !it.fromLibrary }
+			ComingSoonFilter.FOLLOWING -> items.filter { it.fromFollowing }
+			ComingSoonFilter.FOR_YOU -> items.filter { !it.fromLibrary && !it.fromFollowing }
 		}
 }
 

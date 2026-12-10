@@ -1,5 +1,8 @@
 package org.example.movique.ui
 
+import org.example.movique.ui.components.text.SectionHeader
+import org.example.movique.ui.components.hero.ShimmerImage
+import org.example.movique.ui.components.hero.BackdropHero
 import org.example.movique.viewmodel.libraryKey
 import org.example.movique.ui.components.badge.LocalLibraryStatus
 import org.example.movique.ui.components.badge.LibraryStatusBadges
@@ -550,20 +553,6 @@ private fun ExplorePage(
 }
 
 @Composable
-private fun SectionHeader(title: String, subtitle: String?, top: Dp) {
-	Row(
-		modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding).padding(top = top, bottom = 12.dp),
-		verticalAlignment = Alignment.Bottom
-	) {
-		Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-		if (subtitle != null) {
-			Spacer(Modifier.width(8.dp))
-			Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 2.dp))
-		}
-	}
-}
-
-@Composable
 private fun CenterNote(text: String) {
 	Text(
 		text,
@@ -809,25 +798,6 @@ private fun BannerDeck(c: CuratedFranchise, progress: FranchiseProgress?, width:
 	}
 }
 
-/**
- * An image that shimmers until it has loaded: while [waiting] (nothing to load yet) and while
- * [model] downloads. If it fails (or there's no image) the plain background shows instead.
- */
-@Composable
-private fun ShimmerImage(model: String?, waiting: Boolean, contentDescription: String?, modifier: Modifier) {
-	var loading by remember(model) { mutableStateOf(model != null) }
-	Box(modifier.then(if (waiting || loading) Modifier.shimmer() else Modifier)) {
-		if (model != null) AsyncImage(
-			model = model,
-			contentDescription = contentDescription,
-			contentScale = ContentScale.Crop,
-			onSuccess = { loading = false },
-			onError = { loading = false },
-			modifier = Modifier.fillMaxSize()
-		)
-	}
-}
-
 @Composable
 private fun PosterBox(path: String?, description: String, modifier: Modifier) {
 	Box(
@@ -995,61 +965,29 @@ private fun FranchiseHero(
 	parallax: () -> Float,
 	onTitleCenter: (Float) -> Unit
 ) {
-	val background = MaterialTheme.colorScheme.background
 	val franchise = p?.franchise
 	val backdrop = franchise?.let { f -> f.backdropPath ?: f.films.firstNotNullOfOrNull { it.backdropPath } }
-	Box(Modifier.fillMaxWidth()) {
-		Box(
-			Modifier
-				.fillMaxWidth()
-				.aspectRatio(16f / 11f)
-				.clipToBounds()
-		) {
-			ShimmerImage(
-				model = image(backdrop, "w1280"),
-				waiting = franchise == null,
-				contentDescription = null,
-				modifier = Modifier.fillMaxSize().graphicsLayer { translationY = parallax() }
-			)
-			val fade = remember(background) { backdropOverlayBrush(background) }
-			Box(Modifier.fillMaxSize().background(fade))
-		}
-		Row(
-			Modifier
-				.align(Alignment.BottomStart)
-				.fillMaxWidth()
-				.padding(horizontal = ScreenPadding)
-				// Sits on the backdrop's lower edge: the poster's top half over the image.
-				.offset(y = 72.dp),
-			verticalAlignment = Alignment.Bottom
-		) {
+	BackdropHero(
+		backdropUrl = image(backdrop, "w1280"),
+		waiting = franchise == null,
+		title = franchise?.name ?: name,
+		parallax = parallax,
+		onTitleCenter = onTitleCenter,
+		image = {
 			PosterBox(
 				franchise?.posterPath ?: posterPath, name,
 				Modifier.width(112.dp).lightCardShadow(PosterShape).then(if (heroKey != null) Modifier.heroPoster(heroKey) else Modifier)
 			)
-			Spacer(Modifier.width(16.dp))
-			Column(Modifier.weight(1f).padding(bottom = 6.dp)) {
-				// Same title and meta styles as a title's details page.
-				Text(
-					franchise?.name ?: name,
-					style = MaterialTheme.typography.titleRegular,
-					color = MaterialTheme.colorScheme.onSurface,
-					maxLines = 3,
-					overflow = TextOverflow.Ellipsis,
-					modifier = Modifier.onGloballyPositioned { onTitleCenter(it.boundsInWindow().center.y) }
-				)
-				if (franchise != null) {
-					Text(
-						filmCount(franchise.films.size) + (p.upcoming.size.takeIf { it > 0 }?.let { "  •  $it coming" } ?: ""),
-						style = MaterialTheme.typography.labelLarge,
-						color = MaterialTheme.colorScheme.tertiary.copy(0.8f)
-					)
-				}
-			}
+		}
+	) {
+		if (franchise != null) {
+			Text(
+				filmCount(franchise.films.size) + (p.upcoming.size.takeIf { it > 0 }?.let { "  •  $it coming" } ?: ""),
+				style = MaterialTheme.typography.labelLarge,
+				color = MaterialTheme.colorScheme.tertiary.copy(0.8f)
+			)
 		}
 	}
-	// Room for the part of the poster row that hangs below the backdrop.
-	Spacer(Modifier.height(72.dp))
 }
 
 /** Three small tiles: how far along (a ring), the years the series spans, and its average rating. */

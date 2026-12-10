@@ -50,6 +50,10 @@ import org.example.movique.AboutScreen
 import org.example.movique.ComingSoonScreen
 import org.example.movique.NotInterestedScreen
 import org.example.movique.FranchisesScreen
+import org.example.movique.FollowingScreen
+import org.example.movique.ui.FollowPinkDark
+import org.example.movique.ui.FollowPinkLight
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.ThumbDown
 import org.example.movique.RandomPickScreen
 import org.example.movique.SettingsScreen
@@ -67,10 +71,10 @@ private class DrawerEntry(val label: String, val icon: ImageVector, val route: A
 /*
  * Each entry's icon has its own colour, picked for what it is (soft in dark mode, deeper in light):
  * gold for the luck of a random pick, teal for what's ahead, blue for film series, violet for
- * the "magic" of your taste, red for what you turned down, green for About, grey for Settings.
+ * the "magic" of your taste, pink for the people you follow, red for what you turned down, green for About, grey for Settings.
  */
 @Composable
-private fun drawerTint(dark: Color, light: Color): Color = if (LocalIsDarkTheme.current) dark else light
+internal fun drawerTint(dark: Color, light: Color): Color = if (LocalIsDarkTheme.current) dark else light
 
 // Only things not reachable from the bottom bar, Home's tabs or the Library's tabs.
 private val DiscoverEntries = listOf(
@@ -80,6 +84,7 @@ private val DiscoverEntries = listOf(
 )
 private val YouEntries = listOf(
 	DrawerEntry("Your Taste", Icons.Rounded.AutoAwesome, YourTasteScreen) { drawerTint(Color(0xFFB59AE6), Color(0xFF6A47B8)) },
+	DrawerEntry("Following", Icons.Rounded.Group, FollowingScreen) { drawerTint(FollowPinkDark, FollowPinkLight) },
 	DrawerEntry("Not Interested", Icons.Rounded.ThumbDown, NotInterestedScreen) { drawerTint(Color(0xFFE88080), Color(0xFFC0392B)) }
 )
 private val AppEntries = listOf(

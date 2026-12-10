@@ -59,7 +59,9 @@ fun MediaCastSection(
 	modifier: Modifier = Modifier,
 	mediaType: String,
 	movie: MovieDetailsResponseModel?,
-	tvSeries: TvSeriesDetailsResponseModel?
+	tvSeries: TvSeriesDetailsResponseModel?,
+	/** A cast or crew row was tapped: person id, name, profile picture. */
+	onPersonClick: (Int, String, String?) -> Unit = { _, _, _ -> }
 ) {
 	val castList = when (mediaType) {
 		"movie" -> movie?.credits?.cast ?: emptyList()
@@ -77,7 +79,7 @@ fun MediaCastSection(
 				Column(
 					modifier = Modifier
 						.fillMaxWidth()
-						.clickable { /* TODO: navigate to cast details */ }
+						.clickable { cast?.id?.let { onPersonClick(it, cast.name.orEmpty(), cast.profilePath) } }
 				) {
 					if (index == 0) Spacer(modifier = Modifier.height(16.dp))
 					else Spacer(modifier = Modifier.height(8.dp))

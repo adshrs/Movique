@@ -2,6 +2,7 @@
 
 package org.example.movique.ui
 
+import org.example.movique.PersonScreen
 import org.example.movique.ui.components.dropdown.CompactMenuItem
 import org.example.movique.ui.components.dropdown.CompactDropdownMenu
 import androidx.compose.material.icons.rounded.MoreVert
@@ -489,7 +490,8 @@ fun MediaDetailsScreen(
 												modifier = Modifier.fillMaxWidth(),
 												mediaType = mediaType,
 												movie = movie,
-												tvSeries = tvSeries
+												tvSeries = tvSeries,
+												onPersonClick = { id, name, profile -> navController.navigate(PersonScreen(id, name, profile)) }
 											)
 										}
 									}

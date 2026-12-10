@@ -23,6 +23,7 @@ import org.example.movique.data.models.mediadetails.TvSeriesDetailsResponseModel
 import org.example.movique.data.models.search.MultiSearchResponseModel
 import org.example.movique.data.models.metadata.MetadataResponseModel
 import org.example.movique.data.models.metadata.ScheduleResponseModel
+import org.example.movique.data.models.person.PersonResponseModel
 import org.example.movique.getTmdbApiKey
 import org.example.movique.util.NetworkError
 import org.example.movique.util.Result
@@ -70,6 +71,13 @@ class TmdbClient(
 	/** Which franchise a movie belongs to, if any (the details response, read for that one field). */
 	suspend fun getMovieCollection(id: Int): Result<MovieCollectionRef, NetworkError> =
 		get("movie/$id") { parameter("language", "en-US") }
+
+	/** A person (actor, director...) and every title they're credited on. */
+	suspend fun getPerson(id: Int): Result<PersonResponseModel, NetworkError> =
+		get("person/$id") {
+			parameter("append_to_response", "combined_credits")
+			parameter("language", "en-US")
+		}
 
 	/** Franchises whose name matches [query]. */
 	suspend fun searchCollections(query: String, page: Int = 1): Result<CollectionSearchResponseModel, NetworkError> =

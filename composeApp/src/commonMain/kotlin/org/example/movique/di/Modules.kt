@@ -7,6 +7,7 @@ import org.example.movique.data.local.buildMoviqueDatabase
 import org.example.movique.data.repository.TmdbRepository
 import org.example.movique.data.repository.UserLibraryRepository
 import org.example.movique.data.repository.NotInterestedRepository
+import org.example.movique.data.repository.FollowingRepository
 import org.example.movique.data.repository.FeedRepository
 import org.example.movique.recommendation.BackgroundTmdb
 import org.example.movique.recommendation.InteractionTracker
@@ -31,7 +32,10 @@ import org.example.movique.viewmodel.ComingSoonViewModel
 import org.example.movique.viewmodel.NotInterestedViewModel
 import org.example.movique.viewmodel.FranchisesViewModel
 import org.example.movique.viewmodel.FranchiseViewModel
+import org.example.movique.viewmodel.PersonViewModel
+import org.example.movique.viewmodel.FollowingViewModel
 import org.example.movique.recommendation.Franchises
+import org.example.movique.recommendation.People
 import org.example.movique.viewmodel.LibraryTabRequest
 import org.example.movique.viewmodel.MediaListViewModel
 import org.example.movique.viewmodel.SearchViewModel
@@ -60,11 +64,13 @@ val sharedModule = module {
 	single { get<MoviqueDatabase>().titleInterestDao() }
 	single { get<MoviqueDatabase>().tasteSettingsDao() }
 	single { get<MoviqueDatabase>().notInterestedDao() }
+	single { get<MoviqueDatabase>().followedPersonDao() }
 
 	// Provide Repositories
 	single { TmdbRepository(get()) }
 	single { UserLibraryRepository(get()) }
 	single { NotInterestedRepository(get()) }
+	single { FollowingRepository(get()) }
 	single { FeedRepository(get(), get(), get(), get()) }
 
 	// Recommendation engine (background, see RecommendationEngine)
@@ -73,8 +79,9 @@ val sharedModule = module {
 	single { Franchises(get(), get(), get(), get(), get()) }
 	single { CandidateSource(get(), get()) }
 	single { InteractionTracker(get()) }
-	single { RecommendationEngine(get(), get(), get(), get(), get(), get(), get(), get()) }
-	single { ComingSoon(get(), get(), get(), get(), get(), get()) }
+	single { RecommendationEngine(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+	single { People(get(), get(), get()) }
+	single { ComingSoon(get(), get(), get(), get(), get(), get(), get()) }
 
 	// Provide ViewModels
 	viewModelOf(::HomeViewModel)
@@ -90,5 +97,7 @@ val sharedModule = module {
 	viewModelOf(::NotInterestedViewModel)
 	viewModelOf(::FranchisesViewModel)
 	viewModelOf(::FranchiseViewModel)
+	viewModelOf(::PersonViewModel)
+	viewModelOf(::FollowingViewModel)
 	single { LibraryTabRequest() }
 }

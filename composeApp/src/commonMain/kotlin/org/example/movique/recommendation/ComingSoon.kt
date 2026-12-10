@@ -39,7 +39,9 @@ data class UpcomingItem(
 	/** In the user's library (vs picked for their taste). */
 	val fromLibrary: Boolean,
 	/** Why a taste pick is here: "You like Sci-Fi". */
-	val reason: String?
+	val reason: String?,
+	/** From an actor or director the user follows ("With …" / "By …" is the reason). */
+	val fromFollowing: Boolean = false
 )
 
 data class ComingSoonResult(
@@ -61,6 +63,7 @@ class ComingSoon internal constructor(
 	private val cache: ResponseCacheDao,
 	private val candidates: CandidateSource,
 	private val notInterested: NotInterestedRepository,
+	private val people: People,
 	private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() }
 ) {
 	private val json = Json { ignoreUnknownKeys = true }
@@ -72,12 +75,15 @@ class ComingSoon internal constructor(
 		coroutineScope {
 			val mine = async { fromLibrary(saved, today, force) }
 			val forYou = async { forYou(saved, today, force) }
+			val followed = async { fromFollowing(saved, today, force) }
 			val (libraryItems, libraryFailed) = mine.await()
 			val (tasteItems, tasteFailed) = forYou.await()
-			val libraryKeys = libraryItems.mapTo(HashSet()) { it.mediaType to it.id }
-			val items = (libraryItems + tasteItems.filter { (it.mediaType to it.id) !in libraryKeys })
+			val (followItems, followFailed) = followed.await()
+			// A title shows once: from the library first, then from people followed, then taste.
+			val items = (libraryItems + followItems + tasteItems)
+				.distinctBy { it.mediaType to it.id }
 				.sortedWith(compareBy({ it.date }, { !it.fromLibrary }, { it.title }))
-			ComingSoonResult(items, incomplete = libraryFailed || tasteFailed)
+			ComingSoonResult(items, incomplete = libraryFailed || tasteFailed || followFailed)
 		}
 	}
 
@@ -140,6 +146,27 @@ class ComingSoon internal constructor(
 
 	private fun ttlFor(model: ScheduleResponseModel): Duration =
 		if (model.status in Finished) FinishedTtl else ScheduleTtl
+
+	/** Upcoming titles from the actors and directors the user follows. */
+	private suspend fun fromFollowing(saved: List<SavedMedia>, today: LocalDate, force: Boolean): Pair<List<UpcomingItem>, Boolean> {
+		val feed = people.feed(force)
+		val skip = saved.mapTo(HashSet()) { it.mediaType to it.id } + notInterested.keys().map { it.mediaType to it.id }
+		val items = feed.releases.mapNotNull { r ->
+			val c = r.credit
+			val date = c.date ?: return@mapNotNull null
+			if (date < today || (c.mediaType to c.id) in skip) return@mapNotNull null
+			UpcomingItem(
+				id = c.id, mediaType = c.mediaType, title = c.title,
+				posterPath = c.posterPath, backdropPath = c.backdropPath, date = date,
+				detail = if (c.mediaType == MediaType.TV) "New series" else "Movie",
+				fromLibrary = false,
+				// Short, so the chip fits: "With Chris Pine", "By Denis Villeneuve".
+				reason = (if (r.people.all { it.department == Person.Directing }) "By " else "With ") + r.people.joinToString(" & ") { it.name },
+				fromFollowing = true
+			)
+		}
+		return items to feed.incomplete
+	}
 
 	/** Upcoming releases from Discover, ranked by the taste profile (dials included). */
 	private suspend fun forYou(saved: List<SavedMedia>, today: LocalDate, force: Boolean): Pair<List<UpcomingItem>, Boolean> = coroutineScope {

@@ -58,3 +58,15 @@ data class FranchiseScreen(
 	val posterPath: String? = null,
 	val heroKey: String? = null
 )
+
+/** Actors and directors the user follows: their new releases, and the people themselves. */
+@Serializable
+object FollowingScreen
+
+/** One person; [name] and [profilePath] let the page draw its header before it loads. */
+@Serializable
+data class PersonScreen(
+	val id: Int,
+	val name: String,
+	val profilePath: String? = null
+)

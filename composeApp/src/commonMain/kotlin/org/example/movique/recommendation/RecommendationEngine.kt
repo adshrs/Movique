@@ -29,6 +29,8 @@ import org.example.movique.data.local.GenreDial
 import org.example.movique.data.local.toDials
 import org.example.movique.data.local.NotInterested
 import org.example.movique.data.local.NotInterestedDao
+import org.example.movique.data.local.FollowedPerson
+import org.example.movique.data.local.FollowedPersonDao
 import kotlinx.coroutines.flow.combine
 import org.example.movique.data.repository.UserLibraryRepository
 import org.example.movique.util.Result
@@ -75,6 +77,7 @@ class RecommendationEngine internal constructor(
 	private val tasteSettings: TasteSettingsDao,
 	private val notInterested: NotInterestedDao,
 	private val tracker: InteractionTracker,
+	private val following: FollowedPersonDao,
 	private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() }
 ) {
 	private val json = Json { ignoreUnknownKeys = true }
@@ -103,8 +106,8 @@ class RecommendationEngine internal constructor(
 		delay(StartDelayMs)
 		cache.deleteOlderThan(now() - CacheKeepFor.inWholeMilliseconds)
 		interest.deleteInactiveSince(now() - InterestKeepFor.inWholeMilliseconds)
-		combine(library.observeAll(), tasteSettings.observeGenrePreferences(), notInterested.observeAll()) { saved, prefs, hidden ->
-			Inputs(saved, prefs.toDials(), hidden)
+		combine(library.observeAll(), tasteSettings.observeGenrePreferences(), notInterested.observeAll(), following.observeAll()) { saved, prefs, hidden, followed ->
+			Inputs(saved, prefs.toDials(), hidden, followed)
 		}
 			.debounce(LibraryQuietMs) // a burst of taps becomes one run
 			.collectLatest { inputs ->
@@ -148,7 +151,7 @@ class RecommendationEngine internal constructor(
 	suspend fun refreshNow() = withContext(Dispatchers.Default) {
 		loadSaved()
 		tracker.flush() // so cards seen just now count in this build
-		val inputs = Inputs(library.observeAll().first(), tasteSettings.getGenrePreferences().toDials(), notInterested.getAll())
+		val inputs = Inputs(library.observeAll().first(), tasteSettings.getGenrePreferences().toDials(), notInterested.getAll(), following.getAll())
 		rebuild(inputs, signatureOf(inputs), fullRefresh = true)
 	}
 
@@ -212,6 +215,11 @@ class RecommendationEngine internal constructor(
 		} + tasteQueries(profile).map { q ->
 			async {
 				candidates.get(q.cacheKey, TasteTtl, q.path, q.mediaType, q.params)
+					.let { r -> (r as? Result.Success)?.let { SourcedList(Origin.Taste(q.strength, q.label), it.data) } }
+			}
+		} + followQueries(inputs.followed).map { q ->
+			async {
+				candidates.get(q.cacheKey, FollowTtl, q.path, q.mediaType, q.params)
 					.let { r -> (r as? Result.Success)?.let { SourcedList(Origin.Taste(q.strength, q.label), it.data) } }
 			}
 		} + exploreQueries(profile, nowMs).map { q ->
@@ -308,6 +316,19 @@ class RecommendationEngine internal constructor(
 		}
 	}
 
+	/**
+	 * The films of the people the user follows (the most recently followed few), as taste lists:
+	 * a small boost, and "Because you follow …" as the reason when that's where a pick came from.
+	 */
+	private fun followQueries(followed: List<FollowedPerson>): List<Query> =
+		followed.take(MaxFollowQueries).map { person ->
+			Query(
+				"discover/movie", MediaType.MOVIE,
+				mapOf("with_people" to "${person.id}", "sort_by" to "popularity.desc", "vote_count.gte" to "50"),
+				strength = FollowStrength, label = "Because you follow ${person.name}"
+			)
+		}
+
 	/** Trending this week, plus acclaimed titles in a genre the user doesn't usually watch (changes daily). */
 	private fun exploreQueries(profile: TasteProfile, nowMs: Long): List<Query> {
 		val usual = profile.topGenres(5).map { it.first }.toSet()
@@ -360,7 +381,8 @@ class RecommendationEngine internal constructor(
 		}
 		dials.entries.sortedBy { it.key }.forEach { hash = hash * 31 + it.key * 7 + it.value.code }
 		hidden.sortedWith(compareBy({ it.mediaType }, { it.id })).forEach { hash = hash * 31 + it.id * 3 + it.mediaType.hashCode() }
-		return "${saved.size}:${hidden.size}:$hash"
+		inputs.followed.map { it.id }.sorted().forEach { hash = hash * 31 + it * 5 }
+		return "${saved.size}:${hidden.size}:${inputs.followed.size}:$hash"
 	}
 
 	/**
@@ -442,6 +464,11 @@ class RecommendationEngine internal constructor(
 		const val UpdateFetches = 3
 		val SeedTtl = 14.days
 		val TasteTtl = 3.days
+		/** A followed person's films: their newest change rarely, so a few days is fine. */
+		val FollowTtl = 3.days
+		const val MaxFollowQueries = 8
+		/** How much a followed person's list counts, next to taste lists (0..1). */
+		const val FollowStrength = 0.7
 		val RebuildAfter = 6.hours
 		val RetryIncompleteAfter = 5.minutes
 		val CacheKeepFor = 30.days
@@ -452,5 +479,10 @@ class RecommendationEngine internal constructor(
 	}
 
 	/** What a feed is built from; any change to it makes a new feed due. */
-	private data class Inputs(val saved: List<SavedMedia>, val dials: Map<Int, GenreDial>, val hidden: List<NotInterested>)
+	private data class Inputs(
+		val saved: List<SavedMedia>,
+		val dials: Map<Int, GenreDial>,
+		val hidden: List<NotInterested>,
+		val followed: List<FollowedPerson> = emptyList()
+	)
 }

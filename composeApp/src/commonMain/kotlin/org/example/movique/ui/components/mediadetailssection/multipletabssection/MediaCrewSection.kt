@@ -59,7 +59,9 @@ fun MediaCrewSection(
 	modifier: Modifier = Modifier,
 	mediaType: String,
 	movie: MovieDetailsResponseModel?,
-	tvSeries: TvSeriesDetailsResponseModel?
+	tvSeries: TvSeriesDetailsResponseModel?,
+	/** A cast or crew row was tapped: person id, name, profile picture. */
+	onPersonClick: (Int, String, String?) -> Unit = { _, _, _ -> }
 ) {
 	val crewList = when (mediaType) {
 		"movie" -> movie?.credits?.crew ?: emptyList()
@@ -77,9 +79,7 @@ fun MediaCrewSection(
 				Column(
 					modifier = Modifier
 						.fillMaxWidth()
-						.clickable(
-							onClick = { }
-						)
+						.clickable { crew?.id?.let { onPersonClick(it, crew.name.orEmpty(), crew.profilePath) } }
 				) {
 					if (crew == crewList.first()) {
 						Spacer(modifier = Modifier.height(16.dp))

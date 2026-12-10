@@ -13,16 +13,16 @@ const val DATABASE_FILE_NAME = "movique.db"
 
 // Version history: 1 library only · 2 adds the recommendation engine's metadata and response cache
 // · 3 adds title_interest (cards seen, details opened) · 4 adds genre_preference (Your Taste dials)
-// and keyword_name · 5 adds not_interested.
+// and keyword_name · 5 adds not_interested · 6 adds followed_person.
 // Only ever add AutoMigrations (or hand-written ones): a destructive fallback would wipe libraries.
 @Database(
 	entities = [
 		SavedMedia::class, MediaMetadata::class, CachedResponse::class, TitleInterest::class,
-		GenrePreference::class, KeywordName::class, NotInterested::class
+		GenrePreference::class, KeywordName::class, NotInterested::class, FollowedPerson::class
 	],
-	version = 5,
+	version = 6,
 	exportSchema = true,
-	autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)]
+	autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6)]
 )
 @ConstructedBy(MoviqueDatabaseConstructor::class)
 abstract class MoviqueDatabase : RoomDatabase() {
@@ -32,6 +32,7 @@ abstract class MoviqueDatabase : RoomDatabase() {
 	abstract fun titleInterestDao(): TitleInterestDao
 	abstract fun tasteSettingsDao(): TasteSettingsDao
 	abstract fun notInterestedDao(): NotInterestedDao
+	abstract fun followedPersonDao(): FollowedPersonDao
 }
 
 // Room's code generator writes the actual implementations for each platform.

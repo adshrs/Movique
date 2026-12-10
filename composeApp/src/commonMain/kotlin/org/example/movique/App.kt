@@ -157,6 +157,8 @@ import org.example.movique.ui.ComingSoonScreen
 import org.example.movique.ui.NotInterestedScreen
 import org.example.movique.ui.FranchisesScreen
 import org.example.movique.ui.FranchiseScreen
+import org.example.movique.ui.FollowingScreen
+import org.example.movique.ui.PersonScreen
 import org.example.movique.ui.SplashScreen
 import org.koin.compose.getKoin
 import org.koin.core.context.startKoin
@@ -265,6 +267,11 @@ private fun MoviqueAppContent(
 							heroComposable<FranchiseScreen> {
 								val args = it.toRoute<FranchiseScreen>()
 								FranchiseScreen(navController, args.id, args.name, args.posterPath, args.heroKey)
+							}
+							heroComposable<FollowingScreen> { FollowingScreen(navController) }
+							heroComposable<PersonScreen> {
+								val args = it.toRoute<PersonScreen>()
+								PersonScreen(navController, args.id, args.name, args.profilePath)
 							}
 						}
 					}

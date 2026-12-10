@@ -32,7 +32,9 @@ fun MultipleTabsSection(
 	modifier: Modifier = Modifier,
 	mediaType: String,
 	movie: MovieDetailsResponseModel?,
-	tvSeries: TvSeriesDetailsResponseModel?
+	tvSeries: TvSeriesDetailsResponseModel?,
+	/** A cast or crew row was tapped: person id, name, profile picture. */
+	onPersonClick: (Int, String, String?) -> Unit = { _, _, _ -> }
 ) {
 	// For Selectable Tabs
 	val tabs = listOf(
@@ -79,7 +81,8 @@ fun MultipleTabsSection(
 					modifier = Modifier,
 					mediaType = mediaType,
 					movie = movie,
-					tvSeries = tvSeries
+					tvSeries = tvSeries,
+					onPersonClick = onPersonClick
 				)
 			}
 
@@ -88,7 +91,8 @@ fun MultipleTabsSection(
 					modifier = Modifier,
 					mediaType = mediaType,
 					movie = movie,
-					tvSeries = tvSeries
+					tvSeries = tvSeries,
+					onPersonClick = onPersonClick
 				)
 			}
 

@@ -225,15 +225,19 @@ private fun FilterRow(selected: ComingSoonFilter, items: List<UpcomingItem>, ena
 			.padding(horizontal = ScreenPadding),
 		horizontalArrangement = Arrangement.spacedBy(8.dp)
 	) {
-		ComingSoonFilter.entries.forEach { filter ->
+		val followColor = followTint()
+		// Following only once someone followed has something coming (or it's the one selected).
+		ComingSoonFilter.entries.filter { it != ComingSoonFilter.FOLLOWING || it == selected || items.any { i -> i.fromFollowing } }.forEach { filter ->
 			val count = when (filter) {
 				ComingSoonFilter.ALL -> items.size
 				ComingSoonFilter.LIBRARY -> items.count { it.fromLibrary }
-				ComingSoonFilter.FOR_YOU -> items.count { !it.fromLibrary }
+				ComingSoonFilter.FOLLOWING -> items.count { it.fromFollowing }
+				ComingSoonFilter.FOR_YOU -> items.count { !it.fromLibrary && !it.fromFollowing }
 			}
 			val dot = when (filter) {
 				ComingSoonFilter.ALL -> null
 				ComingSoonFilter.LIBRARY -> LibraryColor
+				ComingSoonFilter.FOLLOWING -> followColor
 				ComingSoonFilter.FOR_YOU -> ForYouColor
 			}
 			CountFilterChip(filter.label, count.takeIf { enabled }, dot, filter == selected) { onSelect(filter) }
@@ -293,7 +297,11 @@ private fun GroupHeader(label: String, count: Int, first: Boolean) {
  */
 @Composable
 private fun ReleaseRow(item: UpcomingItem, today: LocalDate, showDate: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-	val accent = if (item.fromLibrary) LibraryColor else ForYouColor
+	val accent = when {
+		item.fromLibrary -> LibraryColor
+		item.fromFollowing -> followTint()
+		else -> ForYouColor
+	}
 	Row(modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
 		DateColumn(item.date, accent, visible = showDate)
 		Spacer(Modifier.width(DateGap))
@@ -465,6 +473,7 @@ private fun EmptyState(filter: ComingSoonFilter) {
 		Text(
 			when (filter) {
 				ComingSoonFilter.LIBRARY -> "Save upcoming movies or the shows you follow, and their release dates show up here."
+				ComingSoonFilter.FOLLOWING -> "Nothing announced yet from the actors and directors you follow."
 				ComingSoonFilter.FOR_YOU -> "Favourite or rate a few titles so Movique can pick upcoming releases for you."
 				ComingSoonFilter.ALL -> "Nothing is scheduled yet. Pull down to check again."
 			},
@@ -636,6 +645,7 @@ private fun MonthGrid(
 	val rows = (leading + daysInMonth + 6) / 7
 	val gold = LibraryColor
 	val teal = ForYouColor
+	val followPink = followTint()
 	val colors = MaterialTheme.colorScheme
 	Column(Modifier.padding(end = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
 		repeat(rows) { row ->
@@ -671,7 +681,8 @@ private fun MonthGrid(
 								Spacer(Modifier.height(2.dp))
 								Row(Modifier.height(4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
 									if (releases.any { it.fromLibrary }) Box(Modifier.size(4.dp).background(if (isSelected) colors.onPrimary else gold, CircleShape))
-									if (releases.any { !it.fromLibrary }) Box(Modifier.size(4.dp).background(if (isSelected) colors.onPrimary.copy(alpha = 0.7f) else teal, CircleShape))
+									if (releases.any { it.fromFollowing }) Box(Modifier.size(4.dp).background(if (isSelected) colors.onPrimary.copy(alpha = 0.85f) else followPink, CircleShape))
+									if (releases.any { !it.fromLibrary && !it.fromFollowing }) Box(Modifier.size(4.dp).background(if (isSelected) colors.onPrimary.copy(alpha = 0.7f) else teal, CircleShape))
 								}
 							}
 						}
