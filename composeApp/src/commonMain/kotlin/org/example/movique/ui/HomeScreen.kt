@@ -2,6 +2,9 @@
 
 package org.example.movique.ui
 
+import org.example.movique.ui.components.scrolltotop.ScrollToTopButton
+import org.example.movique.ui.components.scrolltotop.rememberScrolledFar
+import org.example.movique.ui.components.scrolltotop.scrollToTop
 import org.example.movique.ui.components.loader.MoviquePullToRefresh
 import org.example.movique.theme.TopBarHeight
 import org.example.movique.theme.topBarTitle
@@ -230,6 +233,14 @@ fun HomeScreen(
 				}
 			)
 		}
+
+		ScrollToTopButton(
+			visible = rememberScrolledFar(listState),
+			onClick = {
+				scope.launch { listState.scrollToTop() }
+				topBarState.heightOffset = 0f
+			}
+		)
 	}
 
 	whyFor?.let { (feed, media) ->

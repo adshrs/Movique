@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.ui.components.dropdown.CompactMenuItem
+import org.example.movique.ui.components.dropdown.CompactDropdownMenu
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlin.time.TimeSource
@@ -479,13 +481,11 @@ private fun KindMenu(kind: PickKind, onKind: (PickKind) -> Unit) {
 			Text(kind.menuLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
 			Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Change type", tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
 		}
-		DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp)) {
+		CompactDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
 			PickKind.entries.forEach { option ->
-				DropdownMenuItem(
-					text = { Text(option.menuLabel) },
-					trailingIcon = if (option == kind) {
-						{ Icon(Icons.Rounded.Check, contentDescription = "Selected", modifier = Modifier.size(20.dp)) }
-					} else null,
+				CompactMenuItem(
+					text = option.menuLabel,
+					selected = option == kind,
 					onClick = { open = false; onKind(option) }
 				)
 			}

@@ -2,6 +2,10 @@
 
 package org.example.movique.ui
 
+import org.example.movique.ui.components.scrolltotop.ScrollToTopButton
+import org.example.movique.ui.components.scrolltotop.rememberScrollToTop
+import org.example.movique.ui.components.scrolltotop.rememberScrolledFar
+import org.example.movique.ui.components.scrolltotop.scrollToTop
 import org.example.movique.ui.components.loader.MoviquePullToRefresh
 import org.example.movique.ui.components.loader.MoviqueLoader
 import org.example.movique.theme.TopBarHeight
@@ -208,6 +212,9 @@ fun MediaListScreen(
 				}
 			}
 		}
+
+		val scrollToTop = rememberScrollToTop { listState.scrollToTop() }
+		ScrollToTopButton(visible = rememberScrolledFar(listState), onClick = scrollToTop)
 
 		//Top Bar
 		TopAppBar(

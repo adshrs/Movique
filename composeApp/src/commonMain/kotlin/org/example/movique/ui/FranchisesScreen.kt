@@ -1,11 +1,84 @@
 package org.example.movique.ui
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import org.example.movique.viewmodel.libraryKey
+import org.example.movique.ui.components.badge.LocalLibraryStatus
+import org.example.movique.ui.components.badge.LibraryStatusBadges
+import org.example.movique.ui.components.topbar.RevealTitleBar
+import org.example.movique.ui.components.topbar.FloatingBackBar
+import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import org.example.movique.theme.topBarTitle
+import org.example.movique.theme.titleRegular
+import org.example.movique.ui.components.text.ExpandableOverview
+import kotlin.math.roundToInt
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import org.example.movique.viewmodel.ExploreState
+import org.example.movique.viewmodel.FranchisesState
+import org.example.movique.ui.components.library.LibraryEmptyState
+import org.example.movique.ui.components.tab.TwoToneTab
+import org.example.movique.ui.components.tab.TwoToneTabRow
+import org.example.movique.ui.components.topbar.collapsingHeaderSpace
+import org.example.movique.ui.components.topbar.CollapsedTabsGap
+import org.example.movique.theme.barColor
+import org.example.movique.theme.TopBarShape
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import org.example.movique.ui.components.scrolltotop.ScrollToTopButton
+import org.example.movique.ui.components.scrolltotop.rememberScrollToTop
+import org.example.movique.ui.components.scrolltotop.rememberScrolledFar
+import org.example.movique.ui.components.scrolltotop.scrollToTop
+import org.example.movique.ui.components.chip.CountFilterChip
+import org.example.movique.viewmodel.ExploreGenre
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +111,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +126,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -75,6 +146,8 @@ import org.example.movique.recommendation.FranchiseFilm
 import org.example.movique.recommendation.FranchiseHit
 import org.example.movique.recommendation.FranchiseProgress
 import org.example.movique.recommendation.Franchises
+import org.example.movique.ui.components.cardshimmer.ShimmerLine
+import org.example.movique.ui.components.cardshimmer.shimmer
 import org.example.movique.theme.Accent
 import org.example.movique.theme.TopBarHeight
 import org.example.movique.theme.lightCardShadow
@@ -83,8 +156,8 @@ import org.example.movique.ui.components.hero.heroPosterKey
 import org.example.movique.ui.components.loader.MoviqueLoader
 import org.example.movique.ui.components.mediadetailssection.backdropOverlayBrush
 import org.example.movique.ui.components.loader.MoviquePullToRefresh
-import org.example.movique.ui.components.searchbar.CustomSearchBar
 import org.example.movique.ui.components.topbar.BackTopBar
+import org.example.movique.ui.components.topbar.TabbedBackTopBar
 import org.example.movique.viewmodel.FranchiseSearch
 import org.example.movique.viewmodel.FranchiseState
 import org.example.movique.viewmodel.FranchiseViewModel
@@ -114,10 +187,21 @@ private fun image(path: String?, size: String = "w500") = path?.let { "https://i
 // Franchises: yours, search, and a hand-picked shelf
 // ---------------------------------------------------------------------------------------------
 
+/** The Franchises screen's two tabs. */
+private enum class FranchiseTab(val title: String) { EXPLORE("Explore"), YOURS("Yours") }
+
+private fun FranchiseTab.icon(selected: Boolean): ImageVector = when (this) {
+	FranchiseTab.YOURS -> if (selected) Icons.Rounded.VideoLibrary else Icons.Outlined.VideoLibrary
+	FranchiseTab.EXPLORE -> if (selected) Icons.Rounded.Explore else Icons.Outlined.Explore
+}
+
 /**
- * Franchises: the ones the user has started (with how far they are), a search for any
- * franchise, and a shelf of big ones to browse. Tapping one opens its page.
+ * Franchises, in two tabs under one header (like My Library): **Explore**, a shelf of franchises
+ * to browse by genre that keeps loading more; and **Yours**, the franchises the user has a movie
+ * from, grouped by how far along they are. Search sits behind the top bar's icon and covers both.
+ * Tapping a franchise opens its page.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FranchisesScreen(navController: NavHostController) {
 	val viewModel = koinViewModel<FranchisesViewModel>()
@@ -125,10 +209,49 @@ fun FranchisesScreen(navController: NavHostController) {
 	val query by viewModel.query.collectAsStateWithLifecycle()
 	val search by viewModel.search.collectAsStateWithLifecycle()
 	val shelf by viewModel.shelfProgress.collectAsStateWithLifecycle()
+	val explore by viewModel.explore.collectAsStateWithLifecycle()
 	val density = LocalDensity.current
-	val contentTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TopBarHeight
-	val contentTopPx = with(density) { contentTop.toPx() }
-	val searching = query.isNotBlank()
+	val scope = rememberCoroutineScope()
+	val searchTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TopBarHeight
+
+	// Search lives behind the top bar's icon: open, the title turns into the search field.
+	var searching by rememberSaveable { mutableStateOf(false) }
+	fun closeSearch() {
+		searching = false
+		viewModel.setQuery("")
+	}
+	// Back (button or gesture) closes the search before it leaves the screen.
+	NavigationBackHandler(
+		state = rememberNavigationEventState(NavigationEventInfo.None),
+		isBackEnabled = searching,
+		onBackCompleted = ::closeSearch
+	)
+
+	val tabs = FranchiseTab.entries
+	val pagerState = rememberPagerState { tabs.size }
+
+	// Like My Library: the title row slides away with the finger, the tabs stay pinned. The pages
+	// start where the header ends, kept at its expanded (largest) height so nothing shifts.
+	var headerHeight by rememberSaveable { mutableStateOf(0f) } // kept across navigation, so a returning hero poster lands on the right card
+	val topBarState = rememberTopAppBarState()
+	val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(topBarState)
+	LaunchedEffect(pagerState.currentPage, searching) { topBarState.heightOffset = 0f }
+
+	val mineState = rememberLazyListState()
+	val exploreState = rememberLazyListState()
+	val searchState = rememberLazyListState()
+	// Near the end of the shelf: explore for more franchises (the view model ignores repeats).
+	val nearEnd by remember {
+		derivedStateOf {
+			val info = exploreState.layoutInfo
+			val last = info.visibleItemsInfo.lastOrNull()?.index ?: return@derivedStateOf false
+			last >= info.totalItemsCount - 4
+		}
+	}
+	LaunchedEffect(nearEnd, explore.cards.size, explore.genre, state.loading) {
+		if (nearEnd && !state.loading) viewModel.loadMore()
+	}
+
 	// As many shelf columns as fit at a comfortable card width: 2 on phones, more on tablets,
 	// unfolded foldables and landscape. Follows the window, so it adapts on rotate and resize.
 	val windowWidth = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
@@ -138,103 +261,291 @@ fun FranchisesScreen(navController: NavHostController) {
 	fun open(id: Int, name: String, poster: String?, origin: String?) {
 		navController.navigate(FranchiseScreen(id, name, poster, heroKey = origin?.let { franchiseHeroKey(it, id) }))
 	}
+	val headerSpace = Modifier.collapsingHeaderSpace(topBarState, { headerHeight }, extra = 12.dp)
 
-	Box(Modifier.fillMaxSize()) {
+	Box(Modifier.fillMaxSize().then(if (searching) Modifier else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection))) {
 		Scaffold {
 			MoviquePullToRefresh(
 				isRefreshing = state.refreshing,
 				onRefresh = { viewModel.load(refresh = true) },
-				topPx = { contentTopPx },
+				topPx = { headerHeight + topBarState.heightOffset },
 				enabled = !state.loading && !searching
 			) {
-				LazyColumn(
-					state = rememberLazyListState(),
-					modifier = Modifier.fillMaxSize(),
-					contentPadding = PaddingValues(top = contentTop + 12.dp, bottom = 112.dp)
-				) {
-					item(key = "search", contentType = "search") {
-						CustomSearchBar(
-							query = query,
-							onQueryChange = viewModel::setQuery,
-							onSearch = viewModel::setQuery,
-							placeholder = "Search franchises",
-							modifier = Modifier.padding(horizontal = ScreenPadding)
+				if (searching) {
+					SearchPage(searchState, searchTop, query, search) { hit -> open(hit.id, hit.name, hit.posterPath, "search") }
+				} else HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize(), key = { tabs[it].name }) { page ->
+					when (tabs[page]) {
+						FranchiseTab.YOURS -> YoursPage(
+							state = state,
+							listState = mineState,
+							headerSpace = headerSpace,
+							emptyTop = with(density) { headerHeight.toDp() },
+							onExplore = { scope.launch { pagerState.animateScrollToPage(FranchiseTab.EXPLORE.ordinal) } },
+							onOpen = { p -> open(p.franchise.id, p.franchise.name, p.franchise.posterPath, "mine") }
 						)
-					}
-
-					if (searching) {
-						item(key = "search-gap") { Spacer(Modifier.height(16.dp)) }
-						when (val s = search) {
-							FranchiseSearch.Idle -> item(key = "hint") { CenterNote("Keep typing to search franchises") }
-							FranchiseSearch.Loading -> item(key = "loading") {
-								Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) { MoviqueLoader(size = 28.dp) }
-							}
-							FranchiseSearch.Failed -> item(key = "failed") { CenterNote("Couldn't search right now. Check your connection.") }
-							is FranchiseSearch.Results -> if (s.hits.isEmpty()) {
-								item(key = "none") { CenterNote("No franchises match \"${query.trim()}\"") }
-							} else {
-								items(s.hits, key = { "hit:${it.id}" }, contentType = { "hit" }) { hit ->
-									SearchHitRow(hit, Modifier.padding(horizontal = ScreenPadding).padding(bottom = CardGap)) {
-										open(hit.id, hit.name, hit.posterPath, "search")
-									}
-								}
-							}
-						}
-					} else {
-						item(key = "mine-header", contentType = "header") {
-							SectionHeader("Your franchises", subtitle = when {
-								state.loading -> null
-								state.mine.isEmpty() -> null
-								else -> "${state.mine.count { it.started && !it.complete }} in progress"
-							}, top = 20.dp)
-						}
-						when {
-							state.loading -> items(2, contentType = { "skeleton" }) { SkeletonRow() }
-							state.mine.isEmpty() -> item(key = "mine-empty") { MineEmpty() }
-							else -> items(state.mine, key = { "mine:${it.franchise.id}" }, contentType = { "mine" }) { p ->
-								MyFranchiseRow(
-									p,
-									Modifier.animateItem().padding(horizontal = ScreenPadding).padding(bottom = CardGap)
-								) { open(p.franchise.id, p.franchise.name, p.franchise.posterPath, "mine") }
-							}
-						}
-						if (state.incomplete) item(key = "incomplete") {
-							Text(
-								"Some franchises couldn't load. Pull down to try again.",
-								style = MaterialTheme.typography.bodySmall,
-								color = MaterialTheme.colorScheme.onSurfaceVariant,
-								modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp)
-							)
-						}
-
-						item(key = "popular-header", contentType = "header") {
-							SectionHeader("Popular franchises", subtitle = null, top = SectionGap - CardGap)
-						}
-						// Two cards a row; each row is one list item so rows recycle as you scroll.
-						items(Franchises.Curated.chunked(shelfColumns), key = { "shelf:${it.first().id}" }, contentType = { "shelf" }) { row ->
-							// Measured here, outside the row: the row sizes cards to the tallest one (intrinsics),
-							// which a BoxWithConstraints inside a card can't take part in.
-							BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding).padding(bottom = ShelfGap)) {
-								val cardWidth = (maxWidth - ShelfGap * (shelfColumns - 1)) / shelfColumns
-								Row(
-									Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-									horizontalArrangement = Arrangement.spacedBy(ShelfGap)
-								) {
-									row.forEach { c ->
-										LaunchedEffect(c.id) { viewModel.needShelf(c.id) }
-										ShelfCard(c, shelf[c.id], cardWidth, Modifier.weight(1f).fillMaxHeight()) {
-											open(c.id, c.name, c.posterPath, origin = null)
-										}
-									}
-									repeat(shelfColumns - row.size) { Spacer(Modifier.weight(1f)) }
-								}
-							}
-						}
+						FranchiseTab.EXPLORE -> ExplorePage(
+							explore = explore,
+							shelf = shelf,
+							listState = exploreState,
+							headerSpace = headerSpace,
+							shelfColumns = shelfColumns,
+							onGenre = viewModel::setGenre,
+							onNeed = viewModel::needShelf,
+							onRetry = viewModel::loadMore,
+							onOpen = { c -> open(c.id, c.name, c.posterPath, origin = null) }
+						)
 					}
 				}
 			}
 		}
-		BackTopBar(title = "Franchises", onBack = { navController.popBackStack() })
+
+		val current = when {
+			searching -> searchState
+			pagerState.currentPage == FranchiseTab.YOURS.ordinal -> mineState
+			else -> exploreState
+		}
+		ScrollToTopButton(
+			visible = rememberScrolledFar(current),
+			onClick = rememberScrollToTop {
+				topBarState.heightOffset = 0f
+				current.scrollToTop()
+			}
+		)
+
+		// Top bar with the tabs under it (one surface). Searching, the tabs step aside.
+		Column(
+			Modifier
+				.fillMaxWidth()
+				.onSizeChanged { if (!searching) headerHeight = maxOf(headerHeight, it.height.toFloat()) }
+				// Shaped background, not a clip: the tab indicator hangs half below the bar's edge.
+				.background(
+					Brush.verticalGradient(listOf(MaterialTheme.barColor, MaterialTheme.barColor.copy(0.9f))),
+					shape = TopBarShape
+				)
+		) {
+			TabbedBackTopBar(
+				title = "Franchises",
+				onBack = { if (searching) closeSearch() else navController.popBackStack() },
+				scrollBehavior = if (searching) null else scrollBehavior,
+				titleContent = if (searching) {
+					{ TopBarSearchField(query, viewModel::setQuery, "Search franchises") }
+				} else null,
+				actions = {
+					if (searching) {
+						if (query.isNotEmpty()) IconButton(onClick = { viewModel.setQuery("") }) {
+							Icon(Icons.Rounded.Clear, contentDescription = "Clear search")
+						}
+					} else {
+						IconButton(onClick = { searching = true }) {
+							Icon(Icons.Rounded.Search, contentDescription = "Search franchises")
+						}
+					}
+				}
+			)
+			if (!searching) {
+				CollapsedTabsGap(topBarState)
+				TwoToneTabRow(
+					tabs = tabs.mapIndexed { index, tab -> TwoToneTab(tab.title, tab.icon(selected = pagerState.currentPage == index)) },
+					selectedIndex = pagerState.currentPage,
+					onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
+					position = { pagerState.currentPage + pagerState.currentPageOffsetFraction }
+				)
+			}
+		}
+	}
+}
+
+/** Search results, under the plain (tab-less) top bar. */
+@Composable
+private fun SearchPage(listState: LazyListState, top: Dp, query: String, search: FranchiseSearch, onOpen: (FranchiseHit) -> Unit) {
+	LazyColumn(
+		state = listState,
+		modifier = Modifier.fillMaxSize(),
+		contentPadding = PaddingValues(top = top + 20.dp, bottom = 112.dp)
+	) {
+		when (search) {
+			FranchiseSearch.Idle -> item(key = "hint") {
+				CenterNote(if (query.isBlank()) "Search any franchise by name" else "Keep typing to search franchises")
+			}
+			FranchiseSearch.Loading -> item(key = "loading") {
+				Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) { MoviqueLoader(size = 28.dp) }
+			}
+			FranchiseSearch.Failed -> item(key = "failed") { CenterNote("Couldn't search right now. Check your connection.") }
+			is FranchiseSearch.Results -> if (search.hits.isEmpty()) {
+				item(key = "none") { CenterNote("No franchises match \"${query.trim()}\"") }
+			} else {
+				items(search.hits, key = { "hit:${it.id}" }, contentType = { "hit" }) { hit ->
+					SearchHitRow(hit, Modifier.padding(horizontal = ScreenPadding).padding(bottom = CardGap)) { onOpen(hit) }
+				}
+			}
+		}
+	}
+}
+
+/** The Yours tab's groups, one chip each. */
+private enum class MineGroup(val label: String) { IN_PROGRESS("In progress"), NOT_STARTED("Not started"), FINISHED("Finished") }
+
+/**
+ * The user's franchises, one group at a time, picked with chips (with counts): in progress, not
+ * started yet, finished. Opens on the first group that has any. Empty: a friendly note with a
+ * way into Explore.
+ */
+@Composable
+private fun YoursPage(
+	state: FranchisesState,
+	listState: LazyListState,
+	headerSpace: Modifier,
+	emptyTop: Dp,
+	onExplore: () -> Unit,
+	onOpen: (FranchiseProgress) -> Unit
+) {
+	if (!state.loading && state.mine.isEmpty()) {
+		LibraryEmptyState(
+			icon = Icons.Outlined.VideoLibrary,
+			title = "No franchises yet",
+			message = "Save or watch a movie that's part of a series and its franchise shows up here, with your progress.",
+			onBrowse = onExplore,
+			browseLabel = "Explore franchises",
+			browseIcon = Icons.Rounded.Explore,
+			modifier = Modifier.padding(top = emptyTop)
+		)
+		return
+	}
+	val groups = remember(state.mine) {
+		mapOf(
+			MineGroup.IN_PROGRESS to state.mine.filter { it.started && !it.complete },
+			MineGroup.NOT_STARTED to state.mine.filter { !it.started },
+			MineGroup.FINISHED to state.mine.filter { it.complete }
+		)
+	}
+	var picked by rememberSaveable { mutableStateOf<MineGroup?>(null) }
+	val selected = picked ?: MineGroup.entries.firstOrNull { groups.getValue(it).isNotEmpty() } ?: MineGroup.IN_PROGRESS
+	val shown = groups.getValue(selected)
+	val dotOf = mapOf(MineGroup.IN_PROGRESS to Accent.gold, MineGroup.NOT_STARTED to MaterialTheme.colorScheme.onSurfaceVariant, MineGroup.FINISHED to Accent.teal)
+	LazyColumn(
+		state = listState,
+		modifier = Modifier.fillMaxSize(),
+		contentPadding = PaddingValues(bottom = 112.dp)
+	) {
+		item(key = "header-space", contentType = "space") { Spacer(headerSpace) }
+		item(key = "groups", contentType = "chips") {
+			Row(
+				Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = ScreenPadding).padding(top = 2.dp, bottom = 14.dp),
+				horizontalArrangement = Arrangement.spacedBy(8.dp)
+			) {
+				MineGroup.entries.forEach { g ->
+					CountFilterChip(g.label, count = groups.getValue(g).size.takeIf { !state.loading }, dot = dotOf.getValue(g), selected = g == selected) { picked = g }
+				}
+			}
+		}
+		when {
+			state.loading -> items(3, contentType = { "skeleton" }) { SkeletonRow() }
+			shown.isEmpty() -> item(key = "group-empty:${selected.name}", contentType = "note") {
+				CenterNote(
+					when (selected) {
+						MineGroup.IN_PROGRESS -> "Nothing in progress. Watch a film from one of your franchises to start it."
+						MineGroup.NOT_STARTED -> "You've started every franchise you have."
+						MineGroup.FINISHED -> "No finished franchises yet. Keep going!"
+					}
+				)
+			}
+			else -> items(shown, key = { "mine:${it.franchise.id}" }, contentType = { "mine" }) { p ->
+				MyFranchiseRow(p, Modifier.animateItem().padding(horizontal = ScreenPadding).padding(bottom = CardGap)) { onOpen(p) }
+			}
+		}
+		if (state.incomplete) item(key = "incomplete") {
+			Text(
+				"Some franchises couldn't load. Pull down to try again.",
+				style = MaterialTheme.typography.bodySmall,
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp)
+			)
+		}
+	}
+}
+
+/** Genre chips, then the shelf of franchise cards, which keeps loading more as you near its end. */
+@Composable
+private fun ExplorePage(
+	explore: ExploreState,
+	shelf: Map<Int, FranchiseProgress>,
+	listState: LazyListState,
+	headerSpace: Modifier,
+	shelfColumns: Int,
+	onGenre: (ExploreGenre) -> Unit,
+	onNeed: (Int) -> Unit,
+	onRetry: () -> Unit,
+	onOpen: (CuratedFranchise) -> Unit
+) {
+	LazyColumn(
+		state = listState,
+		modifier = Modifier.fillMaxSize(),
+		contentPadding = PaddingValues(bottom = 112.dp)
+	) {
+		item(key = "header-space", contentType = "space") { Spacer(headerSpace) }
+		item(key = "genres", contentType = "genres") {
+			Row(
+				Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = ScreenPadding).padding(top = 2.dp, bottom = 14.dp),
+				horizontalArrangement = Arrangement.spacedBy(8.dp)
+			) {
+				ExploreGenre.entries.forEach { g ->
+					CountFilterChip(g.label, count = null, dot = null, selected = g == explore.genre) { onGenre(g) }
+				}
+			}
+		}
+		// A row of cards per list item, so rows recycle as you scroll. Loading, placeholder cards
+		// finish the last row and add more below it (three rows for a genre's first cards).
+		val shelfCards = if (!explore.loading) explore.cards else {
+			val fill = (shelfColumns - explore.cards.size % shelfColumns) % shelfColumns + shelfColumns * (if (explore.cards.isEmpty()) 3 else 1)
+			explore.cards + List(fill) { CuratedFranchise(id = -(it + 1), name = "", posterPath = null) }
+		}
+		items(shelfCards.chunked(shelfColumns), key = { "shelf:${explore.genre}:${it.first().id}" }, contentType = { "shelf" }) { row ->
+			// Measured here, outside the row: the row sizes cards to the tallest one (intrinsics),
+			// which a BoxWithConstraints inside a card can't take part in.
+			BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding).padding(bottom = ShelfGap)) {
+				val cardWidth = (maxWidth - ShelfGap * (shelfColumns - 1)) / shelfColumns
+				Row(
+					Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+					horizontalArrangement = Arrangement.spacedBy(ShelfGap)
+				) {
+					row.forEach { c ->
+						if (c.id > 0) LaunchedEffect(c.id) { onNeed(c.id) }
+						ShelfCard(c, shelf[c.id], cardWidth, Modifier.weight(1f).fillMaxHeight()) {
+							if (c.id > 0) onOpen(c)
+						}
+					}
+					repeat(shelfColumns - row.size) { Spacer(Modifier.weight(1f)) }
+				}
+			}
+		}
+		when {
+			explore.loading -> item(key = "explore-loading", contentType = "footer") {
+				Column(
+					Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp),
+					horizontalAlignment = Alignment.CenterHorizontally,
+					verticalArrangement = Arrangement.spacedBy(10.dp)
+				) {
+					MoviqueLoader(size = 28.dp)
+					Text("Finding more franchises…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+				}
+			}
+			explore.failed -> item(key = "explore-failed", contentType = "footer") {
+				Column(
+					Modifier.fillMaxWidth().padding(vertical = 20.dp),
+					horizontalAlignment = Alignment.CenterHorizontally,
+					verticalArrangement = Arrangement.spacedBy(10.dp)
+				) {
+					Text("Couldn't load more franchises.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+					CountFilterChip("Try again", count = null, dot = null, selected = true) { onRetry() }
+				}
+			}
+			explore.end && explore.cards.isEmpty() -> item(key = "explore-none", contentType = "footer") {
+				CenterNote("No ${explore.genre.label.lowercase()} franchises found")
+			}
+			explore.end -> item(key = "explore-end", contentType = "footer") {
+				CenterNote("That's every franchise we could find")
+			}
+		}
 	}
 }
 
@@ -325,27 +636,6 @@ private fun ProgressBar(fraction: Float, complete: Boolean, modifier: Modifier =
 }
 
 @Composable
-private fun MineEmpty() {
-	Row(
-		Modifier.padding(horizontal = ScreenPadding).fillMaxWidth().appCard().padding(16.dp),
-		verticalAlignment = Alignment.CenterVertically
-	) {
-		Box(
-			Modifier.size(44.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
-			contentAlignment = Alignment.Center
-		) {
-			Icon(Icons.Outlined.VideoLibrary, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
-		}
-		Spacer(Modifier.width(14.dp))
-		Text(
-			"Save or watch a movie that's part of a series and its franchise shows up here, with your progress.",
-			style = MaterialTheme.typography.bodySmall,
-			color = MaterialTheme.colorScheme.onSurfaceVariant
-		)
-	}
-}
-
-@Composable
 private fun SearchHitRow(hit: FranchiseHit, modifier: Modifier, onClick: () -> Unit) {
 	Row(
 		modifier.fillMaxWidth().appCard().clickable(onClick = onClick),
@@ -388,7 +678,8 @@ private fun ShelfCard(c: CuratedFranchise, progress: FranchiseProgress?, cardWid
 	) {
 		BannerDeck(c, progress, cardWidth)
 		Column(Modifier.padding(horizontal = 10.dp).padding(top = 8.dp, bottom = 10.dp)) {
-			Text(
+			if (c.name.isEmpty()) ShimmerLine(MaterialTheme.typography.titleSmall, fraction = 0.7f)
+			else Text(
 				c.name,
 				style = MaterialTheme.typography.titleSmall,
 				fontWeight = FontWeight.SemiBold,
@@ -397,8 +688,9 @@ private fun ShelfCard(c: CuratedFranchise, progress: FranchiseProgress?, cardWid
 				overflow = TextOverflow.Ellipsis
 			)
 			Spacer(Modifier.height(2.dp))
-			Text(
-				progress?.let(::filmMeta) ?: " ",
+			if (progress == null) ShimmerLine(MaterialTheme.typography.labelSmall, fraction = 0.5f)
+			else Text(
+				filmMeta(progress),
 				style = MaterialTheme.typography.labelSmall,
 				color = MaterialTheme.colorScheme.onSurfaceVariant,
 				maxLines = 1,
@@ -445,7 +737,6 @@ private fun BannerDeck(c: CuratedFranchise, progress: FranchiseProgress?, width:
 	val extra = if (films != null && films.size > StackSlots) films.size - (StackSlots - 1) else 0
 	val slots = if (films == null) StackSlots - 1 else shown!!.size + (if (extra > 0) 1 else 0)
 	val surface = MaterialTheme.colorScheme.surfaceContainer
-	val placeholder = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
 
 	val bannerHeight = width * 0.56f
 	val inset = StackInset
@@ -461,16 +752,13 @@ private fun BannerDeck(c: CuratedFranchise, progress: FranchiseProgress?, width:
 				.fillMaxWidth()
 				.height(bannerHeight)
 				.clip(RoundedCornerShape(topStart = CardRadius, topEnd = CardRadius))
-				.background(placeholder)
 		) {
-			if (franchise != null) {
-				AsyncImage(
-					model = image(franchise.backdropPath ?: franchise.posterPath ?: c.posterPath, "w780"),
-					contentDescription = null,
-					contentScale = ContentScale.Crop,
-					modifier = Modifier.fillMaxSize()
-				)
-			}
+			ShimmerImage(
+				model = franchise?.let { image(it.backdropPath ?: it.posterPath ?: c.posterPath, "w780") },
+				waiting = franchise == null,
+				contentDescription = null,
+				modifier = Modifier.fillMaxSize()
+			)
 			// The details page's cinematic fade, ending fully in the card colour: no seam at the banner's edge.
 			val fade = remember(surface) { backdropOverlayBrush(surface) }
 			Box(Modifier.fillMaxSize().background(fade))
@@ -488,11 +776,11 @@ private fun BannerDeck(c: CuratedFranchise, progress: FranchiseProgress?, width:
 					.background(surface)
 					.padding(StackRing)
 					.clip(StackImageShape)
-					.background(if (film == null && !(extra > 0 && i == slots - 1)) placeholder else surface)
+					.background(surface)
 			) {
 				when {
 					film != null -> {
-						AsyncImage(model = image(film.posterPath, "w185"), contentDescription = film.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+						ShimmerImage(image(film.posterPath, "w185"), waiting = false, contentDescription = film.title, modifier = Modifier.fillMaxSize())
 						if (progress?.watchedIds?.contains(film.id) == true) {
 							Box(
 								Modifier.align(Alignment.BottomEnd).padding(3.dp).size(13.dp).background(Accent.teal, CircleShape),
@@ -514,9 +802,29 @@ private fun BannerDeck(c: CuratedFranchise, progress: FranchiseProgress?, width:
 							)
 						}
 					}
+					else -> Box(Modifier.fillMaxSize().shimmer())
 				}
 			}
 		}
+	}
+}
+
+/**
+ * An image that shimmers until it has loaded: while [waiting] (nothing to load yet) and while
+ * [model] downloads. If it fails (or there's no image) the plain background shows instead.
+ */
+@Composable
+private fun ShimmerImage(model: String?, waiting: Boolean, contentDescription: String?, modifier: Modifier) {
+	var loading by remember(model) { mutableStateOf(model != null) }
+	Box(modifier.then(if (waiting || loading) Modifier.shimmer() else Modifier)) {
+		if (model != null) AsyncImage(
+			model = model,
+			contentDescription = contentDescription,
+			contentScale = ContentScale.Crop,
+			onSuccess = { loading = false },
+			onError = { loading = false },
+			modifier = Modifier.fillMaxSize()
+		)
 	}
 }
 
@@ -534,11 +842,6 @@ private fun PosterBox(path: String?, description: String, modifier: Modifier) {
 
 @Composable
 private fun SkeletonRow() {
-	val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(
-		initialValue = 0.45f, targetValue = 0.9f,
-		animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse"
-	)
-	val block = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
 	Row(
 		Modifier
 			.padding(horizontal = ScreenPadding)
@@ -546,14 +849,13 @@ private fun SkeletonRow() {
 			.fillMaxWidth()
 			.clip(CardShape)
 			.background(MaterialTheme.colorScheme.surfaceContainer)
-			.graphicsLayer { alpha = pulse }
 	) {
-		Box(Modifier.padding(6.dp).width(PosterWidth).aspectRatio(2f / 3f).clip(PosterShape).background(block))
+		Box(Modifier.padding(6.dp).width(PosterWidth).aspectRatio(2f / 3f).shimmer(PosterShape))
 		Column(Modifier.weight(1f).padding(vertical = 10.dp).padding(start = 8.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-			Box(Modifier.fillMaxWidth(0.6f).height(14.dp).clip(CircleShape).background(block))
-			Box(Modifier.fillMaxWidth(0.35f).height(10.dp).clip(CircleShape).background(block))
+			Box(Modifier.fillMaxWidth(0.6f).height(14.dp).shimmer(CircleShape))
+			Box(Modifier.fillMaxWidth(0.35f).height(10.dp).shimmer(CircleShape))
 			Spacer(Modifier.height(16.dp))
-			Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(block))
+			Box(Modifier.fillMaxWidth().height(6.dp).shimmer(CircleShape))
 		}
 	}
 }
@@ -575,7 +877,10 @@ fun FranchiseScreen(navController: NavHostController, id: Int, name: String, pos
 	val viewModel = koinViewModel<FranchiseViewModel>()
 	val state by viewModel.state.collectAsStateWithLifecycle()
 	LaunchedEffect(id) { viewModel.load(id) }
-	val contentTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TopBarHeight
+	val density = LocalDensity.current
+	// The middle of the bar that slides in: it does so once the title's middle reaches it, as on a
+	// title's details page.
+	val barCenterPx = with(density) { (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TopBarHeight / 2).toPx() }
 	val loaded = (state as? FranchiseState.Loaded)?.progress
 
 	fun openFilm(film: FranchiseFilm) {
@@ -584,14 +889,37 @@ fun FranchiseScreen(navController: NavHostController, id: Int, name: String, pos
 		)
 	}
 
+	val filmsState = rememberLazyListState()
+	var titleCenterPx by remember { mutableStateOf(Float.POSITIVE_INFINITY) } // in window co-ordinates
+	var showTopBar by remember { mutableStateOf(false) }
+	LaunchedEffect(filmsState) {
+		snapshotFlow {
+			val scrolled = filmsState.firstVisibleItemIndex > 0 || filmsState.firstVisibleItemScrollOffset > 0
+			// Scrolled out of the list (hero recycled): the title is long gone above the bar.
+			filmsState.firstVisibleItemIndex > 0 ||
+				// Only once scrolled: while the page lays out the title can briefly report 0.
+				(scrolled && titleCenterPx.isFinite() && titleCenterPx <= barCenterPx)
+		}
+			.distinctUntilChanged()
+			.collect { showTopBar = it }
+	}
+
 	Box(Modifier.fillMaxSize()) {
 		Scaffold {
 			LazyColumn(
+				state = filmsState,
 				modifier = Modifier.fillMaxSize(),
-				contentPadding = PaddingValues(top = contentTop + 12.dp, bottom = 112.dp)
+				contentPadding = PaddingValues(bottom = 112.dp)
 			) {
-				item(key = "header", contentType = "header") {
-					FranchiseHeader(loaded, name, posterPath, heroKey)
+				item(key = "hero", contentType = "hero") {
+					FranchiseHero(
+						p = loaded,
+						name = name,
+						posterPath = posterPath,
+						heroKey = heroKey,
+						parallax = { if (filmsState.firstVisibleItemIndex == 0) filmsState.firstVisibleItemScrollOffset * 0.45f else 0f },
+						onTitleCenter = { titleCenterPx = it }
+					)
 				}
 				when (val s = state) {
 					FranchiseState.Loading -> item(key = "loading") {
@@ -611,81 +939,193 @@ fun FranchiseScreen(navController: NavHostController, id: Int, name: String, pos
 					}
 					is FranchiseState.Loaded -> {
 						val p = s.progress
-						p.franchise.overview?.let { overview ->
-							item(key = "overview") {
-								Text(
-									overview,
-									style = MaterialTheme.typography.bodyMedium,
-									color = MaterialTheme.colorScheme.onSurfaceVariant,
-									modifier = Modifier.padding(horizontal = ScreenPadding).padding(top = 16.dp)
-								)
+						item(key = "stats", contentType = "stats") {
+							StatTiles(p, Modifier.padding(horizontal = ScreenPadding).padding(top = 20.dp))
+						}
+						p.franchise.overview?.takeIf { it.isNotBlank() }?.let { overview ->
+							item(key = "overview", contentType = "overview") {
+								ExpandableOverview(overview, Modifier.padding(top = 18.dp), textPadding = ScreenPadding)
 							}
 						}
 						val next = p.upNext
 						if (next != null) item(key = "next", contentType = "next") {
-							UpNextCard(next, started = p.started, Modifier.padding(horizontal = ScreenPadding).padding(top = 20.dp)) { openFilm(next) }
+							UpNextCard(next, started = p.started, Modifier.padding(horizontal = ScreenPadding).padding(top = 22.dp)) { openFilm(next) }
 						}
 						item(key = "films-header", contentType = "header") {
-							SectionHeader("Films", subtitle = "in release order", top = 24.dp)
+							SectionHeader("Films", subtitle = "in release order", top = 26.dp)
 						}
-						itemsIndexed(p.franchise.films, key = { _, f -> "film:${f.id}" }, contentType = { _, _ -> "film" }) { index, film ->
+						val films = p.franchise.films
+						itemsIndexed(films, key = { _, f -> "film:${f.id}" }, contentType = { _, _ -> "film" }) { index, film ->
 							FilmRow(
 								index + 1, film, watched = film.id in p.watchedIds, today = p.today, franchiseId = id,
-								modifier = Modifier.padding(horizontal = ScreenPadding).padding(bottom = CardGap)
+								rail = Rail(
+									first = index == 0,
+									last = index == films.lastIndex,
+									prevWatched = films.getOrNull(index - 1)?.id in p.watchedIds,
+									nextWatched = films.getOrNull(index + 1)?.id in p.watchedIds
+								),
+								modifier = Modifier.padding(horizontal = ScreenPadding)
 							) { openFilm(film) }
 						}
 					}
 				}
 			}
 		}
-		BackTopBar(title = loaded?.franchise?.name ?: name, onBack = { navController.popBackStack() })
+		ScrollToTopButton(
+			visible = rememberScrolledFar(filmsState, threshold = 6),
+			onClick = rememberScrollToTop { filmsState.scrollToTop() }
+		)
+		// Over the hero, just a floating Back; the full bar with the title slides in over it.
+		FloatingBackBar(onBack = { navController.popBackStack() })
+		RevealTitleBar(visible = showTopBar, title = loaded?.franchise?.name ?: name, onBack = { navController.popBackStack() })
 	}
 }
 
-/** Poster on the left (flies in from the tapped tile), name, film count and years, and progress. */
+/**
+ * The franchise's backdrop, full width behind the status bar, drifting slower than the page
+ * ([parallax]) and fading into it. The poster (which flies in from the tapped tile) overlaps
+ * its bottom edge, with the name and film count beside it.
+ */
 @Composable
-private fun FranchiseHeader(p: FranchiseProgress?, name: String, posterPath: String?, heroKey: String?) {
-	Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding), verticalAlignment = Alignment.CenterVertically) {
-		PosterBox(
-			p?.franchise?.posterPath ?: posterPath, name,
-			Modifier.width(108.dp).lightCardShadow(PosterShape).then(if (heroKey != null) Modifier.heroPoster(heroKey) else Modifier)
-		)
-		Spacer(Modifier.width(16.dp))
-		Column(Modifier.weight(1f)) {
-			Text(
-				p?.franchise?.name ?: name,
-				style = MaterialTheme.typography.titleLarge,
-				fontWeight = FontWeight.SemiBold,
-				color = MaterialTheme.colorScheme.onSurface,
-				maxLines = 3,
-				overflow = TextOverflow.Ellipsis
+private fun FranchiseHero(
+	p: FranchiseProgress?,
+	name: String,
+	posterPath: String?,
+	heroKey: String?,
+	parallax: () -> Float,
+	onTitleCenter: (Float) -> Unit
+) {
+	val background = MaterialTheme.colorScheme.background
+	val franchise = p?.franchise
+	val backdrop = franchise?.let { f -> f.backdropPath ?: f.films.firstNotNullOfOrNull { it.backdropPath } }
+	Box(Modifier.fillMaxWidth()) {
+		Box(
+			Modifier
+				.fillMaxWidth()
+				.aspectRatio(16f / 11f)
+				.clipToBounds()
+		) {
+			ShimmerImage(
+				model = image(backdrop, "w1280"),
+				waiting = franchise == null,
+				contentDescription = null,
+				modifier = Modifier.fillMaxSize().graphicsLayer { translationY = parallax() }
 			)
-			if (p != null) {
-				Spacer(Modifier.height(4.dp))
-				val years = p.franchise.films.mapNotNull { it.releaseDate?.year }
+			val fade = remember(background) { backdropOverlayBrush(background) }
+			Box(Modifier.fillMaxSize().background(fade))
+		}
+		Row(
+			Modifier
+				.align(Alignment.BottomStart)
+				.fillMaxWidth()
+				.padding(horizontal = ScreenPadding)
+				// Sits on the backdrop's lower edge: the poster's top half over the image.
+				.offset(y = 72.dp),
+			verticalAlignment = Alignment.Bottom
+		) {
+			PosterBox(
+				franchise?.posterPath ?: posterPath, name,
+				Modifier.width(112.dp).lightCardShadow(PosterShape).then(if (heroKey != null) Modifier.heroPoster(heroKey) else Modifier)
+			)
+			Spacer(Modifier.width(16.dp))
+			Column(Modifier.weight(1f).padding(bottom = 6.dp)) {
+				// Same title and meta styles as a title's details page.
 				Text(
-					listOfNotNull(
-						filmCount(p.franchise.films.size),
-						years.takeIf { it.isNotEmpty() }?.let { if (it.min() == it.max()) "${it.min()}" else "${it.min()}–${it.max()}" }
-					).joinToString(" · "),
-					style = MaterialTheme.typography.labelMedium,
-					color = MaterialTheme.colorScheme.onSurfaceVariant
+					franchise?.name ?: name,
+					style = MaterialTheme.typography.titleRegular,
+					color = MaterialTheme.colorScheme.onSurface,
+					maxLines = 3,
+					overflow = TextOverflow.Ellipsis,
+					modifier = Modifier.onGloballyPositioned { onTitleCenter(it.boundsInWindow().center.y) }
 				)
-				Spacer(Modifier.height(14.dp))
-				ProgressBar(p.fraction, complete = p.complete)
-				Spacer(Modifier.height(6.dp))
-				Text(
-					when {
-						p.total == 0 -> "Nothing out yet"
-						p.complete -> "All ${p.total} watched"
-						else -> "${p.watchedCount} of ${p.total} watched"
-					},
-					style = MaterialTheme.typography.labelMedium,
-					fontWeight = FontWeight.SemiBold,
-					color = if (p.complete) Accent.teal else MaterialTheme.colorScheme.onSurface
-				)
+				if (franchise != null) {
+					Text(
+						filmCount(franchise.films.size) + (p.upcoming.size.takeIf { it > 0 }?.let { "  •  $it coming" } ?: ""),
+						style = MaterialTheme.typography.labelLarge,
+						color = MaterialTheme.colorScheme.tertiary.copy(0.8f)
+					)
+				}
 			}
 		}
+	}
+	// Room for the part of the poster row that hangs below the backdrop.
+	Spacer(Modifier.height(72.dp))
+}
+
+/** Three small tiles: how far along (a ring), the years the series spans, and its average rating. */
+@Composable
+private fun StatTiles(p: FranchiseProgress, modifier: Modifier) {
+	val years = p.franchise.films.mapNotNull { it.releaseDate?.year }
+	val span = years.takeIf { it.isNotEmpty() }?.let { if (it.min() == it.max()) "${it.min()}" else "${it.min()}–${it.max()}" }
+	val ratings = p.released.mapNotNull { it.voteAverage?.takeIf { v -> v > 0 } }
+	val rating = ratings.takeIf { it.isNotEmpty() }?.average()
+	Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+		StatTile(Modifier.weight(1f)) {
+			ProgressRing(p.fraction, complete = p.complete, Modifier.size(34.dp))
+			Spacer(Modifier.height(8.dp))
+			StatValue(if (p.total == 0) "–" else "${p.watchedCount}/${p.total}")
+			StatLabel(if (p.complete) "all watched" else "watched")
+		}
+		StatTile(Modifier.weight(1f)) {
+			StatIcon(Icons.Rounded.CalendarMonth)
+			Spacer(Modifier.height(8.dp))
+			StatValue(span ?: "TBA")
+			StatLabel(if (years.size > 1 && years.min() != years.max()) "${years.max() - years.min() + 1} years" else "release")
+		}
+		StatTile(Modifier.weight(1f)) {
+			StatIcon(Icons.Rounded.Star, tint = Accent.gold)
+			Spacer(Modifier.height(8.dp))
+			StatValue(rating?.let { ((it * 10).roundToInt() / 10.0).toString() } ?: "–")
+			StatLabel("avg rating")
+		}
+	}
+}
+
+@Composable
+private fun StatTile(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+	Column(
+		modifier.fillMaxHeight().appCard().padding(horizontal = 12.dp, vertical = 12.dp),
+		content = content
+	)
+}
+
+@Composable
+private fun StatIcon(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+	Box(
+		Modifier.size(34.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), CircleShape),
+		contentAlignment = Alignment.Center
+	) {
+		Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+	}
+}
+
+@Composable
+private fun StatValue(text: String) {
+	Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+}
+
+@Composable
+private fun StatLabel(text: String) {
+	Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+}
+
+/** A circular progress track: gold while in progress, teal once complete. Sweeps in when shown. */
+@Composable
+private fun ProgressRing(fraction: Float, complete: Boolean, modifier: Modifier) {
+	val color = if (complete) Accent.teal else Accent.gold
+	val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+	var shown by remember { mutableStateOf(false) }
+	LaunchedEffect(Unit) { shown = true }
+	val sweep by animateFloatAsState(if (shown) fraction.coerceIn(0f, 1f) else 0f, tween(900, easing = FastOutSlowInEasing), label = "ring")
+	Box(modifier, contentAlignment = Alignment.Center) {
+		Canvas(Modifier.fillMaxSize()) {
+			val stroke = 4.dp.toPx()
+			val inset = stroke / 2
+			val arc = Size(size.width - stroke, size.height - stroke)
+			drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
+			if (sweep > 0f) drawArc(color, -90f, 360f * sweep, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
+		}
+		if (complete) Icon(Icons.Rounded.Check, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
 	}
 }
 
@@ -725,13 +1165,24 @@ private fun UpNextCard(film: FranchiseFilm, started: Boolean, modifier: Modifier
 				Modifier.size(40.dp).background(Color.White.copy(alpha = 0.92f), CircleShape),
 				contentAlignment = Alignment.Center
 			) {
-				Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(24.dp))
+				Icon(Icons.Rounded.ChevronRight, contentDescription = "View ${film.title}", tint = Color.Black, modifier = Modifier.size(26.dp))
 			}
 		}
 	}
 }
 
-/** One film: its place in the series, poster, year and rating, and a tick once watched. */
+/** Where a film sits on the checklist rail, so its line joins the ones above and below. */
+private data class Rail(val first: Boolean, val last: Boolean, val prevWatched: Boolean, val nextWatched: Boolean)
+
+private val RailWidth = 26.dp
+private val RailGap = 10.dp
+private val RailLine = 2.dp
+
+/**
+ * One film: its tick on a checklist rail to the left of the card (a line joins the films in
+ * release order, teal between ones watched), then the card with its place in the series,
+ * poster, year and rating.
+ */
 @Composable
 private fun FilmRow(
 	number: Int,
@@ -739,28 +1190,64 @@ private fun FilmRow(
 	watched: Boolean,
 	today: LocalDate,
 	franchiseId: Int,
+	rail: Rail,
 	modifier: Modifier,
 	onClick: () -> Unit
 ) {
 	val out = film.isOut(today)
+	val idle = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+	val done = Accent.teal
+	Row(modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+		// The rail runs the row's full height, the gap below the card included, so it meets the next one.
+		Box(
+			Modifier
+				.width(RailWidth)
+				.fillMaxHeight()
+				.drawBehind {
+					val line = RailLine.toPx()
+					val x = size.width / 2
+					val mid = (size.height - CardGap.toPx()) / 2
+					if (!rail.first) drawLine(if (watched && rail.prevWatched) done else idle, Offset(x, 0f), Offset(x, mid), line)
+					if (!rail.last) drawLine(if (watched && rail.nextWatched) done else idle, Offset(x, mid), Offset(x, size.height), line)
+				}
+				.padding(bottom = CardGap),
+			contentAlignment = Alignment.Center
+		) {
+			RailMark(number, watched = watched, out = out)
+		}
+		Spacer(Modifier.width(RailGap))
+		FilmCard(film, out, franchiseId, Modifier.weight(1f).padding(bottom = CardGap), onClick)
+	}
+}
+
+/**
+ * A film's card: poster, title, year and rating (or when it's coming), and the start of its
+ * overview, so the card is full of the film rather than empty space.
+ */
+@Composable
+private fun FilmCard(film: FranchiseFilm, out: Boolean, franchiseId: Int, modifier: Modifier, onClick: () -> Unit) {
 	Row(
 		modifier.fillMaxWidth().height(IntrinsicSize.Min).appCard().clickable(onClick = onClick),
 		verticalAlignment = Alignment.CenterVertically
 	) {
-		PosterBox(
-			film.posterPath, film.title,
-			Modifier.padding(6.dp).heroPoster(heroPosterKey("franchise-$franchiseId", MediaType.MOVIE, film.id)).width(PosterWidth)
-		)
-		Column(Modifier.weight(1f).padding(vertical = 10.dp).padding(start = 8.dp, end = 8.dp)) {
-			Text(
-				"#$number",
-				style = MaterialTheme.typography.labelSmall,
-				fontWeight = FontWeight.Bold,
-				color = MaterialTheme.colorScheme.onSurfaceVariant
+		// Favorite / Watchlist / Watched on the poster, as on the app's media cards.
+		Box(Modifier.padding(6.dp)) {
+			PosterBox(
+				film.posterPath, film.title,
+				Modifier.heroPoster(heroPosterKey("franchise-$franchiseId", MediaType.MOVIE, film.id)).width(FilmPosterWidth)
 			)
-			Spacer(Modifier.height(2.dp))
+			LibraryStatusBadges(
+				saved = LocalLibraryStatus.current[libraryKey(film.id, MediaType.MOVIE)],
+				modifier = Modifier.align(Alignment.BottomStart).padding(4.dp),
+				compact = true
+			)
+		}
+		Column(
+			Modifier.weight(1f).padding(start = 6.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+			verticalArrangement = Arrangement.Center
+		) {
 			Text(film.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
-			Spacer(Modifier.height(4.dp))
+			Spacer(Modifier.height(3.dp))
 			Row(verticalAlignment = Alignment.CenterVertically) {
 				Text(
 					when {
@@ -769,28 +1256,87 @@ private fun FilmRow(
 						else -> "Coming ${film.releaseDate.year}"
 					},
 					style = MaterialTheme.typography.labelMedium,
+					fontWeight = if (out) null else FontWeight.SemiBold,
 					color = if (out) MaterialTheme.colorScheme.onSurfaceVariant else Accent.teal
 				)
 				val rating = film.voteAverage?.takeIf { out && it > 0 }
 				if (rating != null) {
-					Spacer(Modifier.width(10.dp))
-					Icon(Icons.Rounded.Star, contentDescription = null, tint = Accent.gold, modifier = Modifier.size(14.dp))
-					Spacer(Modifier.width(2.dp))
+					Text("  •  ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+					Icon(Icons.Rounded.Star, contentDescription = null, tint = Accent.gold, modifier = Modifier.size(13.dp))
+					Spacer(Modifier.width(3.dp))
 					Text(((rating * 10).toInt() / 10.0).toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 				}
 			}
+			film.overview?.takeIf { it.isNotBlank() }?.let {
+				Spacer(Modifier.height(5.dp))
+				Text(
+					it,
+					style = MaterialTheme.typography.bodySmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					maxLines = 2,
+					overflow = TextOverflow.Ellipsis
+				)
+			}
 		}
-		if (out || watched) WatchedMark(watched, Modifier.padding(end = 14.dp))
 	}
 }
 
+private val FilmPosterWidth = 58.dp
+
+/**
+ * A film's mark on the rail: its number in the series inside a ring, a teal check once watched.
+ * Films not out yet get a fainter ring.
+ */
 @Composable
-private fun WatchedMark(watched: Boolean, modifier: Modifier) {
+private fun RailMark(number: Int, watched: Boolean, out: Boolean) {
 	if (watched) {
-		Box(modifier.size(26.dp).background(Accent.teal, CircleShape), contentAlignment = Alignment.Center) {
-			Icon(Icons.Rounded.Check, contentDescription = "Watched", tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(18.dp))
+		Box(Modifier.size(RailWidth).background(Accent.teal, CircleShape).semantics { contentDescription = "Watched" }, contentAlignment = Alignment.Center) {
+			Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(18.dp))
 		}
 	} else {
-		Box(modifier.size(26.dp).border(1.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f), CircleShape))
+		val faint = if (out) 1f else 0.5f
+		// Filled with the page colour, so the rail's line doesn't run through the ring.
+		Box(
+			Modifier.size(RailWidth)
+				.background(MaterialTheme.colorScheme.background, CircleShape)
+				.border(1.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f * faint), CircleShape)
+				.semantics { contentDescription = if (out) "Film $number, not watched" else "Film $number, not out yet" },
+			contentAlignment = Alignment.Center
+		) {
+			Text(
+				"$number",
+				style = MaterialTheme.typography.labelMedium,
+				fontWeight = FontWeight.Bold,
+				color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = faint)
+			)
+		}
 	}
+}
+
+/** The search field that takes the top bar's title place; focused (keyboard up) as it opens. */
+@Composable
+private fun TopBarSearchField(query: String, onQueryChange: (String) -> Unit, placeholder: String) {
+	val focus = remember { FocusRequester() }
+	val keyboard = LocalSoftwareKeyboardController.current
+	LaunchedEffect(Unit) { focus.requestFocus() }
+	BasicTextField(
+		value = query,
+		onValueChange = onQueryChange,
+		modifier = Modifier.fillMaxWidth().focusRequester(focus),
+		textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+		singleLine = true,
+		cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+		keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+		keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+		decorationBox = { field ->
+			Box(contentAlignment = Alignment.CenterStart) {
+				if (query.isEmpty()) Text(
+					placeholder,
+					style = MaterialTheme.typography.titleMedium,
+					color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+				)
+				field()
+			}
+		}
+	)
 }

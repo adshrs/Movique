@@ -2,6 +2,10 @@
 
 package org.example.movique.ui
 
+import kotlinx.coroutines.launch
+import org.example.movique.ui.components.scrolltotop.ScrollToTopButton
+import org.example.movique.ui.components.scrolltotop.rememberScrolledFar
+import org.example.movique.ui.components.scrolltotop.scrollToTop
 import org.example.movique.ui.components.loader.MoviquePullToRefresh
 import org.example.movique.ui.components.loader.MoviqueLoader
 import org.example.movique.data.local.mediaSummaryOf
@@ -273,6 +277,11 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 				}
 			}
 		}
+
+		ScrollToTopButton(
+			visible = rememberScrolledFar(listState),
+			onClick = { scope.launch { listState.scrollToTop() } }
+		)
 
 		// Top Bar
 		CenterAlignedTopAppBar(

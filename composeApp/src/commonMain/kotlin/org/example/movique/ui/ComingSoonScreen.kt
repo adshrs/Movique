@@ -1,11 +1,6 @@
 package org.example.movique.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -39,6 +34,12 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.foundation.lazy.LazyListState
+import org.example.movique.ui.components.scrolltotop.ScrollToTopButton
+import org.example.movique.ui.components.scrolltotop.rememberScrollToTop
+import org.example.movique.ui.components.scrolltotop.rememberScrolledFar
+import org.example.movique.ui.components.scrolltotop.scrollToTop
+import org.example.movique.ui.components.cardshimmer.shimmer
 import org.example.movique.theme.lightCardShadow
 import org.example.movique.ui.components.hero.heroPoster
 import org.example.movique.ui.components.hero.heroPosterKey
@@ -71,7 +72,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -81,7 +81,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.key
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import coil3.compose.AsyncImage
@@ -145,6 +144,8 @@ fun ComingSoonScreen(navController: NavHostController) {
 	val contentTop = statusTop + TopBarHeight
 	val contentTopPx = with(density) { contentTop.toPx() }
 
+	// Each view keeps its own scroll position, starting at the top.
+	val listState = remember(calendar) { LazyListState() }
 	Box(Modifier.fillMaxSize()) {
 		Scaffold {
 			MoviquePullToRefresh(
@@ -154,10 +155,9 @@ fun ComingSoonScreen(navController: NavHostController) {
 				enabled = !state.loading
 			) {
 				val shown = state.shown
-				// Each view keeps its own scroll position, starting at the top.
 				key(calendar) {
 				LazyColumn(
-					state = rememberLazyListState(),
+					state = listState,
 					modifier = Modifier.fillMaxSize(),
 					contentPadding = PaddingValues(top = contentTop + 12.dp, bottom = 112.dp)
 				) {
@@ -194,6 +194,10 @@ fun ComingSoonScreen(navController: NavHostController) {
 			}
 		}
 
+		ScrollToTopButton(
+			visible = rememberScrolledFar(listState),
+			onClick = rememberScrollToTop { listState.scrollToTop() }
+		)
 		BackTopBar(
 			title = "Coming Soon",
 			onBack = { navController.popBackStack() },
@@ -411,26 +415,20 @@ private fun DateColumn(date: LocalDate, accent: Color, visible: Boolean) {
 	}
 }
 
-/** A placeholder row while the first load runs, the same shape as a release, pulsing gently. */
+/** A placeholder row while the first load runs, the same shape as a release, with the app's shimmer. */
 @Composable
 private fun SkeletonRow() {
-	val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(
-		initialValue = 0.45f, targetValue = 0.9f,
-		animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse"
-	)
-	val block = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
 	Row(
 		Modifier
 			.padding(horizontal = ScreenPadding)
 			.padding(bottom = CardGap)
 			.fillMaxWidth()
 			.height(IntrinsicSize.Min)
-			.graphicsLayer { alpha = pulse }
 	) {
 		Column(Modifier.width(DateWidth).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-			Box(Modifier.width(26.dp).height(10.dp).clip(CircleShape).background(block))
-			Box(Modifier.width(30.dp).height(22.dp).clip(CircleShape).background(block))
-			Box(Modifier.width(24.dp).height(10.dp).clip(CircleShape).background(block))
+			Box(Modifier.width(26.dp).height(10.dp).shimmer(CircleShape))
+			Box(Modifier.width(30.dp).height(22.dp).shimmer(CircleShape))
+			Box(Modifier.width(24.dp).height(10.dp).shimmer(CircleShape))
 		}
 		Spacer(Modifier.width(DateGap))
 		Row(
@@ -438,12 +436,12 @@ private fun SkeletonRow() {
 				.weight(1f)
 				.appCard()
 		) {
-			Box(Modifier.padding(6.dp).width(PosterWidth).aspectRatio(2f / 3f).clip(PosterShape).background(block))
+			Box(Modifier.padding(6.dp).width(PosterWidth).aspectRatio(2f / 3f).shimmer(PosterShape))
 			Column(Modifier.weight(1f).padding(vertical = 10.dp).padding(start = 8.dp, end = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-				Box(Modifier.fillMaxWidth(0.75f).height(14.dp).clip(CircleShape).background(block))
-				Box(Modifier.fillMaxWidth(0.35f).height(10.dp).clip(CircleShape).background(block))
+				Box(Modifier.fillMaxWidth(0.75f).height(14.dp).shimmer(CircleShape))
+				Box(Modifier.fillMaxWidth(0.35f).height(10.dp).shimmer(CircleShape))
 				Spacer(Modifier.height(24.dp))
-				Box(Modifier.fillMaxWidth(0.5f).height(18.dp).clip(CircleShape).background(block))
+				Box(Modifier.fillMaxWidth(0.5f).height(18.dp).shimmer(CircleShape))
 			}
 		}
 	}

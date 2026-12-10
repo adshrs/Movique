@@ -50,7 +50,7 @@ val TopBarShape = RoundedCornerShape(bottomStart = BarCornerRadius, bottomEnd = 
 val BottomBarShape = RoundedCornerShape(topStart = BarCornerRadius, topEnd = BarCornerRadius)
 
 /** Height of the top bars' title row (Material's default is 64dp). */
-val TopBarHeight = 56.dp
+val TopBarHeight = 50.dp
 
 /**
  * The "Movique" wordmark: a diagonal sweep from the theme's steel blue into its teal, built only

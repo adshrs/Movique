@@ -1,5 +1,10 @@
 package org.example.movique.ui
 
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import org.example.movique.ui.components.scrolltotop.ScrollToTopButton
+import org.example.movique.ui.components.scrolltotop.rememberScrollToTop
+import org.example.movique.ui.components.scrolltotop.rememberScrolledFar
+import org.example.movique.ui.components.scrolltotop.scrollToTop
 import org.example.movique.ui.components.loader.MoviqueLoader
 import org.example.movique.theme.TopBarHeight
 import org.example.movique.theme.topBarTitle
@@ -68,6 +73,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -121,7 +127,7 @@ fun FavoritesScreen(navController: NavHostController, innerPadding: PaddingValue
 
 	// The grids start exactly where the bar (title + tabs) ends. Kept at its expanded (largest) height:
 	// the title row collapsing must not shift the grid underneath.
-	var headerHeight by remember { mutableStateOf(0f) }
+	var headerHeight by rememberSaveable { mutableStateOf(0f) } // kept across navigation, so a returning hero poster lands on the right card
 	// Like Home: the title row slides away with the finger while scrolling, the tabs stay pinned.
 	val topBarState = rememberTopAppBarState()
 	val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(topBarState)
@@ -244,9 +250,11 @@ private fun LibraryPage(
 			modifier = Modifier.padding(top = topInset)
 		)
 
-		else -> {
+		else -> Box(Modifier.fillMaxSize()) {
 			var activeCardId by remember { mutableStateOf<Int?>(null) }
+			val gridState = rememberLazyGridState()
 			LazyVerticalGrid(
+				state = gridState,
 				modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
 				columns = GridCells.Adaptive(100.dp),
 				verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -293,6 +301,11 @@ private fun LibraryPage(
 					Spacer(modifier = Modifier.padding(WindowInsets.navigationBars.asPaddingValues()))
 				}
 			}
+			val scrollToTop = rememberScrollToTop {
+				topBarState.heightOffset = 0f
+				gridState.scrollToTop()
+			}
+			ScrollToTopButton(visible = rememberScrolledFar(gridState), onClick = scrollToTop)
 		}
 	}
 }

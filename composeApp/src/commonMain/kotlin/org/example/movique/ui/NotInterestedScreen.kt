@@ -1,10 +1,5 @@
 package org.example.movique.ui
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,7 +49,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -64,9 +58,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.lazy.rememberLazyListState
+import org.example.movique.ui.components.scrolltotop.ScrollToTopButton
+import org.example.movique.ui.components.scrolltotop.rememberScrollToTop
+import org.example.movique.ui.components.scrolltotop.rememberScrolledFar
+import org.example.movique.ui.components.scrolltotop.scrollToTop
 import org.example.movique.MediaDetailsScreen
 import org.example.movique.data.local.MediaType
 import org.example.movique.data.local.NotInterested
+import org.example.movique.ui.components.cardshimmer.shimmer
 import org.example.movique.theme.TopBarHeight
 import org.example.movique.theme.lightCardShadow
 import org.example.movique.ui.components.chip.CountFilterChip
@@ -107,9 +107,11 @@ fun NotInterestedScreen(navController: NavHostController) {
 		}
 	}
 
+	val listState = rememberLazyListState()
 	Box(Modifier.fillMaxSize()) {
 		Scaffold {
 			LazyColumn(
+				state = listState,
 				modifier = Modifier.fillMaxSize(),
 				contentPadding = PaddingValues(top = contentTop + 12.dp, bottom = 112.dp)
 			) {
@@ -161,6 +163,10 @@ fun NotInterestedScreen(navController: NavHostController) {
 			}
 		}
 
+		ScrollToTopButton(
+			visible = rememberScrolledFar(listState),
+			onClick = rememberScrollToTop { listState.scrollToTop() }
+		)
 		BackTopBar(title = "Not Interested", onBack = { navController.popBackStack() })
 
 		SnackbarHost(
@@ -281,11 +287,6 @@ private fun EmptyState() {
 /** A placeholder row while the list loads, the same shape as a real one. */
 @Composable
 private fun SkeletonRow() {
-	val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(
-		initialValue = 0.45f, targetValue = 0.9f,
-		animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse"
-	)
-	val block = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
 	Row(
 		Modifier
 			.padding(horizontal = ScreenPadding)
@@ -293,14 +294,13 @@ private fun SkeletonRow() {
 			.fillMaxWidth()
 			.clip(CardShape)
 			.background(MaterialTheme.colorScheme.surfaceContainer)
-			.graphicsLayer { alpha = pulse }
 	) {
-		Box(Modifier.padding(6.dp).width(PosterWidth).aspectRatio(2f / 3f).clip(PosterShape).background(block))
+		Box(Modifier.padding(6.dp).width(PosterWidth).aspectRatio(2f / 3f).shimmer(PosterShape))
 		Column(Modifier.weight(1f).padding(vertical = 10.dp).padding(start = 8.dp, end = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-			Box(Modifier.fillMaxWidth(0.7f).height(14.dp).clip(CircleShape).background(block))
-			Box(Modifier.fillMaxWidth(0.3f).height(10.dp).clip(CircleShape).background(block))
+			Box(Modifier.fillMaxWidth(0.7f).height(14.dp).shimmer(CircleShape))
+			Box(Modifier.fillMaxWidth(0.3f).height(10.dp).shimmer(CircleShape))
 			Spacer(Modifier.height(24.dp))
-			Box(Modifier.fillMaxWidth(0.45f).height(18.dp).clip(CircleShape).background(block))
+			Box(Modifier.fillMaxWidth(0.45f).height(18.dp).shimmer(CircleShape))
 		}
 	}
 }

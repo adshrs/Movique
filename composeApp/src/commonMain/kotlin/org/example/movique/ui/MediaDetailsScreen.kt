@@ -2,10 +2,17 @@
 
 package org.example.movique.ui
 
+import org.example.movique.ui.components.dropdown.CompactMenuItem
+import org.example.movique.ui.components.dropdown.CompactDropdownMenu
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.ChevronRight
+import org.example.movique.ui.components.topbar.FloatingBackBar
+import org.example.movique.ui.components.topbar.RevealTitleBar
 import org.example.movique.recommendation.FranchiseProgress
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbDown
@@ -380,7 +387,7 @@ fun MediaDetailsScreen(
 						}
 					)
 				}
-				DetailsBackBar(onBack = { navController.popBackStack() })
+				FloatingBackBar(onBack = { navController.popBackStack() })
 			} else if ((isLoading || detailsResult == null) && !hasPreview) {
 				// Loading Indicator
 				Scaffold(
@@ -392,7 +399,7 @@ fun MediaDetailsScreen(
 						MoviqueLoader(modifier = Modifier.align(Alignment.Center), size = 44.dp)
 					}
 				}
-				DetailsBackBar(onBack = { navController.popBackStack() })
+				FloatingBackBar(onBack = { navController.popBackStack() })
 			} else {
 				// Screen Content (transparent container: the page background is painted below, draw-phase)
 				Scaffold(modifier = Modifier.pageBackground(), containerColor = Color.Transparent) {
@@ -564,96 +571,33 @@ fun MediaDetailsScreen(
 				}
 
 				// Static Top Bar (Only Icon Buttons)
-				DetailsBackBar(
+				FloatingBackBar(
 					onBack = { navController.popBackStack() },
 					actions = {
-						if (mediaSummary != null) NotInterestedButton(notInterested, round = true) {
+						if (mediaSummary != null) MoreMenuButton(notInterested, round = true) {
 							mediaSummary?.let(mediaDetailsViewModel::toggleNotInterested)
 						}
 					}
 				)
 
-				// Animated Top Bar (Icon Buttons + Title)
-				AnimatedVisibility(
-					visible = showTopBar,
-					enter = fadeIn(
-						animationSpec = tween(durationMillis = 400, easing = LinearOutSlowInEasing)
-					) + slideInVertically(
-						initialOffsetY = { -80 }, // start slightly above the screen
-						animationSpec = tween(durationMillis = 500, easing = LinearOutSlowInEasing)
-					),
-					exit = fadeOut(
-						animationSpec = tween(durationMillis = 300, easing = FastOutLinearInEasing)
-					) + slideOutVertically(
-						targetOffsetY = { -80 }, // slide smoothly upward when disappearing
-						animationSpec = tween(durationMillis = 400, easing = FastOutLinearInEasing)
+				// Animated Top Bar (Back + Title), in the regular theme colours, not the per-title page tint.
+				MaterialTheme(colorScheme = baseScheme) {
+					RevealTitleBar(
+						visible = showTopBar,
+						title = when (mediaType) {
+							"movie" -> movie?.title ?: "Movie Title"
+							"tv" -> tvSeries?.name ?: "Tv Series Title"
+							else -> ""
+						},
+						onBack = { navController.popBackStack() },
+						actions = {
+							if (mediaSummary != null) Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
+								MoreMenuButton(notInterested, round = false) {
+									mediaSummary?.let(mediaDetailsViewModel::toggleNotInterested)
+								}
+							}
+						}
 					)
-				) {
-					// The title bar keeps the regular theme colours, not the per-title page tint.
-					MaterialTheme(colorScheme = baseScheme) {
-						TopAppBar(
-							expandedHeight = TopBarHeight,
-							modifier = Modifier
-		//						.height(80.dp)
-								.clip(TopBarShape)
-								.background(
-									Brush.verticalGradient(
-										listOf(
-											MaterialTheme.barColor,
-											MaterialTheme.barColor.copy(0.9f)
-										)
-									)
-								),
-							title = {
-								Box(
-									modifier = Modifier,
-									contentAlignment = Alignment.Center
-								) {
-									Text(
-										modifier = Modifier
-											.fillMaxWidth()
-											.basicMarquee(
-												iterations = Int.MAX_VALUE,
-												velocity = 50.dp
-											),
-										text = when (mediaType) {
-											"movie" -> movie?.title ?: "Movie Title"
-											"tv" -> tvSeries?.name ?: "Tv Series Title"
-											else -> ""
-										},
-										style = MaterialTheme.typography.titleRegular.copy(fontSize = 18.sp, lineHeight = 24.sp),
-										color = MaterialTheme.colorScheme.onSurface,
-										maxLines = 1
-									)
-								}
-							},
-							navigationIcon = {
-								Box(
-									modifier = Modifier.fillMaxHeight(),
-									contentAlignment = Alignment.Center
-								) {
-									IconButton(onClick = { navController.popBackStack() }) {
-										Icon(
-											imageVector = Icons.Rounded.ChevronLeft,
-											contentDescription = "Back",
-											tint = MaterialTheme.colorScheme.onSurface,
-											modifier = Modifier.size(30.dp)
-										)
-									}
-								}
-							},
-							actions = {
-								if (mediaSummary != null) Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
-									NotInterestedButton(notInterested, round = false) {
-										mediaSummary?.let(mediaDetailsViewModel::toggleNotInterested)
-									}
-								}
-							},
-							colors = TopAppBarDefaults.topAppBarColors(
-								containerColor = Color.Transparent
-							)
-						)
-					}
 				}
 			}
 			if (showTrailerPlayer) {
@@ -725,58 +669,33 @@ private fun FranchiseLinkCard(p: FranchiseProgress, modifier: Modifier, onClick:
 	}
 }
 
-@Composable
-private fun DetailsBackBar(onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
-	TopAppBar(
-		expandedHeight = TopBarHeight,
-		modifier = Modifier.background(Color.Transparent),
-		title = { },
-		navigationIcon = {
-			Box(
-				modifier = Modifier.fillMaxHeight(),
-				contentAlignment = Alignment.Center
-			) {
-				IconButton(
-					onClick = onBack,
-					colors = IconButtonDefaults.iconButtonColors(
-						containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(0.4f),
-					)
-				) {
-					Icon(
-						imageVector = Icons.Rounded.ChevronLeft,
-						contentDescription = "Back",
-						tint = MaterialTheme.colorScheme.onSurface,
-						modifier = Modifier.size(30.dp)
-					)
-				}
-			}
-		},
-		actions = {
-			Box(modifier = Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) { actions() }
-		},
-		colors = TopAppBarDefaults.topAppBarColors(
-			containerColor = Color.Transparent
-		)
-	)
-}
-
 /**
- * Not interested: a thumbs-down in the top bar. Filled (in the error colour) once marked; tap again
- * to take it back. [round] gives it the same translucent disc as the Back button over the backdrop.
+ * The top bar's "More" (⋮) button and its menu, which holds Not interested: a layer away, so a
+ * stray tap can't hide a title. The item reads "Undo not interested" once marked. [round] gives
+ * the button the same translucent disc as Back over the backdrop.
  */
 @Composable
-private fun NotInterestedButton(active: Boolean, round: Boolean, onClick: () -> Unit) {
-	IconButton(
-		onClick = onClick,
-		colors = if (round) IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(0.4f))
-		else IconButtonDefaults.iconButtonColors()
-	) {
-		Icon(
-			imageVector = if (active) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
-			contentDescription = if (active) "Undo not interested" else "Not interested",
-			tint = if (active) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-			modifier = Modifier.size(22.dp)
-		)
+private fun MoreMenuButton(notInterested: Boolean, round: Boolean, onToggleNotInterested: () -> Unit) {
+	var open by remember { mutableStateOf(false) }
+	Box {
+		IconButton(
+			onClick = { open = true },
+			colors = if (round) IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(0.4f))
+			else IconButtonDefaults.iconButtonColors()
+		) {
+			Icon(Icons.Rounded.MoreVert, contentDescription = "More options", tint = MaterialTheme.colorScheme.onSurface)
+		}
+		CompactDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+			CompactMenuItem(
+				text = if (notInterested) "Undo not interested" else "Not interested",
+				icon = if (notInterested) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
+				iconTint = if (notInterested) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+				onClick = {
+					open = false
+					onToggleNotInterested()
+				}
+			)
+		}
 	}
 }
 

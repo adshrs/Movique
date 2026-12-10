@@ -17,8 +17,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import org.example.movique.data.local.MediaType
 import org.example.movique.data.repository.UserLibraryRepository
+import org.example.movique.recommendation.CuratedFranchise
 import org.example.movique.recommendation.Franchise
 import org.example.movique.recommendation.FranchiseHit
 import org.example.movique.recommendation.FranchiseProgress
@@ -43,6 +45,31 @@ sealed interface FranchiseSearch {
 	data object Failed : FranchiseSearch
 }
 
+/** A filter on the explore shelf: all franchises, or those of one genre (TMDB genre id). */
+enum class ExploreGenre(val label: String, val id: Int?) {
+	All("All", null),
+	Action("Action", 28),
+	Adventure("Adventure", 12),
+	Animation("Animation", 16),
+	Comedy("Comedy", 35),
+	Horror("Horror", 27),
+	SciFi("Sci-Fi", 878),
+	Fantasy("Fantasy", 14),
+	Thriller("Thriller", 53),
+	Family("Family", 10751),
+	Crime("Crime", 80),
+	Romance("Romance", 10749)
+}
+
+/** The explore shelf: its cards so far and whether more are loading, ran out or failed. */
+data class ExploreState(
+	val genre: ExploreGenre = ExploreGenre.All,
+	val cards: List<CuratedFranchise> = Franchises.Curated,
+	val loading: Boolean = false,
+	val end: Boolean = false,
+	val failed: Boolean = false
+)
+
 class FranchisesViewModel(
 	private val franchises: Franchises,
 	library: UserLibraryRepository
@@ -62,6 +89,54 @@ class FranchisesViewModel(
 		viewModelScope.launch {
 			val f = franchises.get(id)
 			if (f == null) requested.remove(id) else shelf.update { it + (id to f) }
+		}
+	}
+
+	private val _explore = MutableStateFlow(ExploreState())
+	val explore: StateFlow<ExploreState> = _explore.asStateFlow()
+	private var nextPage = 1
+	private var exploring: Job? = null
+
+	/** Show the franchises of [genre]: "All" starts from the hand-picked shelf, a genre from nothing. */
+	fun setGenre(genre: ExploreGenre) {
+		if (genre == _explore.value.genre) return
+		exploring?.cancel()
+		nextPage = 1
+		_explore.value = ExploreState(genre = genre, cards = if (genre == ExploreGenre.All) Franchises.Curated else emptyList())
+		if (genre != ExploreGenre.All) loadMore()
+	}
+
+	/**
+	 * The shelf is near its end: find more franchises. Reads movie pages until a handful of new
+	 * franchises turn up (or a few pages yield none), so each load adds a visible batch.
+	 */
+	fun loadMore() {
+		val current = _explore.value
+		if (current.loading || current.end) return
+		_explore.update { it.copy(loading = true, failed = false) }
+		exploring = viewModelScope.launch {
+			val genre = current.genre
+			val added = ArrayList<CuratedFranchise>()
+			var pagesRead = 0
+			var failed = false
+			var end = false
+			while (added.size < BatchSize && pagesRead < MaxPagesPerLoad) {
+				val seen = _explore.value.cards.mapTo(HashSet()) { it.id } + added.map { it.id }
+				when (val r = franchises.explore(genre.id, nextPage, seen)) {
+					is Result.Success -> {
+						pagesRead++
+						r.data.found.forEach { f ->
+							shelf.update { it + (f.id to f) }
+							requested.add(f.id)
+							added += CuratedFranchise(f.id, f.name, f.posterPath)
+						}
+						val next = r.data.nextPage
+						if (next == null) { end = true; break } else nextPage = next
+					}
+					else -> { failed = true; break }
+				}
+			}
+			_explore.update { it.copy(cards = it.cards + added, loading = false, end = end, failed = failed) }
 		}
 	}
 
@@ -108,6 +183,13 @@ class FranchisesViewModel(
 		.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FranchiseSearch.Idle)
 
 	init { load() }
+
+	private companion object {
+		/** New franchises to find per load before stopping. */
+		const val BatchSize = 8
+		/** Movie pages read per load at most, so a sparse stretch can't spin for long. */
+		const val MaxPagesPerLoad = 4
+	}
 
 	fun setQuery(q: String) { _query.value = q }
 

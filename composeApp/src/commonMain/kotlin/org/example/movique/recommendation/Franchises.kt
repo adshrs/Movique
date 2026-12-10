@@ -62,8 +62,11 @@ data class FranchiseProgress(val franchise: Franchise, val watchedIds: Set<Int>,
 	val fraction: Float get() = if (total == 0) 0f else watchedCount.toFloat() / total
 }
 
-/** A franchise on the curated "Popular franchises" shelf: shown without a request. */
-data class CuratedFranchise(val id: Int, val name: String, val posterPath: String)
+/**
+ * A franchise card on the explore shelf: a hand-picked one (shown without a request) or one
+ * found while exploring.
+ */
+data class CuratedFranchise(val id: Int, val name: String, val posterPath: String?)
 
 /** A franchise found by search. */
 data class FranchiseHit(val id: Int, val name: String, val posterPath: String?, val backdropPath: String?)
@@ -120,15 +123,71 @@ class Franchises(
 		Mine(loaded.filterNotNull(), incomplete = loaded.any { it == null })
 	}
 
+	/**
+	 * Franchises whose name matches [query]. Left out: ones without a poster (almost always obscure
+	 * or mislabelled), and ones with no films once adult films are dropped. TMDB rarely flags a
+	 * collection itself as adult, but it does flag its films. Each hit's films are loaded (cached,
+	 * in parallel) to check; one that can't be loaded (offline) is kept.
+	 */
 	suspend fun search(query: String): Result<List<FranchiseHit>, NetworkError> =
 		when (val r = client.searchCollections(query.trim())) {
-			is Result.Success -> Result.Success(
-				r.data.results.filter { it.adult != true && it.name != null }
-					.map { FranchiseHit(it.id, displayName(it.name!!), it.posterPath, it.backdropPath) }
-			)
+			is Result.Success -> {
+				val hits = r.data.results.filter { it.adult != true && it.name != null && it.posterPath != null }
+				val keep = coroutineScope { hits.map { async { get(it.id)?.films?.isNotEmpty() ?: true } }.awaitAll() }
+				Result.Success(
+					hits.filterIndexed { i, _ -> keep[i] }
+						.map { FranchiseHit(it.id, displayName(it.name!!), it.posterPath, it.backdropPath) }
+				)
+			}
 			is Result.Error -> Result.Error(r.error)
 			else -> Result.Error(NetworkError.UNKNOWN)
 		}
+
+	/** One step of exploring: the franchises found, and the next page to read (null: no more). */
+	data class Explored(val found: List<Franchise>, val nextPage: Int?)
+
+	/**
+	 * Explores franchises beyond the curated shelf. TMDB can't list collections, so this walks
+	 * the most-voted movies (in [genre], if given) a page at a time and collects the franchises
+	 * they belong to: the big, well-known ones come first. Franchises in [skip] (already shown)
+	 * and those with fewer than two films out (a film plus an announced sequel) are left out. A movie's franchise is kept on the device, so
+	 * exploring again is nearly free. Errors when the movie page itself can't be read.
+	 */
+	suspend fun explore(genre: Int?, page: Int, skip: Set<Int>): Result<Explored, NetworkError> = withContext(Dispatchers.Default) {
+		val params = buildMap {
+			put("sort_by", "vote_count.desc")
+			put("include_adult", "false")
+			if (genre != null) put("with_genres", "$genre")
+		}
+		val movies = when (val r = permits.withPermit { client.getList("discover/movie", page, params) }) {
+			is Result.Success -> r.data
+			is Result.Error -> return@withContext Result.Error(r.error)
+			else -> return@withContext Result.Error(NetworkError.UNKNOWN)
+		}
+		val today = today()
+		val refs = coroutineScope { movies.results.map { async { collectionOf(it.id) } }.awaitAll() }
+		val ids = refs.filterNotNull().distinct().filter { it !in skip }
+		val found = coroutineScope { ids.map { async { get(it) } }.awaitAll() }
+			.filterNotNull()
+			.filter { f -> f.films.count { it.isOut(today) } >= 2 }
+		val last = minOf(movies.totalPages, MaxExplorePage)
+		Result.Success(Explored(found, nextPage = (page + 1).takeIf { it <= last }))
+	}
+
+	/** The id of the franchise [movieId] belongs to, or null (none, or TMDB can't answer). Kept for a month. */
+	private suspend fun collectionOf(movieId: Int): Int? {
+		val key = "$MoviePrefix$movieId"
+		val stored = cache.get(key)
+		if (stored != null && now() - stored.fetchedAt <= MovieFresh.inWholeMilliseconds) return stored.body.toIntOrNull()
+		return when (val r = permits.withPermit { client.getMovieCollection(movieId) }) {
+			is Result.Success -> {
+				val id = r.data.collection?.id?.takeIf { it > 0 }
+				cache.upsert(CachedResponse(key, id?.toString() ?: "none", now()))
+				id
+			}
+			else -> stored?.body?.toIntOrNull()
+		}
+	}
 
 	/**
 	 * "Continue the franchise" for Home: the next film of every franchise the user has started
@@ -167,7 +226,11 @@ class Franchises(
 
 	companion object {
 		private const val Prefix = "collection:"
-		private const val MaxConcurrent = 4
+		private const val MoviePrefix = "movie-collection:"
+		private val MovieFresh = 30.days
+		/** TMDB's discover stops at page 500. */
+		private const val MaxExplorePage = 500
+		private const val MaxConcurrent = 6
 		private val Fresh = 3.days
 
 		/** "Harry Potter Collection" → "Harry Potter". */

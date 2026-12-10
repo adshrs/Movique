@@ -40,7 +40,9 @@ fun LibraryEmptyState(
 	title: String,
 	message: String,
 	onBrowse: () -> Unit,
-	modifier: Modifier = Modifier
+	modifier: Modifier = Modifier,
+	browseLabel: String = "Browse movies",
+	browseIcon: ImageVector = Icons.Rounded.Movie
 ) {
 	Column(
 		modifier = modifier.fillMaxSize().padding(horizontal = 40.dp),
@@ -79,9 +81,9 @@ fun LibraryEmptyState(
 			colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
 			border = BorderStroke(0.5.dp, DividerDefaults.color)
 		) {
-			Icon(Icons.Rounded.Movie, contentDescription = null, modifier = Modifier.size(16.dp))
+			Icon(browseIcon, contentDescription = null, modifier = Modifier.size(16.dp))
 			Spacer(Modifier.width(6.dp))
-			Text(text = "Browse movies", style = MaterialTheme.typography.labelLarge)
+			Text(text = browseLabel, style = MaterialTheme.typography.labelLarge)
 		}
 	}
 }

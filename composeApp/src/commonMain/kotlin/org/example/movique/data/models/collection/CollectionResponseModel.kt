@@ -44,3 +44,17 @@ data class CollectionSearchResponseModel(
 		@SerialName("adult") val adult: Boolean? = false
 	)
 }
+
+/** Just the franchise a movie belongs to (movie/{id}, every other field skipped): for exploring franchises. */
+@Serializable
+data class MovieCollectionRef(
+	@SerialName("belongs_to_collection") val collection: Ref? = null
+) {
+	@Serializable
+	data class Ref(
+		@SerialName("id") val id: Int = 0,
+		@SerialName("name") val name: String? = null,
+		@SerialName("poster_path") val posterPath: String? = null,
+		@SerialName("backdrop_path") val backdropPath: String? = null
+	)
+}

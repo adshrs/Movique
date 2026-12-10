@@ -103,6 +103,7 @@ import org.example.movique.ui.components.badge.MediaStatusBadge
 import org.example.movique.ui.components.badge.MediaTypeBadge
 import org.example.movique.ui.components.chip.GenreChip
 import org.example.movique.ui.components.divider.DottedDivider
+import org.example.movique.ui.components.text.ExpandableOverview
 import org.example.movique.util.tools.Constants.NA
 import org.example.movique.util.tools.toHourMinuteFormat
 import org.example.movique.util.tools.toSeasonText
@@ -428,12 +429,6 @@ fun MediaMainInfoSection(
 				else -> "No overview available."
 			}
 
-			var isOverviewOverflowing by remember { mutableStateOf(false) }
-			// Saved: on coming back the "Read more" row must be there from the first frame, or the page is
-			// briefly shorter and its scroll position gets cut back.
-			var wasOverviewOverflowing by rememberSaveable { mutableStateOf(false) }
-			var isOverviewExpanded by rememberSaveable { mutableStateOf(false) }
-
 			if (!tagline.isNullOrBlank()) {
 				Text(
 					text = tagline,
@@ -444,108 +439,7 @@ fun MediaMainInfoSection(
 				)
 				Spacer(modifier = Modifier.height(12.dp))
 			}
-			Text(
-				text = overview.ifBlank { "No overview available." },
-				style = MaterialTheme.typography.bodyMedium,
-				color = MaterialTheme.colorScheme.onSurface.copy(0.9f),
-				maxLines = if (isOverviewExpanded) Int.MAX_VALUE else 3,
-				overflow = TextOverflow.Ellipsis,
-				modifier = Modifier
-					.padding(horizontal = 16.dp)
-					.clickable(
-						indication = null,
-						interactionSource = remember { MutableInteractionSource() },
-						onClick = { isOverviewExpanded = !isOverviewExpanded }
-					)
-					.animateContentSize(),
-				onTextLayout = { textLayoutResult ->
-					isOverviewOverflowing = textLayoutResult.hasVisualOverflow
-					if (textLayoutResult.hasVisualOverflow) {
-						wasOverviewOverflowing = true
-					}
-				}
-			)
-
-			if (wasOverviewOverflowing) {
-				Row(
-					modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-					verticalAlignment = Alignment.CenterVertically
-				) {
-					val rotation by animateFloatAsState(
-						targetValue = if (isOverviewExpanded) 180f else 0f,
-						animationSpec = tween(
-							durationMillis = 300,
-							easing = LinearOutSlowInEasing
-						),
-						label = "arrowRotation"
-					)
-
-					DottedDivider(
-						modifier = Modifier
-							.weight(1f)
-							.clickable(
-								indication = null,
-								interactionSource = remember { MutableInteractionSource() },
-								onClick = { isOverviewExpanded = !isOverviewExpanded }
-							),
-						thickness = 1.dp,
-						dashLength = 4f,     // smaller value → more dot-like
-						gapLength = 20f      // adjust gap for desired look
-					)
-
-					OutlinedButton(
-						modifier = Modifier.height(24.dp),
-						onClick = { isOverviewExpanded = !isOverviewExpanded },
-						contentPadding = PaddingValues(
-							top = 0.dp,
-							bottom = 0.dp,
-							start = 12.dp,
-							end = 6.dp
-						),
-						colors = ButtonDefaults.outlinedButtonColors(
-							contentColor = MaterialTheme.colorScheme.primary
-						),
-						border = BorderStroke(0.5.dp, DividerDefaults.color)
-					) {
-						Text(
-							text = if (!isOverviewExpanded) "See more" else "See less",
-							style = MaterialTheme.typography.labelMedium,
-							modifier = Modifier
-								.clickable(
-									indication = null,
-									interactionSource = remember { MutableInteractionSource() },
-									onClick = { isOverviewExpanded = !isOverviewExpanded }
-								)
-						)
-						Icon(
-							imageVector = Icons.Rounded.KeyboardArrowDown,
-							contentDescription = if (isOverviewExpanded) "See less" else "See more",
-							modifier = Modifier
-								.size(20.dp)
-								.graphicsLayer { rotationZ = rotation }
-								.clickable(
-									indication = null,
-									interactionSource = remember { MutableInteractionSource() },
-									onClick = { isOverviewExpanded = !isOverviewExpanded }
-								)
-						)
-					}
-
-
-					DottedDivider(
-						modifier = Modifier
-							.weight(1f)
-							.clickable(
-								indication = null,
-								interactionSource = remember { MutableInteractionSource() },
-								onClick = { isOverviewExpanded = !isOverviewExpanded }
-							),
-						thickness = 1.dp,
-						dashLength = 4f,
-						gapLength = 20f
-					)
-				}
-			}
+			ExpandableOverview(text = overview.ifBlank { "No overview available." })
 		}
 	}
 }

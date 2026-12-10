@@ -3,76 +3,92 @@ package org.example.movique.ui.components.icons
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.group
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 /*
- * "My Library" icon: a stack of movie tickets. The front ticket has notched sides and a
- * perforated tear line; the two lines above it are the tickets piled up behind it.
+ * "My Library" icon: a media shelf. A slim case, a wide case with a small play mark (so it reads
+ * as films and shows, not books) and a third case leaning against them, standing on a shelf.
+ * Spans x 2..22 and y 4..21.2, the same footprint as the Material Home/Search/Person icons beside it.
  */
 
-/**
- * The front ticket: rounded corners, a half-circle notch in each side. The whole stack spans
- * y 3..21 and x 2..22, the same footprint as the Material Home/Search/Person icons beside it.
- */
-private fun PathBuilder.ticket() {
-	moveTo(3f, 10.2f)
-	arcToRelative(1f, 1f, 0f, false, true, 1f, -1f)
-	horizontalLineToRelative(16f)
-	arcToRelative(1f, 1f, 0f, false, true, 1f, 1f)
-	verticalLineTo(12.4f)
-	arcToRelative(2.25f, 2.25f, 0f, false, false, 0f, 4.5f)
-	verticalLineTo(19.1f)
-	arcToRelative(1f, 1f, 0f, false, true, -1f, 1f)
-	horizontalLineTo(4f)
-	arcToRelative(1f, 1f, 0f, false, true, -1f, -1f)
-	verticalLineTo(16.9f)
-	arcToRelative(2.25f, 2.25f, 0f, false, false, 0f, -4.5f)
+private class Case(val x: Float, val y: Float, val w: Float, val h: Float, val r: Float)
+
+private val SlimCase = Case(4f, 6f, 3.4f, 12f, 1f)
+private val WideCase = Case(8.6f, 4f, 5.2f, 14f, 1.2f)
+private val LeaningCase = Case(15.6f, 5.5f, 3.4f, 12.5f, 1f)
+
+/** The leaning case tips right around its bottom-centre corner. */
+private const val LeanDegrees = 16f
+private val LeanPivotX = LeaningCase.x + LeaningCase.w / 2
+private val LeanPivotY = LeaningCase.y + LeaningCase.h
+
+private const val OutlineWidth = 1.6f
+
+/** A rounded rectangle; [inset] shrinks it by that much on every side (for stroked outlines). */
+private fun PathBuilder.roundRect(c: Case, inset: Float = 0f) {
+	val x = c.x + inset
+	val y = c.y + inset
+	val w = c.w - 2 * inset
+	val h = c.h - 2 * inset
+	val r = (c.r - inset).coerceAtLeast(0.3f)
+	moveTo(x + r, y)
+	horizontalLineTo(x + w - r)
+	arcTo(r, r, 0f, false, true, x + w, y + r)
+	verticalLineTo(y + h - r)
+	arcTo(r, r, 0f, false, true, x + w - r, y + h)
+	horizontalLineTo(x + r)
+	arcTo(r, r, 0f, false, true, x, y + h - r)
+	verticalLineTo(y + r)
+	arcTo(r, r, 0f, false, true, x + r, y)
 	close()
 }
 
-private fun PathBuilder.rect(left: Float, top: Float, width: Float, height: Float) {
-	moveTo(left, top)
-	horizontalLineToRelative(width)
-	verticalLineToRelative(height)
-	horizontalLineToRelative(-width)
+/** The play mark on the wide case's spine. */
+private fun PathBuilder.play() {
+	moveTo(10f, 9.3f)
+	verticalLineToRelative(3.4f)
+	lineToRelative(2.6f, -1.7f)
 	close()
 }
 
-/** The tickets behind the front one, seen as two edges above it. */
-private fun ImageVector.Builder.stackEdges(width: Float) {
-	path(stroke = SolidColor(Color.Black), strokeLineWidth = width, strokeLineCap = StrokeCap.Round) {
-		moveTo(5.5f, 6.2f); horizontalLineTo(18.5f)
-		moveTo(8f, 3.8f); horizontalLineTo(16f)
+/** The shelf the cases stand on: a rounded bar, the same in both styles. */
+private fun ImageVector.Builder.shelf() {
+	path(fill = SolidColor(Color.Black)) {
+		roundRect(Case(2f, 19.4f, 20f, 1.8f, 0.9f))
 	}
 }
 
-/** Selected: solid front ticket with the tear line punched out. */
+/** Selected: solid cases, the play mark punched out of the wide one. */
 val LibraryFilled: ImageVector by lazy {
 	ImageVector.Builder("LibraryFilled", 24.dp, 24.dp, 24f, 24f).apply {
 		path(fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd) {
-			ticket()
-			for (top in listOf(10.5f, 13.85f, 17.2f)) rect(14.3f, top, 1.4f, 1.6f)
+			roundRect(SlimCase)
+			roundRect(WideCase)
+			play()
 		}
-		stackEdges(1.8f)
+		group(rotate = LeanDegrees, pivotX = LeanPivotX, pivotY = LeanPivotY) {
+			path(fill = SolidColor(Color.Black)) { roundRect(LeaningCase) }
+		}
+		shelf()
 	}.build()
 }
 
-/** Unselected: outlined ticket stack with a dashed tear line. */
+/** Unselected: outlined cases with a small solid play mark. */
 val LibraryOutlined: ImageVector by lazy {
 	ImageVector.Builder("LibraryOutlined", 24.dp, 24.dp, 24f, 24f).apply {
-		path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f, strokeLineJoin = StrokeJoin.Round) {
-			ticket()
+		val inset = OutlineWidth / 2
+		path(stroke = SolidColor(Color.Black), strokeLineWidth = OutlineWidth) {
+			roundRect(SlimCase, inset)
+			roundRect(WideCase, inset)
 		}
-		path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.6f, strokeLineCap = StrokeCap.Round) {
-			for (top in listOf(10.7f, 14.05f, 17.4f)) {
-				moveTo(15f, top); verticalLineToRelative(1.2f)
-			}
+		group(rotate = LeanDegrees, pivotX = LeanPivotX, pivotY = LeanPivotY) {
+			path(stroke = SolidColor(Color.Black), strokeLineWidth = OutlineWidth) { roundRect(LeaningCase, inset) }
 		}
-		stackEdges(1.6f)
+		path(fill = SolidColor(Color.Black)) { play() }
+		shelf()
 	}.build()
 }

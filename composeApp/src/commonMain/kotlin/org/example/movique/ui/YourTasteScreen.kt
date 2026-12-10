@@ -1,5 +1,7 @@
 package org.example.movique.ui
 
+import org.example.movique.ui.components.dropdown.CompactMenuItem
+import org.example.movique.ui.components.dropdown.CompactDropdownMenu
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -332,17 +334,13 @@ private fun DialChip(dial: GenreDial, onDial: (GenreDial) -> Unit) {
 			Text(dial.label, style = MaterialTheme.typography.labelLarge, color = content, modifier = Modifier.weight(1f))
 			Icon(Icons.Rounded.ExpandMore, contentDescription = "Change", tint = content, modifier = Modifier.size(18.dp))
 		}
-		DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+		CompactDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
 			GenreDial.entries.forEach { option ->
-				DropdownMenuItem(
-					leadingIcon = { Icon(option.icon, contentDescription = null) },
-					text = {
-						Column {
-							Text(option.label, style = MaterialTheme.typography.bodyLarge)
-							Text(option.description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-						}
-					},
-					trailingIcon = { if (option == dial) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = colors.primary) },
+				CompactMenuItem(
+					text = option.label,
+					supporting = option.description,
+					icon = option.icon,
+					selected = option == dial,
 					onClick = {
 						open = false
 						if (option != dial) onDial(option)

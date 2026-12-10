@@ -15,6 +15,7 @@ import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 import org.example.movique.data.models.media.MovieResponseModel
 import org.example.movique.data.models.collection.CollectionResponseModel
+import org.example.movique.data.models.collection.MovieCollectionRef
 import org.example.movique.data.models.collection.CollectionSearchResponseModel
 import org.example.movique.data.models.media.TvSeriesResponseModel
 import org.example.movique.data.models.mediadetails.MovieDetailsResponseModel
@@ -65,6 +66,10 @@ class TmdbClient(
 	/** A franchise (TMDB collection) and its films. */
 	suspend fun getCollection(id: Int): Result<CollectionResponseModel, NetworkError> =
 		get("collection/$id") { parameter("language", "en-US") }
+
+	/** Which franchise a movie belongs to, if any (the details response, read for that one field). */
+	suspend fun getMovieCollection(id: Int): Result<MovieCollectionRef, NetworkError> =
+		get("movie/$id") { parameter("language", "en-US") }
 
 	/** Franchises whose name matches [query]. */
 	suspend fun searchCollections(query: String, page: Int = 1): Result<CollectionSearchResponseModel, NetworkError> =

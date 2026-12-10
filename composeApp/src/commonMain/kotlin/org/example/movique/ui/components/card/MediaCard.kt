@@ -28,6 +28,7 @@ import org.example.movique.data.local.MediaSummary
 
 import org.example.movique.ui.components.hero.heroPoster
 
+import org.example.movique.ui.components.cardshimmer.shimmer
 import org.example.movique.theme.lightCardShadow
 
 import androidx.compose.animation.AnimatedVisibility
@@ -203,12 +204,14 @@ fun MediaCard(
 			)
 		) {
 			Column {
+				// Shimmer until the poster arrives (or fails), then the plain tone behind it.
+				var posterPending by remember(posterPath) { mutableStateOf(posterPath != null) }
 				Box(
 					modifier = Modifier
 						.heroPoster(heroKey)
 						.fillMaxWidth()
 						.aspectRatio(2f / 3f)
-						.background(MaterialTheme.colorScheme.surfaceVariant),
+						.then(if (posterPending) Modifier.shimmer() else Modifier.background(MaterialTheme.colorScheme.surfaceVariant)),
 					contentAlignment = Alignment.Center
 				) {
 					AsyncImage(
@@ -221,6 +224,8 @@ fun MediaCard(
 						modifier = Modifier
 							.fillMaxSize(),
 						contentScale = ContentScale.Crop,
+						onSuccess = { posterPending = false },
+						onError = { posterPending = false },
 					)
 					if (mediaTypeEnabled) {
 						MediaTypeBadge(

@@ -6,13 +6,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -80,15 +79,16 @@ fun <T> CommonDropdown(
 			}
 		}
 
-		DropdownMenu(
-			modifier = Modifier.width(measuredTotalWidth),
+		// At least as wide as the button; wider when the selected row's check needs the room.
+		CompactDropdownMenu(
+			modifier = Modifier.widthIn(min = measuredTotalWidth),
 			expanded = expanded,
-			onDismissRequest = { expanded = false },
-			shape = shape
+			onDismissRequest = { expanded = false }
 		) {
 			items.forEach { item ->
-				DropdownMenuItem(
-					text = { Text(labelMapper(item)) },
+				CompactMenuItem(
+					text = labelMapper(item),
+					selected = item == selectedItem,
 					onClick = {
 						expanded = false
 						onItemSelected(item)
