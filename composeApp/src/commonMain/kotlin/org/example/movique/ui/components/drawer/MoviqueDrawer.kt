@@ -42,6 +42,7 @@ import kotlinx.coroutines.launch
 import org.example.movique.AboutScreen
 import org.example.movique.ComingSoonScreen
 import org.example.movique.NotInterestedScreen
+import org.example.movique.FranchisesScreen
 import androidx.compose.material.icons.rounded.ThumbDown
 import org.example.movique.RandomPickScreen
 import org.example.movique.SettingsScreen
@@ -59,7 +60,7 @@ private class DrawerEntry(val label: String, val icon: ImageVector, val route: A
 private val DiscoverEntries = listOf(
 	DrawerEntry("Random Pick", Icons.Rounded.Shuffle, RandomPickScreen),
 	DrawerEntry("Coming Soon", Icons.Rounded.CalendarMonth, ComingSoonScreen),
-	DrawerEntry("Franchises", Icons.Rounded.VideoLibrary, null)
+	DrawerEntry("Franchises", Icons.Rounded.VideoLibrary, FranchisesScreen)
 )
 private val YouEntries = listOf(
 	DrawerEntry("Your Taste", Icons.Rounded.AutoAwesome, YourTasteScreen),

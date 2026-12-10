@@ -2,6 +2,11 @@
 
 package org.example.movique.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.ChevronRight
+import org.example.movique.recommendation.FranchiseProgress
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbDown
 import org.example.movique.ui.components.loader.MoviqueLoader
@@ -263,6 +268,7 @@ fun MediaDetailsScreen(
 	// User library: saved state from Room, and snackbars ("Added to Watchlist", with Undo)
 	val savedMedia by mediaDetailsViewModel.savedMedia.collectAsStateWithLifecycle()
 	val notInterested by mediaDetailsViewModel.isNotInterested.collectAsStateWithLifecycle()
+	val franchise by mediaDetailsViewModel.franchise.collectAsStateWithLifecycle()
 	val mediaSummary = remember(loadedMovie, loadedTvSeries, mediaType) {
 		if (mediaType == MediaType.TV) loadedTvSeries?.toMediaSummary() else loadedMovie?.toMediaSummary()
 	}
@@ -448,6 +454,17 @@ fun MediaDetailsScreen(
 								)
 
 								Spacer(modifier = Modifier.height(16.dp))
+
+								// "Part of the Harry Potter franchise": opens the franchise page.
+								val partOf = franchise
+								if (partOf != null && mediaType != "tv" && buildStage >= 2) {
+									FranchiseLinkCard(
+										partOf,
+										Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).revealStep(revealProgress, RevealStep.TABS)
+									) {
+										navController.navigate(org.example.movique.FranchiseScreen(partOf.franchise.id, partOf.franchise.name, partOf.franchise.posterPath))
+									}
+								}
 
 								// The containers exist from the first frame so their entrance always plays: content
 								// created mid-animation (when the details arrive) would otherwise skip it and pop in.
@@ -671,6 +688,43 @@ fun MediaDetailsScreen(
 }
 
 /** Transparent top bar with only the round Back button, drawn over the backdrop, loading and error states. */
+/** "Part of" link to the movie's franchise: name, how many films, and the user's progress. */
+@Composable
+private fun FranchiseLinkCard(p: FranchiseProgress, modifier: Modifier, onClick: () -> Unit) {
+	val shape = RoundedCornerShape(16.dp)
+	Row(
+		modifier
+			.fillMaxWidth()
+			.clip(shape)
+			.background(MaterialTheme.colorScheme.surfaceContainer)
+			.border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), shape)
+			.clickable(onClick = onClick)
+			.padding(horizontal = 14.dp, vertical = 12.dp),
+		verticalAlignment = Alignment.CenterVertically
+	) {
+		Box(
+			Modifier.size(38.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(10.dp)),
+			contentAlignment = Alignment.Center
+		) {
+			Icon(Icons.Rounded.VideoLibrary, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+		}
+		Spacer(Modifier.width(12.dp))
+		Column(Modifier.weight(1f)) {
+			Text("Part of a franchise", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+			Text(p.franchise.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+		}
+		val films = p.franchise.films.size
+		if (films > 0) {
+			Text(
+				if (p.started) "${p.watchedCount} of ${p.total} watched" else if (films == 1) "1 film" else "$films films",
+				style = MaterialTheme.typography.labelMedium,
+				color = MaterialTheme.colorScheme.onSurfaceVariant
+			)
+		}
+		Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+	}
+}
+
 @Composable
 private fun DetailsBackBar(onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
 	TopAppBar(

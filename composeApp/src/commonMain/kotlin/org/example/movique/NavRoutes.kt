@@ -46,3 +46,15 @@ object ComingSoonScreen
 
 @Serializable
 object NotInterestedScreen
+
+@Serializable
+object FranchisesScreen
+
+/** One franchise; [name] and [posterPath] let the page draw its header before it loads. */
+@Serializable
+data class FranchiseScreen(
+	val id: Int,
+	val name: String,
+	val posterPath: String? = null,
+	val heroKey: String? = null
+)

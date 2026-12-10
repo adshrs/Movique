@@ -155,6 +155,8 @@ import org.example.movique.ui.RandomPickScreen
 import org.example.movique.ui.YourTasteScreen
 import org.example.movique.ui.ComingSoonScreen
 import org.example.movique.ui.NotInterestedScreen
+import org.example.movique.ui.FranchisesScreen
+import org.example.movique.ui.FranchiseScreen
 import org.example.movique.ui.SplashScreen
 import org.koin.compose.getKoin
 import org.koin.core.context.startKoin
@@ -259,6 +261,11 @@ private fun MoviqueAppContent(
 							heroComposable<YourTasteScreen> { YourTasteScreen(navController) }
 							heroComposable<ComingSoonScreen> { ComingSoonScreen(navController) }
 							heroComposable<NotInterestedScreen> { NotInterestedScreen(navController) }
+							heroComposable<FranchisesScreen> { FranchisesScreen(navController) }
+							heroComposable<FranchiseScreen> {
+								val args = it.toRoute<FranchiseScreen>()
+								FranchiseScreen(navController, args.id, args.name, args.posterPath, args.heroKey)
+							}
 						}
 					}
 				}

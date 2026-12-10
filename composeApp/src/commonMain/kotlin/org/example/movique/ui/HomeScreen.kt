@@ -136,7 +136,7 @@ fun HomeScreen(
 						val items = (feeds[feed] as? Result.Success)?.data?.items
 						when {
 							items != null -> items.isNotEmpty()
-							else -> !feed.isPersonal || feed == MediaFeed.RECOMMENDED
+							else -> !feed.isForUser || feed == MediaFeed.RECOMMENDED
 						}
 					}
 					items(visibleFeeds, key = { it.id }) { feed ->

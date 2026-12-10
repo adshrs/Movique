@@ -10,6 +10,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.combine
+import org.example.movique.recommendation.Franchise
+import org.example.movique.recommendation.FranchiseProgress
+import org.example.movique.recommendation.Franchises
+import org.example.movique.recommendation.withProgress
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -31,7 +36,8 @@ import org.example.movique.util.map
 class MediaDetailsViewModel(
 	private val tmdbRepository: TmdbRepository,
 	private val userLibrary: UserLibraryRepository,
-	private val notInterested: NotInterestedRepository
+	private val notInterested: NotInterestedRepository,
+	private val franchises: Franchises
 ) : ViewModel() {
 	private val _isLoading = MutableStateFlow(false)
 	val isLoading: StateFlow<Boolean> get() = _isLoading
@@ -64,7 +70,25 @@ class MediaDetailsViewModel(
 			val result = tmdbRepository.getMovieDetails(id, "credits,videos,similar")
 			_getMovieDetails.value = result
 			_isLoading.value = false
+			val collection = (result as? Result.Success)?.data?.belongsToCollection
+			if (collection?.id != null && collection.id > 0) loadFranchise(collection.id, collection.name.orEmpty())
 		}
+	}
+
+	// --- Franchise ("Part of ...") ---
+
+	private val franchiseOnScreen = MutableStateFlow<Franchise?>(null)
+
+	/** The franchise the movie on screen belongs to, with the user's progress; null when it has none. */
+	val franchise: StateFlow<FranchiseProgress?> = combine(franchiseOnScreen, userLibrary.observeAll()) { f, saved ->
+		f?.let { listOf(it).withProgress(saved, franchises.today()).single() }
+	}.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+	private suspend fun loadFranchise(id: Int, name: String) {
+		if (franchiseOnScreen.value?.id == id) return
+		// Shown at once from what the details said; the film count fills in once the franchise loads.
+		franchiseOnScreen.value = Franchise(id, Franchises.displayName(name), null, null, null, emptyList())
+		franchises.get(id)?.let { franchiseOnScreen.value = it }
 	}
 
 	// --- User library (bottom action bar) ---

@@ -14,6 +14,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 import org.example.movique.data.models.media.MovieResponseModel
+import org.example.movique.data.models.collection.CollectionResponseModel
+import org.example.movique.data.models.collection.CollectionSearchResponseModel
 import org.example.movique.data.models.media.TvSeriesResponseModel
 import org.example.movique.data.models.mediadetails.MovieDetailsResponseModel
 import org.example.movique.data.models.mediadetails.TvSeriesDetailsResponseModel
@@ -59,6 +61,19 @@ class TmdbClient(
 
 	/** A keyword's name, for keywords stored before their names were kept. */
 	suspend fun getKeyword(id: Int): Result<MetadataResponseModel.Named, NetworkError> = get("keyword/$id")
+
+	/** A franchise (TMDB collection) and its films. */
+	suspend fun getCollection(id: Int): Result<CollectionResponseModel, NetworkError> =
+		get("collection/$id") { parameter("language", "en-US") }
+
+	/** Franchises whose name matches [query]. */
+	suspend fun searchCollections(query: String, page: Int = 1): Result<CollectionSearchResponseModel, NetworkError> =
+		get("search/collection") {
+			parameter("query", query)
+			parameter("page", page)
+			parameter("include_adult", false)
+			parameter("language", "en-US")
+		}
 
 	suspend fun multiSearch(query: String, page: Int = 1): Result<MultiSearchResponseModel, NetworkError> {
 		if (query.isBlank()) throw IllegalArgumentException("Query cannot be blank")

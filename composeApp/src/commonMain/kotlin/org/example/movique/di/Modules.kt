@@ -29,6 +29,9 @@ import org.example.movique.viewmodel.RandomPickViewModel
 import org.example.movique.viewmodel.YourTasteViewModel
 import org.example.movique.viewmodel.ComingSoonViewModel
 import org.example.movique.viewmodel.NotInterestedViewModel
+import org.example.movique.viewmodel.FranchisesViewModel
+import org.example.movique.viewmodel.FranchiseViewModel
+import org.example.movique.recommendation.Franchises
 import org.example.movique.viewmodel.LibraryTabRequest
 import org.example.movique.viewmodel.MediaListViewModel
 import org.example.movique.viewmodel.SearchViewModel
@@ -62,11 +65,12 @@ val sharedModule = module {
 	single { TmdbRepository(get()) }
 	single { UserLibraryRepository(get()) }
 	single { NotInterestedRepository(get()) }
-	single { FeedRepository(get(), get(), get()) }
+	single { FeedRepository(get(), get(), get(), get()) }
 
 	// Recommendation engine (background, see RecommendationEngine)
 	single { BackgroundTmdb(get()) }
 	single { MetadataStore(get(), get(), get(), get()) }
+	single { Franchises(get(), get(), get(), get(), get()) }
 	single { CandidateSource(get(), get()) }
 	single { InteractionTracker(get()) }
 	single { RecommendationEngine(get(), get(), get(), get(), get(), get(), get(), get()) }
@@ -84,5 +88,7 @@ val sharedModule = module {
 	viewModelOf(::YourTasteViewModel)
 	viewModelOf(::ComingSoonViewModel)
 	viewModelOf(::NotInterestedViewModel)
+	viewModelOf(::FranchisesViewModel)
+	viewModelOf(::FranchiseViewModel)
 	single { LibraryTabRequest() }
 }

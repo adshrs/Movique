@@ -32,7 +32,7 @@ class HomeViewModel(
 		combine(_feeds, feedRepository.hiddenKeys) { feeds, hidden ->
 			if (hidden.isEmpty()) feeds
 			else feeds.mapValues { (feed, result) ->
-				if (feed.isPersonal && result is Result.Success)
+				if (feed.isForUser && result is Result.Success)
 					Result.Success(result.data.copy(items = result.data.items.filter { (it.mediaType to it.id) !in hidden }))
 				else result
 			}
@@ -129,6 +129,6 @@ class HomeViewModel(
 	fun why(feed: MediaFeed, id: Int, mediaType: String) = feedRepository.why(feed, id, mediaType)
 
 	private companion object {
-		val PersonalFeeds = HomeMode.HOME.feeds.filter { it.isPersonal }
+		val PersonalFeeds = HomeMode.HOME.feeds.filter { it.isForUser }
 	}
 }

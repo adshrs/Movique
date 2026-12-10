@@ -7,6 +7,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.example.movique.recommendation.FeedItem
 import org.example.movique.data.local.MediaKey
+import org.example.movique.data.local.MediaSummary
+import org.example.movique.data.local.MediaType
+import org.example.movique.recommendation.Franchises
 import org.example.movique.recommendation.FeedSnapshot
 import org.example.movique.recommendation.FeedState
 import org.example.movique.recommendation.RecommendationEngine
@@ -17,7 +20,8 @@ import org.example.movique.util.Result
 class FeedRepository(
 	private val tmdb: TmdbRepository,
 	private val engine: RecommendationEngine,
-	private val notInterested: NotInterestedRepository
+	private val notInterested: NotInterestedRepository,
+	private val franchises: Franchises
 ) {
 	/**
 	 * Titles marked Not interested, as (mediaType, id). Personal rows drop them at once, without
@@ -34,6 +38,13 @@ class FeedRepository(
 	private var rebuildsDone = 0
 
 	suspend fun getFeed(feed: MediaFeed, page: Int = 1): Result<FeedPage, NetworkError> {
+		if (feed == MediaFeed.CONTINUE_FRANCHISE) {
+			if (page > 1) return Result.Success(FeedPage(emptyList(), totalPages = 1))
+			val items = franchises.upNext().map {
+				MediaSummary(it.id, MediaType.MOVIE, it.title, it.posterPath, it.backdropPath, it.overview, it.releaseDate?.toString(), it.voteAverage)
+			}
+			return Result.Success(FeedPage(items, 1))
+		}
 		val rowId = feed.personalRow ?: return tmdb.getFeed(feed, page)
 		if (page > 1) return Result.Success(FeedPage(emptyList(), totalPages = 1)) // one ranked list, no paging
 		val snapshot = engine.awaitFeed()
@@ -67,6 +78,7 @@ class FeedRepository(
 
 	/** True when the engine has finished a newer personal feed than the one last shown in [feed]. */
 	fun isStale(feed: MediaFeed): Boolean {
+		if (feed == MediaFeed.CONTINUE_FRANCHISE) return true // cheap (cached) and follows the library
 		if (!feed.isPersonal) return false
 		val ready = engine.state.value as? FeedState.Ready ?: return false
 		return ready.snapshot.builtAt != delivered[feed]?.builtAt

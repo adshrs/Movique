@@ -22,7 +22,9 @@ enum class MediaFeed(
 	/** Top bar title of the full list. */
 	val screenTitle: String,
 	/** For the personal rows: which row of the engine's feed this is (see FeedRows). */
-	val personalRow: String? = null
+	val personalRow: String? = null,
+	/** Built on the device from the library rather than fetched as a TMDB list (but not by the engine). */
+	private val local: Boolean = false
 ) {
 	TRENDING_ALL("trending_this_week", "trending/all/week", null, "Trending - This Week", "Trending This Week"),
 	TRENDING_MOVIES("trending_movies", "trending/movie/week", MediaType.MOVIE, "Trending - This Week", "Trending Movies"),
@@ -47,10 +49,14 @@ enum class MediaFeed(
 	BECAUSE_1("because_1", "", null, "Because You Liked", "Because You Liked", FeedRows.Because1),
 	BECAUSE_2("because_2", "", null, "Because You Liked", "Because You Liked", FeedRows.Because2),
 	MORE_GENRE("more_genre", "", null, "More - For You", "More For You", FeedRows.MoreGenre),
-	SOMETHING_DIFFERENT("something_different", "", null, "Something Different", "Something Different", FeedRows.Different);
+	SOMETHING_DIFFERENT("something_different", "", null, "Something Different", "Something Different", FeedRows.Different),
+	// The next film of each franchise the user has started (see Franchises.upNext).
+	CONTINUE_FRANCHISE("continue_franchise", "", MediaType.MOVIE, "Continue - Your Franchises", "Continue Your Franchises", local = true);
 
 	val isMixed: Boolean get() = mediaType == null
 	val isPersonal: Boolean get() = personalRow != null
+	/** Made for this user on the device (engine rows and the franchise row): shown only once it has cards. */
+	val isForUser: Boolean get() = isPersonal || local
 
 	/** Extra query parameters, worked out at request time. */
 	fun requestParams(): Map<String, String> = when (this) {
@@ -94,6 +100,7 @@ enum class HomeMode(val label: String, val feeds: List<MediaFeed>) {
 			MediaFeed.BECAUSE_1,
 			MediaFeed.TRENDING_ALL,
 			MediaFeed.MORE_GENRE,
+			MediaFeed.CONTINUE_FRANCHISE,
 			MediaFeed.POPULAR_MOVIES,
 			MediaFeed.BECAUSE_2,
 			MediaFeed.POPULAR_TV,
