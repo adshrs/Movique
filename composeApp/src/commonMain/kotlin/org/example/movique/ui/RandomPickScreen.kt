@@ -115,7 +115,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.example.movique.MediaDetailsScreen
 import org.example.movique.data.local.MediaSummary
 import org.example.movique.data.local.SavedMedia
-import org.example.movique.getPlatform
 import org.example.movique.theme.extraColors
 import org.example.movique.theme.lightCardShadow
 import org.example.movique.theme.Accent
@@ -288,8 +287,7 @@ fun RandomPickScreen(navController: NavHostController) {
 
 	// --- Layout ------------------------------------------------------------------------------
 	val systemBottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
-	val insetCap = remember { getPlatform().bottomBarInsetCap }
-	val bottomBarSpace = 52.dp + (insetCap?.let { minOf(systemBottom, it) } ?: systemBottom)
+	val bottomBarSpace = systemBottom // no bottom bar here, just the system's strip
 	var headerHeight by remember { mutableStateOf(0.dp) }
 
 	val open: (MediaSummary) -> Unit = { media ->

@@ -2,6 +2,7 @@
 
 package org.example.movique.ui
 
+import org.example.movique.ui.components.topbar.topBarRim
 import org.example.movique.theme.TopBarHeight
 import org.example.movique.theme.topBarTitle
 
@@ -91,7 +92,8 @@ fun ProfileScreen(navController: NavHostController, innerPadding: PaddingValues)
 							MaterialTheme.barColor.copy(0.9f)
 						)
 					)
-				),
+				)
+				.topBarRim(),
 			title = {
 				Box(
 					modifier = Modifier,

@@ -1,5 +1,6 @@
 package org.example.movique.ui.components.quickactions
 
+import org.example.movique.ui.components.bottombar.LocalBottomBarVisible
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Text
@@ -227,7 +228,7 @@ fun QuickActionsHost(content: @Composable () -> Unit) {
 			modifier = Modifier
 				.align(Alignment.BottomCenter)
 				.navigationBarsPadding()
-				.padding(bottom = 64.dp)
+				.padding(bottom = if (LocalBottomBarVisible.current) 64.dp else 16.dp)
 		) { LibrarySnackbar(it) }
 	}
 	}

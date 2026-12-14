@@ -1,5 +1,7 @@
 package org.example.movique.ui
 
+import org.example.movique.ui.components.bottombar.noBarBottomSpace
+import org.example.movique.ui.components.topbar.topBarRim
 import org.example.movique.ui.components.text.SectionHeader
 import org.example.movique.ui.components.hero.ShimmerImage
 import org.example.movique.ui.components.hero.BackdropHero
@@ -325,6 +327,7 @@ fun FranchisesScreen(navController: NavHostController) {
 					Brush.verticalGradient(listOf(MaterialTheme.barColor, MaterialTheme.barColor.copy(0.9f))),
 					shape = TopBarShape
 				)
+				.topBarRim(glowAt = if (searching) null else { { (pagerState.currentPage + pagerState.currentPageOffsetFraction + 0.5f) / tabs.size } })
 		) {
 			TabbedBackTopBar(
 				title = "Franchises",
@@ -364,7 +367,7 @@ private fun SearchPage(listState: LazyListState, top: Dp, query: String, search:
 	LazyColumn(
 		state = listState,
 		modifier = Modifier.fillMaxSize(),
-		contentPadding = PaddingValues(top = top + 20.dp, bottom = 112.dp)
+		contentPadding = PaddingValues(top = top + 20.dp, bottom = noBarBottomSpace())
 	) {
 		when (search) {
 			FranchiseSearch.Idle -> item(key = "hint") {
@@ -428,7 +431,7 @@ private fun YoursPage(
 	LazyColumn(
 		state = listState,
 		modifier = Modifier.fillMaxSize(),
-		contentPadding = PaddingValues(bottom = 112.dp)
+		contentPadding = PaddingValues(bottom = noBarBottomSpace())
 	) {
 		item(key = "header-space", contentType = "space") { Spacer(headerSpace) }
 		item(key = "groups", contentType = "chips") {
@@ -483,7 +486,7 @@ private fun ExplorePage(
 	LazyColumn(
 		state = listState,
 		modifier = Modifier.fillMaxSize(),
-		contentPadding = PaddingValues(bottom = 112.dp)
+		contentPadding = PaddingValues(bottom = noBarBottomSpace())
 	) {
 		item(key = "header-space", contentType = "space") { Spacer(headerSpace) }
 		item(key = "genres", contentType = "genres") {
@@ -819,6 +822,7 @@ private fun SkeletonRow() {
 			.fillMaxWidth()
 			.clip(CardShape)
 			.background(MaterialTheme.colorScheme.surfaceContainer)
+			.border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), CardShape)
 	) {
 		Box(Modifier.padding(6.dp).width(PosterWidth).aspectRatio(2f / 3f).shimmer(PosterShape))
 		Column(Modifier.weight(1f).padding(vertical = 10.dp).padding(start = 8.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -879,7 +883,7 @@ fun FranchiseScreen(navController: NavHostController, id: Int, name: String, pos
 			LazyColumn(
 				state = filmsState,
 				modifier = Modifier.fillMaxSize(),
-				contentPadding = PaddingValues(bottom = 112.dp)
+				contentPadding = PaddingValues(bottom = noBarBottomSpace())
 			) {
 				item(key = "hero", contentType = "hero") {
 					FranchiseHero(

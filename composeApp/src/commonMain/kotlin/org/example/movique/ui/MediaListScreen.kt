@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.ui.components.bottombar.noBarBottomSpace
+import org.example.movique.ui.components.topbar.topBarRim
 import org.example.movique.ui.components.scrolltotop.ScrollToTopButton
 import org.example.movique.ui.components.scrolltotop.rememberScrollToTop
 import org.example.movique.ui.components.scrolltotop.rememberScrolledFar
@@ -204,7 +206,7 @@ fun MediaListScreen(
 					}
 
 					item(span = { GridItemSpan(maxLineSpan) }) {
-						Spacer(Modifier.height(84.dp))
+						Spacer(Modifier.height(noBarBottomSpace()))
 					}
 					item(span = { GridItemSpan(maxLineSpan) }) {
 						Spacer(modifier = Modifier.padding(WindowInsets.navigationBars.asPaddingValues()))
@@ -229,7 +231,8 @@ fun MediaListScreen(
 							MaterialTheme.barColor.copy(0.9f)
 						)
 					)
-				),
+				)
+				.topBarRim(),
 			title = {
 				Box(
 					modifier = Modifier,

@@ -2,7 +2,9 @@
 
 package org.example.movique
 
-import org.example.movique.theme.BottomBarShape
+import org.example.movique.ui.components.bottombar.BottomBarTab
+import org.example.movique.ui.components.bottombar.MoviqueBottomBar
+import org.example.movique.ui.components.bottombar.LocalBottomBarVisible
 import androidx.compose.ui.draw.clip
 import org.example.movique.ui.components.icons.LibraryOutlined
 
@@ -186,10 +188,13 @@ fun MoviqueApp() {
 		val currentBackStackEntry by navController.currentBackStackEntryAsState()
 		val currentRoute = currentBackStackEntry?.destination?.route
 		val isHomeScreen = currentRoute == HomeScreen::class.qualifiedName
-		val showBottomBar = currentRoute?.contains(MediaDetailsScreen::class.qualifiedName ?: "") == false
+		// The bottom bar belongs to the four tab screens only; every other screen goes without it.
+		val showBottomBar = listOf(HomeScreen, SearchScreen, FavoritesScreen, ProfileScreen)
+			.any { currentRoute == it::class.qualifiedName }
 		val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 		val scope = rememberCoroutineScope()
 
+		CompositionLocalProvider(LocalBottomBarVisible provides showBottomBar) {
 		MoviqueAppContent(
 			drawerState,
 			isHomeScreen,
@@ -198,6 +203,7 @@ fun MoviqueApp() {
 			navController,
 			currentRoute
 		)
+		}
 	}
 }
 
@@ -277,79 +283,29 @@ private fun MoviqueAppContent(
 					}
 				}
 				if (showBottomBar) {
-					Box(
-						modifier = Modifier
-							.align(Alignment.BottomCenter)
-							.clip(BottomBarShape)
-							.background(
-								Brush.verticalGradient(
-									colors = listOf(
-										MaterialTheme.barColor.copy(0.7f),
-										MaterialTheme.barColor
-									)
-								)
-							)
-					) {
-						// Keeps the bar's icons clear of the system's bottom strip (capped on iOS, see Platform).
-						val systemBottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
-						val insetCap = remember { getPlatform().bottomBarInsetCap }
-						Box(
-							modifier = Modifier.padding(bottom = insetCap?.let { minOf(systemBottom, it) } ?: systemBottom)
-						) {
-							BottomAppBar(
-								modifier = Modifier
-									.height(52.dp),
-								tonalElevation = 8.dp,
-								containerColor = Color.Transparent,
-								windowInsets = WindowInsets(0) // the Box above already keeps clear of the system strip
-							) {
-								Row(
-									modifier = Modifier.fillMaxSize(),
-									horizontalArrangement = Arrangement.SpaceAround,
-									verticalAlignment = Alignment.CenterVertically
-								) {
-									val items = listOf(
-										HomeScreen to "Home",
-										SearchScreen to "Search",
-										FavoritesScreen to "My Library",
-										ProfileScreen to "Profile"
-									)
-
-									items.forEach { (screen, label) ->
-										val isSelected = currentRoute == screen::class.qualifiedName
-										Button(
-											onClick = {
-												navController.navigate(screen) {
-													popUpTo(navController.graph.startDestinationId) {
-														saveState = true
-													}
-													launchSingleTop = true
-													restoreState = true
-												}
-											},
-											colors = ButtonDefaults.buttonColors(
-												containerColor = Color.Transparent
-											),
-											contentPadding = PaddingValues(0.dp)
-										) {
-											Icon(
-												imageVector = when (screen) {
-													HomeScreen -> if (isSelected) Icons.Rounded.Home else Icons.Outlined.Home
-													SearchScreen -> if (isSelected) Icons.Rounded.Search else Icons.Rounded.Search
-													FavoritesScreen -> if (isSelected) LibraryFilled else LibraryOutlined
-													ProfileScreen -> if (isSelected) Icons.Rounded.Person else Icons.Outlined.Person
-													else -> Icons.Default.Info // Fallback (not used)
-												},
-												contentDescription = label,
-												modifier = Modifier.size(28.dp),
-												tint = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
-											)
-										}
-									}
+					// Keeps the bar's icons clear of the system's bottom strip (capped on iOS, see Platform).
+					val systemBottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+					val insetCap = remember { getPlatform().bottomBarInsetCap }
+					val tabs = listOf(
+						Triple(HomeScreen, "Home", Icons.Outlined.Home to Icons.Rounded.Home),
+						Triple(SearchScreen, "Search", Icons.Rounded.Search to Icons.Rounded.Search),
+						Triple(FavoritesScreen, "My Library", LibraryOutlined to LibraryFilled),
+						Triple(ProfileScreen, "Profile", Icons.Outlined.Person to Icons.Rounded.Person)
+					)
+					MoviqueBottomBar(
+						tabs = tabs.map { (screen, label, icons) ->
+							BottomBarTab(label, icons.first, icons.second) {
+								navController.navigate(screen) {
+									popUpTo(navController.graph.startDestinationId) { saveState = true }
+									launchSingleTop = true
+									restoreState = true
 								}
 							}
-						}
-					}
+						},
+						selected = tabs.indexOfFirst { currentRoute == it.first::class.qualifiedName },
+						bottomInset = insetCap?.let { minOf(systemBottom, it) } ?: systemBottom,
+						modifier = Modifier.align(Alignment.BottomCenter)
+					)
 				}
 			}
 		}

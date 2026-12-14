@@ -1,5 +1,6 @@
 package org.example.movique.ui
 
+import org.example.movique.ui.components.bottombar.noBarBottomSpace
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -159,7 +160,7 @@ fun ComingSoonScreen(navController: NavHostController) {
 				LazyColumn(
 					state = listState,
 					modifier = Modifier.fillMaxSize(),
-					contentPadding = PaddingValues(top = contentTop + 12.dp, bottom = 112.dp)
+					contentPadding = PaddingValues(top = contentTop + 12.dp, bottom = noBarBottomSpace())
 				) {
 					item(key = "filters", contentType = "filters") {
 						FilterRow(state.filter, state.items, enabled = !state.loading, onSelect = viewModel::setFilter)

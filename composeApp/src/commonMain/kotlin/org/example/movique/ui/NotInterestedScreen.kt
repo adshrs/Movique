@@ -1,5 +1,6 @@
 package org.example.movique.ui
 
+import org.example.movique.ui.components.bottombar.noBarBottomSpace
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -113,7 +114,7 @@ fun NotInterestedScreen(navController: NavHostController) {
 			LazyColumn(
 				state = listState,
 				modifier = Modifier.fillMaxSize(),
-				contentPadding = PaddingValues(top = contentTop + 12.dp, bottom = 112.dp)
+				contentPadding = PaddingValues(top = contentTop + 12.dp, bottom = noBarBottomSpace())
 			) {
 				item(key = "intro", contentType = "intro") {
 					Text(
@@ -171,7 +172,7 @@ fun NotInterestedScreen(navController: NavHostController) {
 
 		SnackbarHost(
 			hostState = snackbarHostState,
-			modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 64.dp)
+			modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)
 		) { LibrarySnackbar(it) }
 	}
 }
@@ -294,6 +295,7 @@ private fun SkeletonRow() {
 			.fillMaxWidth()
 			.clip(CardShape)
 			.background(MaterialTheme.colorScheme.surfaceContainer)
+			.border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), CardShape)
 	) {
 		Box(Modifier.padding(6.dp).width(PosterWidth).aspectRatio(2f / 3f).shimmer(PosterShape))
 		Column(Modifier.weight(1f).padding(vertical = 10.dp).padding(start = 8.dp, end = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

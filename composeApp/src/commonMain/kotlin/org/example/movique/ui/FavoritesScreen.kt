@@ -1,5 +1,6 @@
 package org.example.movique.ui
 
+import org.example.movique.ui.components.topbar.topBarRim
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import org.example.movique.ui.components.scrolltotop.ScrollToTopButton
 import org.example.movique.ui.components.scrolltotop.rememberScrollToTop
@@ -166,6 +167,7 @@ fun FavoritesScreen(navController: NavHostController, innerPadding: PaddingValue
 					),
 					shape = TopBarShape
 				)
+				.topBarRim(glowAt = { (pagerState.currentPage + pagerState.currentPageOffsetFraction + 0.5f) / tabs.size })
 		) {
 			TopAppBar(
 				expandedHeight = TopBarHeight,

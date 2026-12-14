@@ -102,7 +102,8 @@ fun RevealTitleBar(
 			expandedHeight = TopBarHeight,
 			modifier = Modifier
 				.clip(TopBarShape)
-				.background(Brush.verticalGradient(listOf(MaterialTheme.barColor, MaterialTheme.barColor.copy(0.9f)))),
+				.background(Brush.verticalGradient(listOf(MaterialTheme.barColor, MaterialTheme.barColor.copy(0.9f))))
+				.topBarRim(),
 			title = {
 				Box(contentAlignment = Alignment.Center) {
 					Text(

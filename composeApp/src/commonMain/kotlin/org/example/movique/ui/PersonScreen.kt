@@ -1,5 +1,6 @@
 package org.example.movique.ui
 
+import org.example.movique.ui.components.bottombar.noBarBottomSpace
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -137,7 +138,7 @@ fun PersonScreen(navController: NavHostController, id: Int, name: String, profil
 
 	Box(Modifier.fillMaxSize()) {
 		Scaffold {
-			LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 112.dp)) {
+			LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = noBarBottomSpace())) {
 				item(key = "hero", contentType = "hero") {
 					PersonHeader(
 						person = person,

@@ -2,6 +2,10 @@
 
 package org.example.movique.ui
 
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Spring
+import org.example.movique.ui.components.topbar.topBarRim
 import org.example.movique.ui.components.scrolltotop.ScrollToTopButton
 import org.example.movique.ui.components.scrolltotop.rememberScrolledFar
 import org.example.movique.ui.components.scrolltotop.scrollToTop
@@ -179,7 +183,8 @@ fun HomeScreen(
 			}
 		}
 
-		// Top Bar + All / Movies / TV switch
+		// Top Bar + All / Movies / TV switch. The rim's glow glides with the tab chip.
+		val modeGlow = animateFloatAsState(mode.ordinal.toFloat(), spring(stiffness = Spring.StiffnessMediumLow), label = "rimGlow")
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
@@ -190,6 +195,7 @@ fun HomeScreen(
 					),
 					shape = TopBarShape
 				)
+				.topBarRim(glowAt = { (modeGlow.value + 0.5f) / HomeMode.entries.size })
 				.onSizeChanged { headerHeight = maxOf(headerHeight, it.height.toFloat()) }
 		) {
 			CenterAlignedTopAppBar(

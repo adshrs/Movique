@@ -1,5 +1,6 @@
 package org.example.movique.ui
 
+import org.example.movique.ui.components.bottombar.noBarBottomSpace
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -128,7 +129,7 @@ fun AboutScreen(navController: NavHostController) {
 					AboutLink(Icons.Rounded.Movie, "themoviedb.org") { uriHandler.openUri(TmdbUrl) }
 				}
 
-				Spacer(Modifier.height(84.dp))
+				Spacer(Modifier.height(noBarBottomSpace()))
 			}
 		}
 

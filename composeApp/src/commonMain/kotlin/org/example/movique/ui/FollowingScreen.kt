@@ -1,5 +1,7 @@
 package org.example.movique.ui
 
+import org.example.movique.ui.components.bottombar.noBarBottomSpace
+import org.example.movique.ui.components.topbar.topBarRim
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -182,6 +184,7 @@ fun FollowingScreen(navController: NavHostController) {
 					Brush.verticalGradient(listOf(MaterialTheme.barColor, MaterialTheme.barColor.copy(0.9f))),
 					shape = TopBarShape
 				)
+				.topBarRim(glowAt = { (pagerState.currentPage + pagerState.currentPageOffsetFraction + 0.5f) / tabs.size })
 		) {
 			TabbedBackTopBar(title = "Following", onBack = { navController.popBackStack() }, scrollBehavior = scrollBehavior)
 			CollapsedTabsGap(topBarState)
@@ -253,7 +256,7 @@ private fun ReleasesPage(
 				}
 			}
 		}
-		item(key = "bottom") { Spacer(Modifier.height(112.dp)) }
+		item(key = "bottom") { Spacer(Modifier.height(noBarBottomSpace())) }
 	}
 }
 
@@ -273,7 +276,7 @@ private fun PeoplePage(
 	LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
 		item(key = "space") { Spacer(headerSpace) }
 		items(followed.orEmpty(), key = { it.id }) { p -> PersonRow(p, Modifier.padding(horizontal = ScreenPadding)) { onOpen(p) } }
-		item(key = "bottom") { Spacer(Modifier.height(112.dp)) }
+		item(key = "bottom") { Spacer(Modifier.height(noBarBottomSpace())) }
 	}
 }
 

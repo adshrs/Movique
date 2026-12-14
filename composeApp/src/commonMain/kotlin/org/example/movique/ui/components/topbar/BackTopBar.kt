@@ -77,7 +77,8 @@ private fun BackTopBarImpl(
 				Brush.verticalGradient(
 					colors = listOf(MaterialTheme.barColor, MaterialTheme.barColor.copy(0.9f))
 				)
-			),
+			)
+			.topBarRim(),
 		title = {
 			if (titleContent != null) titleContent() else Text(
 				text = title,

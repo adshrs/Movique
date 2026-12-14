@@ -1,5 +1,6 @@
 package org.example.movique.ui
 
+import org.example.movique.ui.components.bottombar.noBarBottomSpace
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -53,7 +54,7 @@ fun SettingsScreen(
 					Spacer(modifier = Modifier.height(8.dp))
 					ThemeSelector()
 				}
-				Spacer(modifier = Modifier.height(84.dp))
+				Spacer(modifier = Modifier.height(noBarBottomSpace()))
 			}
 		}
 

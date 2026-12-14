@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.example.movique.getPlatform
+import org.example.movique.ui.components.bottombar.LocalBottomBarVisible
 
 /** The app's bottom bar: 52dp plus the bottom inset it keeps clear (see App). */
 private val BottomBarHeight = 52.dp
@@ -55,7 +56,7 @@ fun BoxScope.ScrollToTopButton(
 	visible: Boolean,
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
-	aboveBottomBar: Boolean = true
+	aboveBottomBar: Boolean = LocalBottomBarVisible.current
 ) {
 	val haptics = LocalHapticFeedback.current
 	val systemBottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()

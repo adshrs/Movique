@@ -1,9 +1,11 @@
 package org.example.movique.ui
 
+import org.example.movique.ui.components.bottombar.noBarBottomSpace
 import org.example.movique.ui.components.dropdown.CompactMenuItem
 import org.example.movique.ui.components.dropdown.CompactDropdownMenu
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -147,7 +149,7 @@ fun YourTasteScreen(navController: NavHostController) {
 					}
 				}
 
-				Spacer(Modifier.height(84.dp))
+				Spacer(Modifier.height(noBarBottomSpace()))
 			}
 		}
 
@@ -169,6 +171,7 @@ private fun Summary(report: TasteReport) {
 			.fillMaxWidth()
 			.clip(RoundedCornerShape(20.dp))
 			.background(base)
+			.border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
 			.drawBehind {
 				drawRect(Brush.radialGradient(listOf(gold.copy(alpha = 0.22f), Color.Transparent), center = Offset(size.width, 0f), radius = size.width * 0.75f))
 				drawRect(Brush.radialGradient(listOf(teal.copy(alpha = 0.22f), Color.Transparent), center = Offset(0f, size.height), radius = size.width * 0.7f))
@@ -529,6 +532,7 @@ private fun Section(title: String, subtitle: String, icon: ImageVector, accent: 
 			.fillMaxWidth()
 			.clip(RoundedCornerShape(20.dp))
 			.background(MaterialTheme.colorScheme.surfaceContainer)
+			.border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
 			.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp)
 	) {
 		Row(verticalAlignment = Alignment.CenterVertically) {

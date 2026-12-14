@@ -1,5 +1,18 @@
 package org.example.movique.ui.components.drawer
 
+import org.example.movique.ui.components.topbar.drawRim
+import org.example.movique.ui.components.topbar.BarRimWidth
+import org.example.movique.ui.components.topbar.BarRimColor
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.material3.DrawerDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
@@ -35,7 +48,6 @@ import androidx.compose.material3.DrawerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -94,6 +106,9 @@ private val AppEntries = listOf(
 
 private val RowShape = RoundedCornerShape(12.dp)
 
+private val DrawerCorner = 16.dp
+private val DrawerShape = RoundedCornerShape(topEnd = DrawerCorner, bottomEnd = DrawerCorner)
+
 @Composable
 fun MoviqueDrawerSheet(
 	scope: CoroutineScope,
@@ -106,8 +121,32 @@ fun MoviqueDrawerSheet(
 		if (currentRoute != route::class.qualifiedName) navController.navigate(route) { launchSingleTop = true }
 	}
 
-	ModalDrawerSheet(modifier = Modifier.width(256.dp)) {
-		Column(Modifier.fillMaxHeight().navigationBarsPadding()) {
+	// Material's drawer sheet is at least 240dp wide; this one is only as wide as its longest row.
+	val rim = BarRimColor
+	Surface(
+		modifier = Modifier
+			.width(IntrinsicSize.Max)
+			.fillMaxHeight()
+			// The same faint rim as the bars, down the open edge and round its corners, fading out
+			// towards the top and bottom of the screen.
+			.drawWithContent {
+				drawContent()
+				val e = BarRimWidth.toPx() / 2
+				val r = DrawerCorner.toPx()
+				val x = size.width - e
+				val path = Path().apply {
+					moveTo(x - r, e)
+					arcTo(Rect(x - 2 * r, e, x, e + 2 * r), 270f, 90f, false)
+					lineTo(x, size.height - e - r)
+					arcTo(Rect(x - 2 * r, size.height - e - 2 * r, x, size.height - e), 0f, 90f, false)
+				}
+				drawRim(path, SolidColor(rim), vertical = true)
+			},
+		shape = DrawerShape,
+		color = DrawerDefaults.modalContainerColor,
+		tonalElevation = DrawerDefaults.ModalDrawerElevation
+	) {
+		Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(end = 12.dp)) {
 			// Header: close button (where the menu button was) and the logo
 			Row(
 				modifier = Modifier.padding(top = 4.dp, bottom = 4.dp).padding(horizontal = 12.dp),
@@ -129,30 +168,26 @@ fun MoviqueDrawerSheet(
 				DrawerSection("You", YouEntries, currentRoute, open)
 			}
 
-			// Settings and About side by side, as two small tiles.
+			// Settings and About: two round icon buttons, bottom left.
 			Row(
-				modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 12.dp),
-				horizontalArrangement = Arrangement.spacedBy(8.dp)
+				modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp),
+				horizontalArrangement = Arrangement.spacedBy(10.dp)
 			) {
 				AppEntries.forEach { entry ->
 					val selected = entry.route != null && currentRoute == entry.route::class.qualifiedName
-					Row(
+					Box(
 						modifier = Modifier
-							.weight(1f)
-							.height(40.dp)
-							.clip(RowShape)
+							.size(44.dp)
+							.clip(CircleShape)
 							.background(
 								if (selected) MaterialTheme.colorScheme.secondaryContainer
 								else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f)
 							)
 							.semantics { this.selected = selected }
-							.clickable(role = Role.Button) { entry.route?.let(open) },
-						horizontalArrangement = Arrangement.Center,
-						verticalAlignment = Alignment.CenterVertically
+							.clickable(role = Role.Button, onClickLabel = entry.label) { entry.route?.let(open) },
+						contentAlignment = Alignment.Center
 					) {
-						Icon(entry.icon, contentDescription = null, tint = entry.tint(), modifier = Modifier.size(18.dp))
-						Spacer(Modifier.width(8.dp))
-						Text(entry.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+						Icon(entry.icon, contentDescription = entry.label, tint = entry.tint(), modifier = Modifier.size(22.dp))
 					}
 				}
 			}
