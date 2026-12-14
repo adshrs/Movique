@@ -57,7 +57,7 @@ class MediaDetailsViewModel(
 		viewModelScope.launch {
 			_isLoading.value = true
 			_getTvSeriesDetails.value = null // clear old data first
-			val result = tmdbRepository.getTvSeriesDetails(id, "credits,videos,similar")
+			val result = tmdbRepository.getTvSeriesDetails(id, "credits,videos,similar,recommendations")
 			_getTvSeriesDetails.value = result
 			_isLoading.value = false
 		}
@@ -67,7 +67,7 @@ class MediaDetailsViewModel(
 		viewModelScope.launch {
 			_isLoading.value = true
 			_getMovieDetails.value = null // clear old data first
-			val result = tmdbRepository.getMovieDetails(id, "credits,videos,similar")
+			val result = tmdbRepository.getMovieDetails(id, "credits,videos,similar,recommendations")
 			_getMovieDetails.value = result
 			_isLoading.value = false
 			val collection = (result as? Result.Success)?.data?.belongsToCollection

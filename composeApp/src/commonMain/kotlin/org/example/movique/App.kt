@@ -141,6 +141,8 @@ import androidx.navigation.toRoute
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.example.movique.di.sharedModule
+import org.example.movique.data.repository.ListSource
+import org.example.movique.data.repository.MediaFeed
 import androidx.compose.ui.tooling.preview.Preview
 import org.example.movique.theme.MoviqueTheme
 import org.example.movique.theme.thememode.ThemeMode
@@ -256,7 +258,9 @@ private fun MoviqueAppContent(
 							}
 							heroComposable<MediaListScreen> {
 								val args = it.toRoute<MediaListScreen>()
-								MediaListScreen(navController, args.category)
+								val source = if (args.similarId != 0) ListSource.Similar(args.similarType, args.similarId, args.similarTitle, args.similarList)
+									else ListSource.Feed(MediaFeed.fromId(args.category) ?: MediaFeed.POPULAR_MOVIES)
+								MediaListScreen(navController, source)
 							}
 							heroComposable<SplashScreen> { SplashScreen(navController) }
 							heroComposable<HomeScreen> { HomeScreen(navController, PaddingValues(), drawerState) }

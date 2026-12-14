@@ -140,13 +140,16 @@ data class FeedPage(
 	val screenTitle: String? = null
 )
 
-internal fun MultiSearchResponseModel.toFeedPage(feed: MediaFeed) = FeedPage(
+internal fun MultiSearchResponseModel.toFeedPage(feed: MediaFeed) = toFeedPage(feed.mediaType)
+
+/** [mediaType] is the list's fixed type, or null when it mixes movies and TV (each result says which). */
+internal fun MultiSearchResponseModel.toFeedPage(mediaType: String?) = FeedPage(
 	items = results
-		.filter { feed.mediaType != null || it.mediaType == MediaType.MOVIE || it.mediaType == MediaType.TV } // no people
+		.filter { mediaType != null || it.mediaType == MediaType.MOVIE || it.mediaType == MediaType.TV } // no people
 		.mapNotNull {
 			mediaSummaryOf(
 				id = it.id,
-				mediaType = feed.mediaType ?: it.mediaType,
+				mediaType = mediaType ?: it.mediaType,
 				title = it.title ?: it.name,
 				posterPath = it.posterPath,
 				backdropPath = it.backdropPath,

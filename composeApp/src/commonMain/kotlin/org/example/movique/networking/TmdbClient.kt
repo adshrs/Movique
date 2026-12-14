@@ -36,7 +36,7 @@ class TmdbClient(
 
 	suspend fun getTvSeriesDetails(
 		id: Int,
-		append: String = "credits,videos,similar"
+		append: String = "credits,videos,similar,recommendations"
 	): Result<TvSeriesDetailsResponseModel, NetworkError> = get("tv/$id") {
 		parameter("append_to_response", append)
 		parameter("language", "en-US")
@@ -44,7 +44,7 @@ class TmdbClient(
 
 	suspend fun getMovieDetails(
 		id: Int,
-		append: String = "credits,videos,similar"
+		append: String = "credits,videos,similar,recommendations"
 	): Result<MovieDetailsResponseModel, NetworkError> = get("movie/$id") {
 		parameter("append_to_response", append)
 		parameter("language", "en-US")

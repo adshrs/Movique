@@ -15,7 +15,7 @@ import org.example.movique.theme.topBarTitle
 
 import org.example.movique.theme.TopBarShape
 import androidx.compose.ui.draw.clip
-import org.example.movique.data.repository.MediaFeed
+import org.example.movique.data.repository.ListSource
 
 import org.example.movique.ui.components.hero.heroPosterKey
 
@@ -85,10 +85,9 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun MediaListScreen(
 	navController: NavHostController,
-	category: String,
+	source: ListSource,
 ) {
-	val feed = MediaFeed.fromId(category) ?: MediaFeed.POPULAR_MOVIES
-	val mediaListViewModel = koinViewModel<MediaListViewModel>(key = feed.id)
+	val mediaListViewModel = koinViewModel<MediaListViewModel>(key = source.key)
 	val isLoading by mediaListViewModel.isLoading.collectAsState()
 	val loadMoreError by mediaListViewModel.loadMoreError.collectAsState()
 	val itemsState by mediaListViewModel.items.collectAsState()
@@ -105,9 +104,9 @@ fun MediaListScreen(
 	}
 
 	// Initial fetch (kept when coming back from Detail)
-	LaunchedEffect(feed) {
+	LaunchedEffect(source) {
 		activeCardId = null
-		if (mediaListViewModel.items.value !is Result.Success) mediaListViewModel.fetch(feed, append = false)
+		if (mediaListViewModel.items.value !is Result.Success) mediaListViewModel.fetch(source, append = false)
 	}
 
 	// Pagination: load next page when near bottom
@@ -119,7 +118,7 @@ fun MediaListScreen(
 				val total = listState.layoutInfo.totalItemsCount
 				// After a failed page, wait for the user to tap Retry instead of re-requesting on every scroll.
 				if (lastVisible >= total - 4 && !isLoading && !mediaListViewModel.loadMoreError.value) {
-					mediaListViewModel.fetch(feed, append = true)
+					mediaListViewModel.fetch(source, append = true)
 				}
 			}
 	}
@@ -132,13 +131,13 @@ fun MediaListScreen(
 		Scaffold {
 			MoviquePullToRefresh(
 				isRefreshing = isRefreshing,
-				onRefresh = { mediaListViewModel.refresh(feed) },
+				onRefresh = { mediaListViewModel.refresh(source) },
 				topPx = { contentTopPx }
 			) {
 				if (firstPageError != null) {
 					ErrorState(
 						error = firstPageError.error,
-						onRetry = { mediaListViewModel.fetch(feed, append = false) }
+						onRetry = { mediaListViewModel.fetch(source, append = false) }
 					)
 				} else LazyVerticalGrid(
 					state = listState,
@@ -160,7 +159,7 @@ fun MediaListScreen(
 						val cardId = index
 						MediaCard(
 							cardId = cardId,
-							mediaTypeEnabled = feed.isMixed,
+							mediaTypeEnabled = source.isMixed,
 							titleEnabled = false,
 							mediaType = item.mediaType,
 							posterPath = item.posterPath,
@@ -168,7 +167,7 @@ fun MediaListScreen(
 							voteAverage = item.voteAverage,
 							releaseDate = item.releaseDate,
 							isActive = activeCardId == cardId,
-							heroKey = heroPosterKey("list_${feed.id}", item.mediaType, item.id),
+							heroKey = heroPosterKey("list_${source.key}", item.mediaType, item.id),
 							quickActionMedia = item,
 							onCardClick = { clicked ->
 								activeCardId = if (activeCardId == clicked) null else clicked
@@ -180,7 +179,7 @@ fun MediaListScreen(
 										mediaType = item.mediaType,
 										posterPath = item.posterPath,
 										backdropPath = item.backdropPath,
-										heroKey = heroPosterKey("list_${feed.id}", item.mediaType, item.id)
+										heroKey = heroPosterKey("list_${source.key}", item.mediaType, item.id)
 									)
 								)
 							}
@@ -189,7 +188,7 @@ fun MediaListScreen(
 
 					if (loadMoreError) {
 						item(span = { GridItemSpan(maxLineSpan) }) {
-							LoadMoreError(onRetry = { mediaListViewModel.fetch(feed, append = true) })
+							LoadMoreError(onRetry = { mediaListViewModel.fetch(source, append = true) })
 						}
 					} else if (isLoading) {
 						item(span = { GridItemSpan(maxLineSpan) }) {
@@ -240,7 +239,7 @@ fun MediaListScreen(
 				) {
 					Text(
 						modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, velocity = 50.dp),
-						text = listTitle ?: feed.screenTitle,
+						text = listTitle ?: source.screenTitle,
 						maxLines = 1,
 						style = MaterialTheme.typography.topBarTitle,
 						color = MaterialTheme.colorScheme.onSurface

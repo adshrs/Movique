@@ -15,8 +15,19 @@ data class MediaDetailsScreen(
 	val heroKey: String? = null
 )
 
+/**
+ * A "View more" grid: the feed [category], or, when [similarId] is set, the titles similar to
+ * that one ([similarType] "movie" or "tv", [similarTitle] for the top bar, [similarList] the
+ * TMDB list the details row showed: "recommendations" or "similar").
+ */
 @Serializable
-data class MediaListScreen(val category: String)
+data class MediaListScreen(
+	val category: String,
+	val similarId: Int = 0,
+	val similarType: String = "",
+	val similarTitle: String = "",
+	val similarList: String = "recommendations"
+)
 
 @Serializable
 object SplashScreen

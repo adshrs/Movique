@@ -57,4 +57,11 @@ class TmdbRepository(
 
 	suspend fun getFeed(feed: MediaFeed, page: Int = 1): Result<FeedPage, NetworkError> =
 		client.getList(feed.path, page, feed.requestParams()).map { it.toFeedPage(feed) }
+
+	/**
+	 * Titles like one movie or show ([mediaType] "movie" or "tv"), a page at a time, from TMDB's
+	 * [list]: "recommendations" or "similar".
+	 */
+	suspend fun getRelated(mediaType: String, id: Int, list: String, page: Int = 1): Result<FeedPage, NetworkError> =
+		client.getList("$mediaType/$id/$list", page).map { it.toFeedPage(mediaType) }
 }

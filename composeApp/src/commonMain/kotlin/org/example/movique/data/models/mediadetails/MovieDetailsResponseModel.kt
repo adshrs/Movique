@@ -69,6 +69,8 @@ data class MovieDetailsResponseModel(
     val videos: Videos? = Videos(),
     @SerialName("similar")
     val similar: PagedMediaList? = PagedMediaList(),
+    @SerialName("recommendations")
+    val recommendations: PagedMediaList? = PagedMediaList(),
 ) {
     @Serializable
     data class BelongsToCollection(

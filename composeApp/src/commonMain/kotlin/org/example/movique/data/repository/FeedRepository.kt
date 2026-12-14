@@ -38,6 +38,18 @@ class FeedRepository(
 	private val rebuildLock = Mutex()
 	private var rebuildsDone = 0
 
+	/** One page of a "View more" list. */
+	suspend fun getList(source: ListSource, page: Int = 1): Result<FeedPage, NetworkError> = when (source) {
+		is ListSource.Feed -> getFeed(source.feed, page)
+		is ListSource.Similar -> tmdb.getRelated(source.mediaType, source.id, source.list, page)
+	}
+
+	/** Pull-to-refresh for a "View more" list (see [refresh]). */
+	suspend fun refresh(source: ListSource): Result<FeedPage, NetworkError> = when (source) {
+		is ListSource.Feed -> refresh(source.feed)
+		is ListSource.Similar -> getList(source)
+	}
+
 	suspend fun getFeed(feed: MediaFeed, page: Int = 1): Result<FeedPage, NetworkError> {
 		if (feed == MediaFeed.CONTINUE_FRANCHISE) {
 			if (page > 1) return Result.Success(FeedPage(emptyList(), totalPages = 1))

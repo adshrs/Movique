@@ -7,12 +7,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.example.movique.data.local.MediaSummary
-import org.example.movique.data.repository.MediaFeed
+import org.example.movique.data.repository.ListSource
 import org.example.movique.data.repository.FeedRepository
 import org.example.movique.util.NetworkError
 import org.example.movique.util.Result
 
-/** Paged grid of one [MediaFeed] ("View more"). One instance per feed (keyed by the screen). */
+/** Paged grid of one [ListSource] ("View more"). One instance per source (keyed by the screen). */
 class MediaListViewModel(
 	private val feedRepository: FeedRepository
 ) : ViewModel() {
@@ -44,12 +44,12 @@ class MediaListViewModel(
 	 * Pull-to-refresh: page 1 again, replacing the list once it arrives (the old one stays on
 	 * screen until then). On failure the old list stays; only an empty screen shows the error.
 	 */
-	fun refresh(feed: MediaFeed) {
+	fun refresh(source: ListSource) {
 		if (_isRefreshing.value) return
 		_isRefreshing.value = true
 		val gen = ++generation
 		viewModelScope.launch {
-			val result = lastingAtLeast { feedRepository.refresh(feed) }
+			val result = lastingAtLeast { feedRepository.refresh(source) }
 			if (gen == generation) {
 				when (result) {
 					is Result.Success -> {
@@ -68,7 +68,7 @@ class MediaListViewModel(
 		}
 	}
 
-	fun fetch(feed: MediaFeed, append: Boolean) {
+	fun fetch(source: ListSource, append: Boolean) {
 		if (_isLoading.value) return
 		if (!append) {
 			nextPage = 1
@@ -80,7 +80,7 @@ class MediaListViewModel(
 		viewModelScope.launch {
 			_isLoading.value = true
 			_loadMoreError.value = false
-			val result = feedRepository.getFeed(feed, nextPage)
+			val result = feedRepository.getList(source, nextPage)
 			if (gen != generation) return@launch // a refresh replaced the list meanwhile
 			when (result) {
 				is Result.Success -> {

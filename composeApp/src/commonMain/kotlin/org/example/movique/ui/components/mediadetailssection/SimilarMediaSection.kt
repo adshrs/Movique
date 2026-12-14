@@ -56,11 +56,12 @@ fun SimilarMediaSection(
 	movie: MovieDetailsResponseModel?,
 	tvSeries: TvSeriesDetailsResponseModel?
 ) {
-	val similarMediaList = when (mediaType) {
-		"movie" -> movie?.similar?.results ?: emptyList()
-		"tv" -> tvSeries?.similar?.results ?: emptyList()
-		else -> emptyList()
-	}
+	// TMDB's recommendations ("people who liked this also liked") match far better than its
+	// similar list (shared genres and keywords); similar only fills in when there are none.
+	val recommendations = movie?.recommendations?.results ?: tvSeries?.recommendations?.results ?: emptyList()
+	val useRecommendations = recommendations.isNotEmpty()
+	val similarMediaList = if (useRecommendations) recommendations
+		else movie?.similar?.results ?: tvSeries?.similar?.results ?: emptyList()
 
 	var activeCardId by rememberSaveable { mutableStateOf<Int?>(null) }
 
@@ -95,8 +96,13 @@ fun SimilarMediaSection(
 			TextButton(
 				modifier = Modifier.height(30.dp),
 				onClick = {
-//					navController.navigate(MediaListScreen("popular_movies"))
+					val id = movie?.id ?: tvSeries?.id
+					val title = movie?.title ?: tvSeries?.name
+					if (id != null) navController.navigate(
+						MediaListScreen(category = "similar", similarId = id, similarType = mediaType, similarTitle = title.orEmpty(), similarList = if (useRecommendations) "recommendations" else "similar")
+					)
 				},
+				enabled = similarMediaList.isNotEmpty(),
 				contentPadding = PaddingValues(
 					start = 10.dp,
 					end = 4.dp,
