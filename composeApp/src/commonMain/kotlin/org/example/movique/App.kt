@@ -142,6 +142,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.example.movique.di.sharedModule
 import org.example.movique.data.repository.ListSource
+import org.example.movique.data.repository.DiscoverFilters
 import org.example.movique.data.repository.MediaFeed
 import androidx.compose.ui.tooling.preview.Preview
 import org.example.movique.theme.MoviqueTheme
@@ -258,7 +259,8 @@ private fun MoviqueAppContent(
 							}
 							heroComposable<MediaListScreen> {
 								val args = it.toRoute<MediaListScreen>()
-								val source = if (args.similarId != 0) ListSource.Similar(args.similarType, args.similarId, args.similarTitle, args.similarList)
+								val source = if (args.discover.isNotEmpty()) ListSource.Discover(DiscoverFilters.decode(args.discover), args.discoverTitle.ifEmpty { null })
+									else if (args.similarId != 0) ListSource.Similar(args.similarType, args.similarId, args.similarTitle, args.similarList)
 									else ListSource.Feed(MediaFeed.fromId(args.category) ?: MediaFeed.POPULAR_MOVIES)
 								MediaListScreen(navController, source)
 							}
@@ -269,7 +271,10 @@ private fun MoviqueAppContent(
 							heroComposable<ProfileScreen> { ProfileScreen(navController, PaddingValues()) }
 							heroComposable<SettingsScreen> { SettingsScreen(navController, PaddingValues()) }
 							heroComposable<AboutScreen> { AboutScreen(navController) }
-							heroComposable<RandomPickScreen> { RandomPickScreen(navController) }
+							heroComposable<RandomPickScreen> {
+								val args = it.toRoute<RandomPickScreen>()
+								RandomPickScreen(navController, args.filters.takeIf { f -> f.isNotEmpty() }?.let(DiscoverFilters::decode))
+							}
 							heroComposable<YourTasteScreen> { YourTasteScreen(navController) }
 							heroComposable<ComingSoonScreen> { ComingSoonScreen(navController) }
 							heroComposable<NotInterestedScreen> { NotInterestedScreen(navController) }

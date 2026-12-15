@@ -1,6 +1,13 @@
 package org.example.movique.ui.components.mediadetailssection
 
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import org.example.movique.ui.components.discover.LocalBrowse
+import org.example.movique.ui.components.discover.genreFilters
+import org.example.movique.ui.components.hero.PosterViewer
 import org.example.movique.ui.components.hero.revealStep
 import org.example.movique.ui.components.hero.RevealStep
 import androidx.compose.runtime.State
@@ -219,15 +226,21 @@ fun MediaMainInfoSection(
 			modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
 			verticalAlignment = Alignment.Top
 		) {
-			// Poster Image
+			// Poster Image (tap: full screen)
 			Column {
+				var viewing by remember { mutableStateOf(false) }
+				val fullPoster = if (mediaType == "tv") tvSeries?.posterPath else movie?.posterPath
+				if (viewing && !fullPoster.isNullOrBlank()) {
+					PosterViewer(fullPoster, if (mediaType == "tv") tvSeries?.name else movie?.title, onDismiss = { viewing = false })
+				}
 				OutlinedCard(
 					modifier = Modifier
 						.width(112.dp)
 						.clickable(
+							enabled = !fullPoster.isNullOrBlank(),
 							indication = null,
 							interactionSource = null,
-							onClick = { }
+							onClick = { viewing = true }
 						),
 					colors = CardDefaults.cardColors(
 						containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -363,10 +376,11 @@ fun MediaMainInfoSection(
 					else -> ""
 				}
 				val genres = when (mediaType) {
-					"movie" -> movie?.genres?.mapNotNull { it?.name } ?: emptyList()
-					"tv" -> tvSeries?.genres?.mapNotNull { it?.name } ?: emptyList()
+					"movie" -> movie?.genres?.filterNotNull() ?: emptyList()
+					"tv" -> tvSeries?.genres?.filterNotNull() ?: emptyList()
 					else -> emptyList()
-				}
+				}.filter { !it.name.isNullOrBlank() }
+				val browse = LocalBrowse.current
 
 				Text(
 					text = title ?: "",
@@ -406,7 +420,8 @@ fun MediaMainInfoSection(
 					verticalArrangement = Arrangement.spacedBy(8.dp)
 				) {
 					genres.forEach { genre ->
-						GenreChip(genre)
+						// Tapping a genre browses more of it, of the same kind.
+						GenreChip(genre.name.orEmpty(), onClick = browse?.let { open -> genre.id?.let { id -> { open(genreFilters(id, mediaType)) } } })
 					}
 				}
 			}

@@ -71,6 +71,9 @@ fun MoviqueBottomSheet(
 		sheetState = sheetState,
 		shape = SheetShape,
 		containerColor = Color.Transparent, // the column below draws the background
+		// Set explicitly: with a transparent container Material can't work it out, and on Android
+		// it also picks the status bar icons from it (left unset, they turned dark in dark mode).
+		contentColor = MaterialTheme.colorScheme.onSurface,
 		tonalElevation = 0.dp,
 		dragHandle = null,
 		contentWindowInsets = { WindowInsets(0) }

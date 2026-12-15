@@ -177,7 +177,6 @@ fun SimilarMediaSection(
 						onCardClick = { clicked ->
 							activeCardId = if (activeCardId == clicked) null else clicked
 						},
-						onAddActionClick = { },
 						onDetailActionClick = {
 							activeCardId = null // closed when we come back, as on Home
 							navController.navigate(

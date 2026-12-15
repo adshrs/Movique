@@ -29,6 +29,10 @@ import org.example.movique.networking.TmdbClient
 import org.example.movique.util.NetworkError
 import org.example.movique.util.Result
 import kotlin.random.Random
+import org.example.movique.data.repository.DiscoverFilters
+import org.example.movique.data.repository.DiscoverKind
+import org.example.movique.data.repository.DiscoverRepository
+import org.example.movique.data.repository.DiscoverSort
 
 /** Extra lines for a pick's card, from its details: the tagline and who directed or created it. */
 data class PickCredits(val tagline: String? = null, val byLabel: String? = null, val by: List<String> = emptyList())
@@ -39,9 +43,25 @@ enum class PickSource { ANYTHING, WATCHLIST }
 /** Which kinds of title a random pick may be. */
 enum class PickKind(val label: String) { ALL("All"), MOVIES("Movies"), TV("TV") }
 
+fun DiscoverKind.toPickKind() = when (this) {
+	DiscoverKind.ALL -> PickKind.ALL
+	DiscoverKind.MOVIES -> PickKind.MOVIES
+	DiscoverKind.TV -> PickKind.TV
+}
+
+fun PickKind.toDiscoverKind() = when (this) {
+	PickKind.ALL -> DiscoverKind.ALL
+	PickKind.MOVIES -> DiscoverKind.MOVIES
+	PickKind.TV -> DiscoverKind.TV
+}
+
 data class RandomPickState(
 	val source: PickSource = PickSource.ANYTHING,
 	val kind: PickKind = PickKind.ALL,
+	/** What Discover picks are drawn from (its kind mirrors [kind]); the watchlist only uses the kind. */
+	val filters: DiscoverFilters = DiscoverFilters(),
+	/** Discover with these filters has nothing at all to pick from. */
+	val noMatches: Boolean = false,
 	/** The title on screen; null before the first pick lands (or when there's nothing to pick). */
 	val current: MediaSummary? = null,
 	/** The pick after [current], already fetched, so its poster can load ahead of time. */
@@ -63,7 +83,8 @@ data class RandomPickState(
 class RandomPickViewModel(
 	private val client: TmdbClient,
 	private val library: UserLibraryRepository,
-	private val notInterested: NotInterestedRepository
+	private val notInterested: NotInterestedRepository,
+	private val discover: DiscoverRepository
 ) : ViewModel() {
 	private val _state = MutableStateFlow(RandomPickState())
 	val state: StateFlow<RandomPickState> = _state.asStateFlow()
@@ -99,9 +120,40 @@ class RandomPickViewModel(
 	/** Bumped when the options change, so a refill for the old options can't land in the new queue. */
 	private var generation = 0
 
-	init {
+	private var started = false
+
+	/** Called by the screen with the filters it was opened with ("Surprise me" on Search); once. */
+	fun start(filters: DiscoverFilters?) {
+		if (started) return
+		started = true
+		if (filters != null) _state.update { it.copy(filters = filters, kind = filters.kind.toPickKind()) }
 		next()
 	}
+
+	fun setFilters(filters: DiscoverFilters) {
+		if (filters == _state.value.filters) return
+		_state.update { it.copy(filters = filters, kind = filters.kind.toPickKind()) }
+		totalPages.clear()
+		emptyTypes.clear()
+		restart()
+	}
+
+	// ---- The filter sheet's live count ----
+	private val _previewCount = MutableStateFlow<Int?>(null)
+	val previewCount: StateFlow<Int?> = _previewCount.asStateFlow()
+	private var previewJob: Job? = null
+
+	fun preview(draft: DiscoverFilters) {
+		previewJob?.cancel()
+		_previewCount.value = null
+		previewJob = viewModelScope.launch {
+			kotlinx.coroutines.delay(350)
+			(discover.count(draft) as? Result.Success)?.let { _previewCount.value = it.data }
+		}
+	}
+
+	/** Media types whose Discover search came back empty: picks stop trying them. */
+	private val emptyTypes = mutableSetOf<String>()
 
 	fun setSource(source: PickSource) {
 		if (source == _state.value.source) return
@@ -111,7 +163,9 @@ class RandomPickViewModel(
 
 	fun setKind(kind: PickKind) {
 		if (kind == _state.value.kind) return
-		_state.update { it.copy(kind = kind) }
+		_state.update { it.copy(kind = kind, filters = it.filters.copy(kind = kind.toDiscoverKind())) }
+		totalPages.clear()
+		emptyTypes.clear()
 		restart()
 	}
 
@@ -131,7 +185,7 @@ class RandomPickViewModel(
 		} else {
 			// Nothing ready: the card turns face down and waits for the queue.
 			waiting = true
-			_state.update { it.copy(current = null, isLoading = true, failed = false, emptyWatchlist = false, movedBack = false) }
+			_state.update { it.copy(current = null, isLoading = true, failed = false, emptyWatchlist = false, noMatches = false, movedBack = false) }
 			fillQueue()
 		}
 	}
@@ -273,6 +327,10 @@ class RandomPickViewModel(
 							loadCredits(queue.firstOrNull())
 						}
 						queue.isNotEmpty() -> { emptyRounds = 0; waiting = false; next() }
+						options.source == PickSource.ANYTHING && options.kind.types().all { it in emptyTypes } -> {
+							waiting = false
+							_state.update { it.copy(isLoading = false, noMatches = true) }
+						}
 						options.source == PickSource.WATCHLIST -> {
 							waiting = false
 							_state.update { it.copy(isLoading = false, emptyWatchlist = true) }
@@ -313,12 +371,14 @@ class RandomPickViewModel(
 		count: Int,
 		allowed: (MediaSummary) -> Boolean
 	): Result<List<MediaSummary>, NetworkError> = coroutineScope {
+		val types = when (kind) {
+			PickKind.MOVIES -> listOf(MediaType.MOVIE)
+			PickKind.TV -> listOf(MediaType.TV)
+			PickKind.ALL -> listOf(MediaType.MOVIE, MediaType.TV)
+		}
 		val results = List(count.coerceAtLeast(1)) {
-			val type = when (kind) {
-				PickKind.MOVIES -> MediaType.MOVIE
-				PickKind.TV -> MediaType.TV
-				PickKind.ALL -> if (Random.nextBoolean()) MediaType.MOVIE else MediaType.TV
-			}
+			// A type the filters rule out entirely (no Horror on TV) isn't tried again.
+			val type = (types - emptyTypes).randomOrNull() ?: return@coroutineScope Result.Success(emptyList())
 			async { pickFromRandomPage(type, allowed) }
 		}.awaitAll()
 		val picks = results.filterIsInstance<Result.Success<MediaSummary?>>().mapNotNull { it.data }.distinctBy(::key)
@@ -349,33 +409,33 @@ class RandomPickViewModel(
 		}
 	}
 
-	/** One Discover page of well-rated titles with a poster, and the list's page count. */
+	/**
+	 * One Discover page for the current filters, and the search's page count. With no filters set
+	 * the picks stay well rated and well known (a rating floor of 6 and a vote floor).
+	 */
 	private suspend fun discover(type: String, page: Int, ascending: Boolean): Result<Pair<List<MediaSummary>, Int>, NetworkError> {
-		val params = buildMap {
-			put("sort_by", if (ascending) "popularity.asc" else "popularity.desc")
-			put("include_adult", "false")
-			if (type == MediaType.MOVIE) {
-				put("vote_count.gte", "100")
-				put("vote_average.gte", "6")
-			} else {
-				put("vote_count.gte", "50")
-				put("vote_average.gte", "6.5")
+		val filters = _state.value.filters
+		val query = filters.copy(
+			kind = if (type == MediaType.MOVIE) DiscoverKind.MOVIES else DiscoverKind.TV,
+			sort = DiscoverSort.POPULAR,
+			minRating = filters.minRating ?: if (filters.mood == null) 6 else null,
+			hideWatched = false
+		)
+		val minVotes = if (filters.count == 0) (if (type == MediaType.MOVIE) 100 else 50) else null
+		return when (val response = discover.page(query, page, ascending, minVotes)) {
+			is Result.Success -> {
+				if (page == 1 && response.data.totalResults == 0) emptyTypes += type
+				Result.Success(response.data.page.items to response.data.page.totalPages)
 			}
-		}
-		return when (val response = client.getList("discover/$type", page, params)) {
-			is Result.Success -> Result.Success(
-				response.data.results
-					.filter { !it.posterPath.isNullOrBlank() }
-					.mapNotNull {
-						mediaSummaryOf(
-							it.id, type, it.title ?: it.name, it.posterPath, it.backdropPath,
-							it.overview, it.releaseDate ?: it.firstAirDate, it.voteAverage
-						)
-					} to response.data.totalPages
-			)
 			is Result.Error -> response
 			Result.Loading -> Result.Error(NetworkError.UNKNOWN)
 		}
+	}
+
+	private fun PickKind.types() = when (this) {
+		PickKind.ALL -> listOf(MediaType.MOVIE, MediaType.TV)
+		PickKind.MOVIES -> listOf(MediaType.MOVIE)
+		PickKind.TV -> listOf(MediaType.TV)
 	}
 
 	private fun PickKind.allows(mediaType: String) = when (this) {

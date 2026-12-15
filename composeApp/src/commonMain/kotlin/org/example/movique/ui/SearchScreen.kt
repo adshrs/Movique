@@ -88,6 +88,18 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.example.movique.MediaDetailsScreen
+import org.example.movique.MediaListScreen
+import org.example.movique.RandomPickScreen
+import org.example.movique.data.local.MediaSummary
+import org.example.movique.data.repository.DiscoverFilters
+import org.example.movique.ui.components.discover.BrowseFilterBar
+import org.example.movique.ui.components.discover.BrowseFilterBarHeight
+import org.example.movique.ui.components.discover.BrowseLanding
+import org.example.movique.ui.components.discover.BrowseResults
+import org.example.movique.ui.components.discover.DiscoverFilterSheet
+import org.example.movique.ui.components.discover.ServicesSheet
+import org.example.movique.viewmodel.BrowseViewModel
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import org.example.movique.data.models.search.MultiSearchResponseModel
 import org.example.movique.theme.extraColors
 import org.example.movique.ui.components.card.MultiSearchResultCard
@@ -120,6 +132,47 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 		TopAppBarDefaults.TopAppBarExpandedHeight
 	}
 
+	// ---- Browsing (nothing typed): moods and rows, or a grid filtered by the Filters sheet ----
+	val browse = koinViewModel<BrowseViewModel>()
+	val filters by browse.filters.collectAsState()
+	val browseItems by browse.items.collectAsState()
+	val browseTotal by browse.total.collectAsState()
+	val browseLoading by browse.isLoading.collectAsState()
+	val browseLoadMoreError by browse.loadMoreError.collectAsState()
+	val browseRefreshing by browse.isRefreshing.collectAsState()
+	val rowStates by browse.rowStates.collectAsState()
+	val myServices by browse.services.selected.collectAsState()
+	val followingCount by browse.followingCount.collectAsState()
+	val previewCount by browse.previewCount.collectAsState()
+	val browseRequest by browse.browseRequest.filters.collectAsState()
+	var showFilters by rememberSaveable { mutableStateOf(false) }
+	var showServices by rememberSaveable { mutableStateOf(false) }
+	val landingState = rememberLazyListState()
+	val resultsState = rememberLazyGridState()
+	val browsing = query.isBlank()
+	val browseTop = with(localDensity) { WindowInsets.statusBars.getTop(this).toDp() } + topBarHeight + BrowseFilterBarHeight + 8.dp
+	val browseRows = remember(myServices.isNotEmpty(), followingCount > 0) { browse.rows(myServices.isNotEmpty(), followingCount > 0) }
+
+	// A details page asked to browse something (a genre, a studio, a year): show it.
+	LaunchedEffect(browseRequest) {
+		val requested = browseRequest ?: return@LaunchedEffect
+		query = ""
+		browse.setFilters(requested)
+		browse.browseRequest.consumed()
+		resultsState.scrollToItem(0)
+	}
+	LaunchedEffect(filters) { if (!filters.isDefault) resultsState.scrollToItem(0) }
+
+	fun openDetails(item: MediaSummary, prefix: String) = navController.navigate(
+		MediaDetailsScreen(
+			mediaId = item.id,
+			mediaType = item.mediaType,
+			posterPath = item.posterPath,
+			backdropPath = item.backdropPath,
+			heroKey = heroPosterKey(prefix, item.mediaType, item.id)
+		)
+	)
+
 	// Live search: Trigger search only for non-empty queries with debounce
 	LaunchedEffect(query) {
 		snapshotFlow { query }
@@ -150,6 +203,42 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 	Box(
 		modifier = Modifier.fillMaxSize(),
 	) {
+		if (browsing) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+			if (filters.isDefault) {
+				BrowseLanding(
+					listState = landingState,
+					top = browseTop,
+					bottom = 112.dp,
+					rows = browseRows,
+					rowStates = rowStates,
+					onLoadRow = browse::loadRow,
+					onMood = { browse.setFilters(DiscoverFilters(mood = it)) },
+					onViewMore = { row -> navController.navigate(MediaListScreen(category = "discover", discover = row.filters.encode(), discoverTitle = row.title)) },
+					onOpen = { row, item -> openDetails(item, "browse_${row.id}") }
+				)
+			} else {
+				MoviquePullToRefresh(
+					isRefreshing = browseRefreshing,
+					onRefresh = browse::refresh,
+					topPx = { with(localDensity) { browseTop.toPx() } }
+				) {
+					BrowseResults(
+						gridState = resultsState,
+						top = browseTop,
+						bottom = 112.dp,
+						filters = filters,
+						items = browseItems,
+						total = browseTotal,
+						isLoading = browseLoading,
+						loadMoreError = browseLoadMoreError,
+						onLoadMore = browse::loadMore,
+						onRetry = browse::retry,
+						onSurprise = { navController.navigate(RandomPickScreen(filters.encode())) },
+						onOpen = { openDetails(it, "browse_results") }
+					)
+				}
+			}
+		} else
 		// Screen Content
 		Scaffold {
 			MoviquePullToRefresh(
@@ -231,7 +320,6 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 										onCardClick = { clicked ->
 											activeCardId = if (activeCardId == clicked) null else clicked
 										},
-										onAddActionClick = { },
 										onDetailActionClick = {
 											navController.navigate(
 												MediaDetailsScreen(
@@ -278,23 +366,39 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 			}
 		}
 
+		val landingFar = rememberScrolledFar(landingState)
+		val resultsFar = rememberScrolledFar(resultsState)
+		val searchFar = rememberScrolledFar(listState)
 		ScrollToTopButton(
-			visible = rememberScrolledFar(listState),
-			onClick = { scope.launch { listState.scrollToTop() } }
+			visible = when {
+				!browsing -> searchFar
+				filters.isDefault -> landingFar
+				else -> resultsFar
+			},
+			onClick = {
+				scope.launch {
+					when {
+						!browsing -> listState.scrollToTop()
+						filters.isDefault -> landingState.scrollToTop()
+						else -> resultsState.scrollToTop()
+					}
+				}
+			}
 		)
 
-		// Top Bar
-		CenterAlignedTopAppBar(
-			modifier = Modifier
-//				.height(96.dp)
-				.background(
-					Brush.verticalGradient(
-						colors = listOf(
-							MaterialTheme.colorScheme.background,
-							MaterialTheme.colorScheme.background.copy(0.8f)
-						)
+		// Top Bar (and, while browsing, the filter bar under it)
+		Column(
+			Modifier.background(
+				Brush.verticalGradient(
+					colors = listOf(
+						MaterialTheme.colorScheme.background,
+						MaterialTheme.colorScheme.background.copy(0.8f)
 					)
-				),
+				)
+			)
+		) {
+		CenterAlignedTopAppBar(
+			modifier = Modifier,
 			title = {
 				Box(
 					modifier = Modifier.padding(end = 16.dp).padding(top = 4.dp),
@@ -312,5 +416,28 @@ fun SearchScreen(navController: NavHostController, innerPadding: PaddingValues) 
 				containerColor = Color.Transparent,
 			)
 		)
+			if (browsing) {
+				BrowseFilterBar(
+					filters = filters,
+					onOpenFilters = { showFilters = true },
+					onChange = browse::setFilters,
+					modifier = Modifier.padding(bottom = 8.dp)
+				)
+			}
+		}
+
+		if (showFilters) {
+			DiscoverFilterSheet(
+				initial = filters,
+				previewCount = previewCount,
+				onDraftChange = browse::preview,
+				services = myServices,
+				followingCount = followingCount,
+				onManageServices = { showServices = true },
+				onApply = { showFilters = false; browse.setFilters(it) },
+				onDismiss = { showFilters = false }
+			)
+		}
+		if (showServices) ServicesSheet(onDismiss = { showServices = false })
 	}
 }

@@ -70,50 +70,64 @@ fun ExpandableOverview(
 			onTextLayout = { if (it.hasVisualOverflow) wasOverflowing = true }
 		)
 
-		if (wasOverflowing) {
-			Row(
-				modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-				verticalAlignment = Alignment.CenterVertically
-			) {
-				val rotation by animateFloatAsState(
-					targetValue = if (expanded) 180f else 0f,
-					animationSpec = tween(durationMillis = 300, easing = LinearOutSlowInEasing),
-					label = "arrowRotation"
-				)
-				DottedDivider(
-					modifier = Modifier
-						.weight(1f)
-						.clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = toggle),
-					thickness = 1.dp,
-					dashLength = 4f, // smaller value → more dot-like
-					gapLength = 20f
-				)
-				OutlinedButton(
-					modifier = Modifier.height(24.dp),
-					onClick = toggle,
-					contentPadding = PaddingValues(top = 0.dp, bottom = 0.dp, start = 12.dp, end = 6.dp),
-					colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-					border = BorderStroke(0.5.dp, DividerDefaults.color)
-				) {
-					Text(
-						text = if (!expanded) "See more" else "See less",
-						style = MaterialTheme.typography.labelMedium
-					)
-					Icon(
-						imageVector = Icons.Rounded.KeyboardArrowDown,
-						contentDescription = if (expanded) "See less" else "See more",
-						modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = rotation }
-					)
-				}
-				DottedDivider(
-					modifier = Modifier
-						.weight(1f)
-						.clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = toggle),
-					thickness = 1.dp,
-					dashLength = 4f,
-					gapLength = 20f
-				)
-			}
+		if (wasOverflowing) SeeMoreRow(expanded, onToggle = toggle, modifier = Modifier.padding(top = 12.dp))
+
+	}
+}
+
+/**
+ * The details page's "See more" pill between two dotted lines; the arrow turns over when
+ * [expanded]. Tapping the dotted lines toggles too.
+ */
+@Composable
+fun SeeMoreRow(
+	expanded: Boolean,
+	onToggle: () -> Unit,
+	modifier: Modifier = Modifier,
+	moreLabel: String = "See more",
+	lessLabel: String = "See less"
+) {
+	Row(
+		modifier = modifier.fillMaxWidth(),
+		verticalAlignment = Alignment.CenterVertically
+	) {
+		val rotation by animateFloatAsState(
+			targetValue = if (expanded) 180f else 0f,
+			animationSpec = tween(durationMillis = 300, easing = LinearOutSlowInEasing),
+			label = "arrowRotation"
+		)
+		DottedDivider(
+			modifier = Modifier
+				.weight(1f)
+				.clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onToggle),
+			thickness = 1.dp,
+			dashLength = 4f, // smaller value → more dot-like
+			gapLength = 20f
+		)
+		OutlinedButton(
+			modifier = Modifier.height(24.dp),
+			onClick = onToggle,
+			contentPadding = PaddingValues(top = 0.dp, bottom = 0.dp, start = 12.dp, end = 6.dp),
+			colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+			border = BorderStroke(0.5.dp, DividerDefaults.color)
+		) {
+			Text(
+				text = if (!expanded) moreLabel else lessLabel,
+				style = MaterialTheme.typography.labelMedium
+			)
+			Icon(
+				imageVector = Icons.Rounded.KeyboardArrowDown,
+				contentDescription = if (expanded) lessLabel else moreLabel,
+				modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = rotation }
+			)
 		}
+		DottedDivider(
+			modifier = Modifier
+				.weight(1f)
+				.clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onToggle),
+			thickness = 1.dp,
+			dashLength = 4f,
+			gapLength = 20f
+		)
 	}
 }

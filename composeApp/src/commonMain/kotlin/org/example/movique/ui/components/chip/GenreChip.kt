@@ -20,7 +20,9 @@ import androidx.compose.ui.unit.dp
 fun GenreChip(
 	text: String,
 	textStyle: TextStyle = MaterialTheme.typography.labelSmall,
-	textPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+	textPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+	/** Null: not tappable (no ripple). */
+	onClick: (() -> Unit)? = null
 ) {
 	Box(
 		modifier = Modifier
@@ -35,9 +37,7 @@ fun GenreChip(
 				border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(0.8f)),
 				shape = MaterialTheme.shapes.small
 			)
-			.clickable(
-				onClick = { }
-			)
+			.clickable(enabled = onClick != null, onClick = { onClick?.invoke() })
 	) {
 		Text(
 			modifier = Modifier.padding(textPadding),

@@ -2,6 +2,18 @@
 
 package org.example.movique.ui
 
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.width
+import org.example.movique.data.repository.StreamingServices
+import org.example.movique.ui.components.discover.ServicesSheet
+import org.koin.compose.koinInject
 import org.example.movique.ui.components.topbar.topBarRim
 import org.example.movique.theme.TopBarHeight
 import org.example.movique.theme.topBarTitle
@@ -52,6 +64,10 @@ import androidx.navigation.NavHostController
 
 @Composable
 fun ProfileScreen(navController: NavHostController, innerPadding: PaddingValues) {
+	val streaming = koinInject<StreamingServices>()
+	val myServices by streaming.selected.collectAsState()
+	var showServices by remember { mutableStateOf(false) }
+	if (showServices) ServicesSheet(onDismiss = { showServices = false })
 	val localDensity = LocalDensity.current
 	val topBarHeight = with(localDensity) {
 		TopAppBarDefaults.TopAppBarExpandedHeight
@@ -112,10 +128,11 @@ fun ProfileScreen(navController: NavHostController, innerPadding: PaddingValues)
 						.fillMaxHeight(),
 					contentAlignment = Alignment.Center
 				) {
-					IconButton(onClick = { }) {
+					// Decorative, like My Library's: same 48dp slot so the title lines up.
+					Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
 						Icon(
 							imageVector = Icons.Rounded.Person,
-							contentDescription = "Profile",
+							contentDescription = null,
 							tint = MaterialTheme.colorScheme.onSurface
 						)
 					}
@@ -127,12 +144,15 @@ fun ProfileScreen(navController: NavHostController, innerPadding: PaddingValues)
 						.fillMaxHeight(),
 					contentAlignment = Alignment.Center
 				) {
-					IconButton(onClick = { /* TODO: Open profile settings */ }) {
-						Icon(
-							imageVector = Icons.Rounded.MoreVert,
-							contentDescription = "Settings",
-							tint = MaterialTheme.colorScheme.onSurface
-						)
+					// "My streaming services", with how many are chosen.
+					IconButton(onClick = { showServices = true }) {
+						BadgedBox(badge = { if (myServices.isNotEmpty()) Badge(containerColor = MaterialTheme.colorScheme.primary) { Text("${myServices.size}") } }) {
+							Icon(
+								imageVector = Icons.Rounded.LiveTv,
+								contentDescription = "My streaming services",
+								tint = MaterialTheme.colorScheme.onSurface
+							)
+						}
 					}
 				}
 			},

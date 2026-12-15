@@ -15,5 +15,8 @@ interface Platform {
 
 expect fun getPlatform(): Platform
 
+/** The device's country (ISO 3166-1, "IN"), for where titles stream; "US" when it isn't set. */
+expect fun deviceRegion(): String
+
 // Comes from `tmdbApiKey` in local.properties (or the TMDB_API_KEY env var) via the buildConfig plugin.
 fun getTmdbApiKey(): String = BuildConfig.TMDB_API_KEY

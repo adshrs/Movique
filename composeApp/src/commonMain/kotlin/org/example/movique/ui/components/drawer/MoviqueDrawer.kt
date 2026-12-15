@@ -90,7 +90,7 @@ internal fun drawerTint(dark: Color, light: Color): Color = if (LocalIsDarkTheme
 
 // Only things not reachable from the bottom bar, Home's tabs or the Library's tabs.
 private val DiscoverEntries = listOf(
-	DrawerEntry("Random Pick", Icons.Rounded.Shuffle, RandomPickScreen) { Accent.gold },
+	DrawerEntry("Random Pick", Icons.Rounded.Shuffle, RandomPickScreen()) { Accent.gold },
 	DrawerEntry("Coming Soon", Icons.Rounded.CalendarMonth, ComingSoonScreen) { Accent.teal },
 	DrawerEntry("Franchises", Icons.Rounded.VideoLibrary, FranchisesScreen) { drawerTint(Color(0xFF7FA8E8), Color(0xFF2F62B0)) }
 )

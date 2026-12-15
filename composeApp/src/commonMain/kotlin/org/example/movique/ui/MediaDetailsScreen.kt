@@ -2,6 +2,11 @@
 
 package org.example.movique.ui
 
+import org.example.movique.SearchScreen
+import org.example.movique.data.repository.BrowseRequest
+import org.example.movique.data.repository.DiscoverFilters
+import org.example.movique.ui.components.discover.LocalBrowse
+import org.koin.compose.koinInject
 import org.example.movique.PersonScreen
 import org.example.movique.ui.components.dropdown.CompactMenuItem
 import org.example.movique.ui.components.dropdown.CompactDropdownMenu
@@ -375,7 +380,23 @@ fun MediaDetailsScreen(
 		fadingHue = null
 	}
 
-	CompositionLocalProvider(LocalPageBackground provides pageBackground) {
+	// Genre chips, studios, the year and the language open the Search tab browsing them.
+	val browseRequest = koinInject<BrowseRequest>()
+	val browse: (DiscoverFilters) -> Unit = remember(navController) {
+		{ filters ->
+			browseRequest.request(filters)
+			// Came here from Search: go back down to it. Otherwise open a fresh Search tab; restoring
+			// its saved stack could bring back an old details page on top of it.
+			if (!navController.popBackStack<SearchScreen>(inclusive = false)) {
+				navController.navigate(SearchScreen) {
+					popUpTo(navController.graph.startDestinationId) { saveState = true }
+					launchSingleTop = true
+				}
+			}
+		}
+	}
+
+	CompositionLocalProvider(LocalPageBackground provides pageBackground, LocalBrowse provides browse) {
 	MaterialTheme(colorScheme = settledScheme) {
 		Box(Modifier.fillMaxSize()) {
 			if (detailsResult is Result.Error) {

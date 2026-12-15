@@ -1,5 +1,14 @@
 package org.example.movique.ui.components.mediadetailssection.multipletabssection
 
+import org.example.movique.data.repository.DiscoverFilters
+import org.example.movique.data.repository.DiscoverLanguages
+import org.example.movique.data.repository.DiscoverSort
+import org.example.movique.data.repository.NamedId
+import org.example.movique.recommendation.Genres
+import org.example.movique.ui.components.discover.BrowseValue
+import org.example.movique.ui.components.discover.LocalBrowse
+import org.example.movique.ui.components.discover.genreFilters
+import org.example.movique.ui.components.discover.kindOf
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -106,6 +115,11 @@ fun MediaDetailsSection(
 		else -> NA
 	}
 
+	val browse = LocalBrowse.current
+	val kind = kindOf(mediaType)
+	val year = releaseOrFirstAirDate.take(4).toIntOrNull()
+	val languageCode = if (mediaType == "tv") tvSeries?.originalLanguage else movie?.originalLanguage
+
 	val batchSize = 6
 	var visibleCount by remember { mutableStateOf(batchSize) }
 
@@ -127,13 +141,15 @@ fun MediaDetailsSection(
 						modifier = Modifier
 							.size(30.dp, 24.dp)
 							.clip(CircleShape)
-							.clickable(
-								onClick = { }
-							)
+							.clickable(enabled = browse != null) {
+								// This title's mix: its first two genres together.
+								val ids = genreList.mapNotNull { it?.id }.take(2)
+								browse?.invoke(DiscoverFilters(kind = kind, genres = Genres.canonical(ids).take(2)))
+							}
 					) {
 						Icon(
 							imageVector = Icons.Rounded.ChevronRight,
-							contentDescription = "Go to Details",
+							contentDescription = "Browse this mix of genres",
 							modifier = Modifier
 								.align(Alignment.Center),
 							tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -148,6 +164,7 @@ fun MediaDetailsSection(
 					genreList.forEach { genre ->
 						if (!genre?.name.isNullOrBlank()) {
 							GenreChip(
+								onClick = browse?.let { open -> genre.id?.let { id -> { open(genreFilters(id, mediaType)) } } },
 								text = genre.name,
 								textStyle = MaterialTheme.typography.labelMedium,
 								textPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp)
@@ -175,13 +192,15 @@ fun MediaDetailsSection(
 						modifier = Modifier
 							.size(30.dp, 24.dp)
 							.clip(CircleShape)
-							.clickable(
-								onClick = { }
-							)
+							.clickable(enabled = browse != null) {
+								productionCompanyList.firstOrNull { it?.id != null }?.let { c ->
+									browse?.invoke(DiscoverFilters(kind = kind, company = NamedId(c.id ?: 0, c.name.orEmpty())))
+								}
+							}
 					) {
 						Icon(
 							imageVector = Icons.Rounded.ChevronRight,
-							contentDescription = "Go to Details",
+							contentDescription = "Browse this studio",
 							modifier = Modifier
 								.align(Alignment.Center),
 							tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -196,7 +215,10 @@ fun MediaDetailsSection(
 					productionCompanyList.forEach { company ->
 						OutlinedCard(
 							modifier = Modifier
-								.size(46.dp),
+								.size(46.dp)
+								.clickable(enabled = browse != null && company?.id != null) {
+									browse?.invoke(DiscoverFilters(kind = kind, company = NamedId(company?.id ?: 0, company?.name.orEmpty())))
+								},
 							colors = CardDefaults.cardColors(
 								containerColor = Color.White
 							),
@@ -255,12 +277,8 @@ fun MediaDetailsSection(
 					)
 				}
 				Spacer(modifier = Modifier.height(12.dp))
-				Text(
-					text = releaseOrFirstAirDate,
-					style = MaterialTheme.typography.titleMedium,
-					fontWeight = FontWeight.Medium,
-					color = MaterialTheme.colorScheme.onSurface.copy(0.9f)
-				)
+				// Tapping the date browses that year.
+				BrowseValue(releaseOrFirstAirDate, year?.let { DiscoverFilters(kind = kind, fromYear = it, toYear = it) })
 			}
 
 			Spacer(modifier = Modifier.height(22.dp))
@@ -342,11 +360,9 @@ fun MediaDetailsSection(
 				}
 				Spacer(modifier = Modifier.height(12.dp))
 
-				Text(
-					text = originalLanguage,
-					style = MaterialTheme.typography.titleMedium,
-					fontWeight = FontWeight.Medium,
-					color = MaterialTheme.colorScheme.onSurface.copy(0.9f)
+				BrowseValue(
+					text = languageCode?.let { code -> DiscoverLanguages.firstOrNull { it.first == code }?.second } ?: originalLanguage,
+					filters = languageCode?.takeIf { it.isNotBlank() }?.let { DiscoverFilters(kind = kind, language = it, sort = DiscoverSort.TOP_RATED) }
 				)
 			}
 

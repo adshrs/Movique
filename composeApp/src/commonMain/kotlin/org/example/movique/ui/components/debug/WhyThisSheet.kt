@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
@@ -32,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.example.movique.ui.components.scroll.verticalScrollWithScrollbar
 import org.example.movique.data.local.MediaSummary
 import org.example.movique.data.local.TitleInterest
 import org.example.movique.data.local.TitleInterestDao
@@ -62,7 +61,7 @@ fun WhyThisSheet(media: MediaSummary, rowTitle: String, item: FeedItem?, onDismi
 			modifier = Modifier
 				.fillMaxWidth()
 				.heightIn(max = 560.dp)
-				.verticalScroll(rememberScrollState())
+				.verticalScrollWithScrollbar()
 				.padding(horizontal = 24.dp)
 				.padding(bottom = 24.dp),
 			verticalArrangement = Arrangement.spacedBy(14.dp)

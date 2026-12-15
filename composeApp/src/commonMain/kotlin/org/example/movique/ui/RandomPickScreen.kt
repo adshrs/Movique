@@ -2,6 +2,13 @@
 
 package org.example.movique.ui
 
+import androidx.compose.material.icons.rounded.Tune
+import org.example.movique.data.repository.DiscoverFilters
+import org.example.movique.data.repository.FollowingRepository
+import org.example.movique.data.repository.StreamingServices
+import org.example.movique.ui.components.discover.DiscoverFilterSheet
+import org.example.movique.ui.components.discover.ServicesSheet
+import org.koin.compose.koinInject
 import org.example.movique.ui.components.dropdown.CompactMenuItem
 import org.example.movique.ui.components.dropdown.CompactDropdownMenu
 import kotlinx.coroutines.CoroutineStart
@@ -167,8 +174,11 @@ private fun MediaSummary.key() = mediaType to id
 
 /** Random Pick: one title at a time, dealt face down and flipped over, for when you can't decide. */
 @Composable
-fun RandomPickScreen(navController: NavHostController) {
+fun RandomPickScreen(navController: NavHostController, initialFilters: DiscoverFilters? = null) {
 	val viewModel = koinViewModel<RandomPickViewModel>()
+	LaunchedEffect(Unit) { viewModel.start(initialFilters) }
+	var showFilters by remember { mutableStateOf(false) }
+	var showServices by remember { mutableStateOf(false) }
 	val state by viewModel.state.collectAsStateWithLifecycle()
 	val saved by viewModel.savedCurrent.collectAsStateWithLifecycle()
 	val credits by viewModel.credits.collectAsStateWithLifecycle()
@@ -319,6 +329,9 @@ fun RandomPickScreen(navController: NavHostController) {
 				LaunchedEffect(cardWidth) { cardWidthPx = with(density) { cardWidth.toPx() } }
 
 				when {
+					state.noMatches -> Message("Nothing matches", "No titles fit all of these filters.") {
+						OutlinedButton(onClick = { showFilters = true }) { Text("Change filters") }
+					}
 					state.failed -> Message("Couldn't get a pick", "Check your connection and try again.") {
 						OutlinedButton(onClick = viewModel::retry) { Text("Try again") }
 					}
@@ -401,9 +414,32 @@ fun RandomPickScreen(navController: NavHostController) {
 		BackTopBar(
 			title = "Random Pick",
 			onBack = { navController.popBackStack() },
-			actions = { KindMenu(state.kind, viewModel::setKind) },
+			actions = {
+				// Discover picks follow the full filters; the watchlist only by kind.
+				if (state.source == PickSource.ANYTHING) FiltersPill(state.filters.count) { showFilters = true }
+				else KindMenu(state.kind, viewModel::setKind)
+			},
 			modifier = Modifier.onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
 		)
+		if (showFilters) {
+			val previewCount by viewModel.previewCount.collectAsStateWithLifecycle()
+			val services = koinInject<StreamingServices>()
+			val chosen by services.selected.collectAsStateWithLifecycle()
+			val following = koinInject<FollowingRepository>()
+			val followingCount by remember { following.observeAll() }.collectAsStateWithLifecycle(emptyList())
+			DiscoverFilterSheet(
+				initial = state.filters,
+				previewCount = previewCount,
+				onDraftChange = viewModel::preview,
+				services = chosen,
+				followingCount = followingCount.size,
+				onManageServices = { showServices = true },
+				onApply = { showFilters = false; viewModel.setFilters(it) },
+				onDismiss = { showFilters = false },
+				forRandomPick = true
+			)
+		}
+		if (showServices) ServicesSheet(onDismiss = { showServices = false })
 	}
 }
 
@@ -463,7 +499,32 @@ private fun SourceSwitch(selected: PickSource, onSelect: (PickSource) -> Unit) {
 	}
 }
 
-/** "All ▾" in the top bar: pick from movies, shows, or both. (Becomes the Filters button with F5.) */
+/** "Filters" in the top bar while picking from Discover, with how many are set. */
+@Composable
+private fun FiltersPill(count: Int, onClick: () -> Unit) {
+	Box(Modifier.padding(end = 12.dp)) {
+		Row(
+			modifier = Modifier
+				.clip(CircleShape)
+				.background(MaterialTheme.colorScheme.primaryContainer)
+				.clickable(onClick = onClick)
+				.padding(start = 12.dp, end = if (count > 0) 6.dp else 14.dp, top = 6.dp, bottom = 6.dp),
+			verticalAlignment = Alignment.CenterVertically
+		) {
+			Icon(Icons.Rounded.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(18.dp))
+			Spacer(Modifier.width(6.dp))
+			Text("Filters", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+			if (count > 0) {
+				Spacer(Modifier.width(6.dp))
+				Box(Modifier.background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f), CircleShape).padding(horizontal = 7.dp, vertical = 1.dp)) {
+					Text("$count", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+				}
+			}
+		}
+	}
+}
+
+/** "All ▾" in the top bar while picking from the watchlist: movies, shows, or both. */
 @Composable
 private fun KindMenu(kind: PickKind, onKind: (PickKind) -> Unit) {
 	var open by remember { mutableStateOf(false) }

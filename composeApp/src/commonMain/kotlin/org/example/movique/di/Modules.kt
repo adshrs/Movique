@@ -1,5 +1,9 @@
 package org.example.movique.di
 
+import org.example.movique.viewmodel.BrowseViewModel
+import org.example.movique.data.repository.StreamingServices
+import org.example.movique.data.repository.DiscoverRepository
+import org.example.movique.data.repository.BrowseRequest
 import com.russhwolf.settings.ObservableSettings
 import com.russhwolf.settings.Settings
 import org.example.movique.data.local.MoviqueDatabase
@@ -71,7 +75,10 @@ val sharedModule = module {
 	single { UserLibraryRepository(get()) }
 	single { NotInterestedRepository(get()) }
 	single { FollowingRepository(get()) }
-	single { FeedRepository(get(), get(), get(), get()) }
+	single { StreamingServices(get(), get(), get()) }
+	single { DiscoverRepository(get(), get(), get(), get()) }
+	single { BrowseRequest() }
+	single { FeedRepository(get(), get(), get(), get(), get()) }
 
 	// Recommendation engine (background, see RecommendationEngine)
 	single { BackgroundTmdb(get()) }
@@ -86,6 +93,7 @@ val sharedModule = module {
 	// Provide ViewModels
 	viewModelOf(::HomeViewModel)
 	viewModelOf(::SearchViewModel)
+	viewModelOf(::BrowseViewModel)
 	viewModelOf(::MediaListViewModel)
 	viewModelOf(::MediaDetailsViewModel)
 	viewModelOf(::QuickActionsViewModel)

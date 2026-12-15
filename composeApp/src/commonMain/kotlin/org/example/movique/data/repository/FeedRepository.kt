@@ -22,7 +22,8 @@ class FeedRepository(
 	private val tmdb: TmdbRepository,
 	private val engine: RecommendationEngine,
 	private val notInterested: NotInterestedRepository,
-	private val franchises: Franchises
+	private val franchises: Franchises,
+	private val discover: DiscoverRepository
 ) {
 	/**
 	 * Titles marked Not interested, as (mediaType, id). Personal rows drop them at once, without
@@ -42,12 +43,17 @@ class FeedRepository(
 	suspend fun getList(source: ListSource, page: Int = 1): Result<FeedPage, NetworkError> = when (source) {
 		is ListSource.Feed -> getFeed(source.feed, page)
 		is ListSource.Similar -> tmdb.getRelated(source.mediaType, source.id, source.list, page)
+		is ListSource.Discover -> when (val r = discover.page(source.filters, page)) {
+			is Result.Success -> Result.Success(r.data.page)
+			is Result.Error -> r
+			Result.Loading -> Result.Error(NetworkError.UNKNOWN)
+		}
 	}
 
 	/** Pull-to-refresh for a "View more" list (see [refresh]). */
 	suspend fun refresh(source: ListSource): Result<FeedPage, NetworkError> = when (source) {
 		is ListSource.Feed -> refresh(source.feed)
-		is ListSource.Similar -> getList(source)
+		is ListSource.Similar, is ListSource.Discover -> getList(source)
 	}
 
 	suspend fun getFeed(feed: MediaFeed, page: Int = 1): Result<FeedPage, NetworkError> {

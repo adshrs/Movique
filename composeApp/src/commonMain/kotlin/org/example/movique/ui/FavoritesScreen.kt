@@ -90,6 +90,18 @@ import androidx.navigation.NavHostController
 import kotlinx.coroutines.launch
 import org.example.movique.MediaDetailsScreen
 import org.example.movique.MediaListScreen
+import org.example.movique.SearchScreen
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.FilterAltOff
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Row
+import org.example.movique.ui.components.discover.ServicesSheet
+import org.example.movique.ui.components.library.LibraryFilterSheet
+import org.example.movique.viewmodel.LibraryFilter
+import org.example.movique.viewmodel.LibrarySort
 import org.example.movique.data.local.SavedMedia
 import org.example.movique.data.local.mediaSummaryOf
 import org.example.movique.theme.barColor
@@ -114,6 +126,13 @@ fun FavoritesScreen(navController: NavHostController, innerPadding: PaddingValue
 	val watched by viewModel.watched.collectAsStateWithLifecycle()
 	val watchlist by viewModel.watchlist.collectAsStateWithLifecycle()
 	val requestedTab by viewModel.tabRequest.tab.collectAsStateWithLifecycle()
+	val filter by viewModel.filter.collectAsStateWithLifecycle()
+	val totals by viewModel.totals.collectAsStateWithLifecycle()
+	val checking by viewModel.checking.collectAsStateWithLifecycle()
+	val facets by viewModel.facets.collectAsStateWithLifecycle()
+	val myServices by viewModel.services.selected.collectAsStateWithLifecycle()
+	var showFilters by rememberSaveable { mutableStateOf(false) }
+	var showServices by rememberSaveable { mutableStateOf(false) }
 
 	val tabs = LibraryTab.entries
 	val pagerState = rememberPagerState(initialPage = requestedTab?.ordinal ?: 0) { tabs.size }
@@ -148,6 +167,12 @@ fun FavoritesScreen(navController: NavHostController, innerPadding: PaddingValue
 				LibraryPage(
 					tab = tab,
 					items = items,
+					// The Watched tab ignores "hide what I've watched", so it isn't a filter there.
+					filter = if (tab == LibraryTab.WATCHED) filter.copy(hideWatched = false) else filter,
+					total = totals[tab],
+					checking = checking,
+					onClearFilter = { viewModel.setFilter(LibraryFilter(sort = filter.sort)) },
+					onResetSort = { viewModel.setFilter(filter.copy(sort = LibraryFilter().sort)) },
 					topBarState = topBarState,
 					expandedHeaderPx = { headerHeight },
 					navController = navController
@@ -189,6 +214,9 @@ fun FavoritesScreen(navController: NavHostController, innerPadding: PaddingValue
 						)
 					}
 				},
+				actions = {
+					LibraryFilterButton(filter.count, sorted = filter.sort != LibrarySort.RECENT) { showFilters = true }
+				},
 				colors = TopAppBarDefaults.topAppBarColors(
 					containerColor = Color.Transparent,
 					scrolledContainerColor = Color.Transparent
@@ -201,6 +229,31 @@ fun FavoritesScreen(navController: NavHostController, innerPadding: PaddingValue
 				onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
 				position = { pagerState.currentPage + pagerState.currentPageOffsetFraction }
 			)
+		}
+
+		if (showFilters) {
+			LibraryFilterSheet(
+				initial = filter,
+				facets = facets,
+				services = myServices,
+				onManageServices = { showServices = true },
+				onApply = { showFilters = false; viewModel.setFilter(it) },
+				onDismiss = { showFilters = false }
+			)
+		}
+		if (showServices) ServicesSheet(onDismiss = { showServices = false })
+	}
+}
+
+/** The top bar's sort-and-filter button; a dot badge with the number of filters set. */
+@Composable
+private fun LibraryFilterButton(count: Int, sorted: Boolean, onClick: () -> Unit) {
+	IconButton(onClick = onClick) {
+		BadgedBox(badge = {
+			if (count > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) { Text("$count") }
+			else if (sorted) Badge(containerColor = MaterialTheme.colorScheme.primary)
+		}) {
+			Icon(Icons.Rounded.Tune, contentDescription = "Sort and filter", tint = MaterialTheme.colorScheme.onSurface)
 		}
 	}
 }
@@ -222,6 +275,11 @@ private fun LibraryTab.icon(selected: Boolean): ImageVector = when (this) {
 private fun LibraryPage(
 	tab: LibraryTab,
 	items: List<SavedMedia>?,
+	filter: LibraryFilter,
+	total: Int?,
+	checking: Boolean,
+	onClearFilter: () -> Unit,
+	onResetSort: () -> Unit,
 	topBarState: TopAppBarState,
 	expandedHeaderPx: () -> Float,
 	navController: NavHostController
@@ -231,6 +289,19 @@ private fun LibraryPage(
 		items == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
 			MoviqueLoader(size = 32.dp)
 		}
+
+		// Filters hide everything here (but the tab has titles): say so, with a way out.
+		items.isEmpty() && filter.count > 0 && (total ?: 0) > 0 -> if (checking) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+			MoviqueLoader(size = 32.dp)
+		} else LibraryEmptyState(
+			icon = Icons.Rounded.Tune,
+			title = "Nothing here matches",
+			message = "None of your ${tab.title.lowercase()} fit these filters.",
+			onBrowse = onClearFilter,
+			browseLabel = "Clear filters",
+			browseIcon = Icons.Rounded.FilterAltOff,
+			modifier = Modifier.padding(top = topInset)
+		)
 
 		items.isEmpty() -> LibraryEmptyState(
 			icon = when (tab) {
@@ -248,7 +319,14 @@ private fun LibraryPage(
 				LibraryTab.WATCHED -> "Mark titles as watched, or rate them, to see them here."
 				LibraryTab.WATCHLIST -> "Save titles you want to watch later with the clock button."
 			},
-			onBrowse = { navController.navigate(MediaListScreen("popular_movies")) },
+			// Empty library: off to the Search tab's browse page to find something.
+			onBrowse = {
+				navController.navigate(SearchScreen) {
+					popUpTo(navController.graph.startDestinationId) { saveState = true }
+					launchSingleTop = true
+					restoreState = true
+				}
+			},
 			modifier = Modifier.padding(top = topInset)
 		)
 
@@ -264,6 +342,11 @@ private fun LibraryPage(
 			) {
 				item(span = { GridItemSpan(maxLineSpan) }) {
 					Spacer(Modifier.collapsingHeaderSpace(topBarState, expandedHeaderPx, extra = 12.dp))
+				}
+				if (!filter.isDefault) {
+					item(span = { GridItemSpan(maxLineSpan) }) {
+						FilterSummary(shown = items.size, total = total, filter = filter, checking = checking, onClear = onClearFilter, onResetSort = onResetSort)
+					}
 				}
 				itemsIndexed(items, key = { _, it -> "${it.mediaType}-${it.id}" }) { index, item ->
 					val heroKey = heroPosterKey("library_${tab.name}", item.mediaType, item.id)
@@ -308,6 +391,25 @@ private fun LibraryPage(
 				gridState.scrollToTop()
 			}
 			ScrollToTopButton(visible = rememberScrolledFar(gridState), onClick = scrollToTop)
+		}
+	}
+}
+
+/** "12 of 40 · Title A–Z" above a filtered tab, with Clear. */
+@Composable
+private fun FilterSummary(shown: Int, total: Int?, filter: LibraryFilter, checking: Boolean, onClear: () -> Unit, onResetSort: () -> Unit) {
+	Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+		val counted = if (filter.count > 0 && total != null) "$shown of $total" else if (shown == 1) "1 title" else "$shown titles"
+		Text(
+			listOfNotNull(counted, filter.sort.takeIf { it != LibrarySort.RECENT }?.label, "checking services…".takeIf { checking }).joinToString("  ·  "),
+			style = MaterialTheme.typography.labelLarge,
+			color = MaterialTheme.colorScheme.onSurfaceVariant,
+			modifier = Modifier.weight(1f)
+		)
+		if (filter.count > 0) {
+			TextButton(onClick = onClear, modifier = Modifier.height(32.dp)) { Text("Clear filters") }
+		} else {
+			TextButton(onClick = onResetSort, modifier = Modifier.height(32.dp)) { Text("Reset sort") }
 		}
 	}
 }

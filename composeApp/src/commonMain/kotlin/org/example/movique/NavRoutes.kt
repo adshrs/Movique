@@ -26,7 +26,10 @@ data class MediaListScreen(
 	val similarId: Int = 0,
 	val similarType: String = "",
 	val similarTitle: String = "",
-	val similarList: String = "recommendations"
+	val similarList: String = "recommendations",
+	/** A Discover search ([DiscoverFilters] as JSON) to list instead; [category] is then ignored. */
+	val discover: String = "",
+	val discoverTitle: String = ""
 )
 
 @Serializable
@@ -48,8 +51,9 @@ object ProfileScreen
 object SettingsScreen
 @Serializable
 object AboutScreen
+/** Random Pick; [filters] ([DiscoverFilters] as JSON) when opened by "Surprise me" on Search. */
 @Serializable
-object RandomPickScreen
+data class RandomPickScreen(val filters: String = "")
 @Serializable
 object YourTasteScreen
 @Serializable

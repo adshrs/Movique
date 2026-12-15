@@ -24,4 +24,28 @@ sealed interface ListSource {
 		override val isMixed get() = false
 		override val screenTitle get() = "Similar to $title"
 	}
+
+	/** A Discover search: the "View more" behind a browse row, or a filtered search opened full screen. */
+	data class Discover(val filters: DiscoverFilters, val title: String? = null) : ListSource {
+		override val key get() = "discover_${filters.encode().hashCode()}"
+		override val isMixed get() = filters.kind == DiscoverKind.ALL
+		override val screenTitle get() = title ?: filters.title()
+	}
+}
+
+/**
+ * A details page asking the Search tab to browse something (a genre chip, a studio, a year): it
+ * sets the filters here, then switches tabs; Search applies them and clears the request.
+ */
+class BrowseRequest {
+	private val _filters = kotlinx.coroutines.flow.MutableStateFlow<DiscoverFilters?>(null)
+	val filters: kotlinx.coroutines.flow.StateFlow<DiscoverFilters?> get() = _filters
+
+	fun request(filters: DiscoverFilters) {
+		_filters.value = filters
+	}
+
+	fun consumed() {
+		_filters.value = null
+	}
 }

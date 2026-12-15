@@ -1,5 +1,8 @@
 package org.example.movique.networking
 
+import org.example.movique.data.models.providers.TitleWatchProvidersResponse
+import org.example.movique.data.models.providers.WatchProviderListResponse
+import org.example.movique.data.models.providers.WatchRegionListResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.network.sockets.ConnectTimeoutException
@@ -124,6 +127,20 @@ class TmdbClient(
 		parameter("page", page)
 		params.forEach { (key, value) -> parameter(key, value) }
 	}
+
+	/** The streaming services TMDB knows in [region], for movies or TV ([mediaType]). */
+	suspend fun getWatchProviders(mediaType: String, region: String): Result<WatchProviderListResponse, NetworkError> =
+		get("watch/providers/$mediaType") {
+			parameter("language", "en-US")
+			parameter("watch_region", region)
+		}
+
+	suspend fun getWatchRegions(): Result<WatchRegionListResponse, NetworkError> =
+		get("watch/providers/regions") { parameter("language", "en-US") }
+
+	/** Where one title streams, rents and sells, in every country. */
+	suspend fun getTitleWatchProviders(mediaType: String, id: Int): Result<TitleWatchProvidersResponse, NetworkError> =
+		get("$mediaType/$id/watch/providers")
 
 	suspend fun getPopularTvSeries(page: Int): Result<TvSeriesResponseModel, NetworkError> = get("tv/popular") {
 		parameter("language", "en-US")

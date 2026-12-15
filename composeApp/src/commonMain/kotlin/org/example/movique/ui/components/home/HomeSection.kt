@@ -78,6 +78,43 @@ fun HomeSection(
 	onSeen: ((List<MediaSummary>) -> Unit)? = null,
 	/** Long-press on a card; null = none. */
 	onLongPress: ((MediaSummary) -> Unit)? = null
+) = MediaRowSection(
+	// Personal rows name themselves ("Because You Liked - Dune").
+	title = (state as? Result.Success)?.data?.title ?: feed.sectionTitle,
+	isMixed = feed.isMixed,
+	heroPrefix = homeHeroPrefix(feed),
+	cardIdBase = feed.ordinal * 1000,
+	state = state,
+	activeCardId = activeCardId,
+	onCardClick = onCardClick,
+	onRetry = onRetry,
+	onViewMore = onViewMore,
+	onOpen = onOpen,
+	modifier = modifier,
+	onSeen = onSeen,
+	onLongPress = onLongPress
+)
+
+/**
+ * A titled row of poster cards with "View more": Home's rows, and the browse rows on Search.
+ * [cardIdBase] keeps card ids unique across rows (one quick-actions overlay open at a time);
+ * [heroPrefix] keys the poster's flight to the details page.
+ */
+@Composable
+fun MediaRowSection(
+	title: String,
+	isMixed: Boolean,
+	heroPrefix: String,
+	cardIdBase: Int,
+	state: Result<FeedPage, NetworkError>?,
+	activeCardId: Int?,
+	onCardClick: (Int?) -> Unit,
+	onRetry: () -> Unit,
+	onViewMore: () -> Unit,
+	onOpen: (MediaSummary) -> Unit,
+	modifier: Modifier = Modifier,
+	onSeen: ((List<MediaSummary>) -> Unit)? = null,
+	onLongPress: ((MediaSummary) -> Unit)? = null
 ) {
 	Column(
 		modifier = modifier.fillMaxWidth().padding(bottom = 28.dp),
@@ -96,8 +133,7 @@ fun HomeSection(
 			Text(
 				// Scrolls sideways when too long, like the details page title; still otherwise.
 				modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE, velocity = 50.dp),
-				// Personal rows name themselves ("Because You Liked - Dune").
-				text = (state as? Result.Success)?.data?.title ?: feed.sectionTitle,
+				text = title,
 				maxLines = 1,
 				style = MaterialTheme.typography.titleMedium,
 				fontWeight = FontWeight.Bold,
@@ -148,12 +184,12 @@ fun HomeSection(
 				) {
 					itemsIndexed(items, key = { _, item -> "${item.mediaType}_${item.id}" }) { index, item ->
 						// Unique across rows, so only one card's overlay is open on Home at a time.
-						val cardId = feed.ordinal * 1000 + index
-						val heroKey = heroPosterKey(homeHeroPrefix(feed), item.mediaType, item.id)
+						val cardId = cardIdBase + index
+						val heroKey = heroPosterKey(heroPrefix, item.mediaType, item.id)
 						MediaCard(
 							cardId = cardId,
 							fixedWidth = true,
-							mediaTypeEnabled = feed.isMixed,
+							mediaTypeEnabled = isMixed,
 							mediaType = item.mediaType,
 							posterPath = item.posterPath,
 							title = item.title,
