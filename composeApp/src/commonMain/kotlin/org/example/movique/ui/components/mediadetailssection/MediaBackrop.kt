@@ -4,7 +4,9 @@ import androidx.compose.ui.draw.drawBehind
 
 import androidx.compose.runtime.staticCompositionLocalOf
 
-import org.example.movique.ui.components.hero.backdropEnter
+import org.example.movique.ui.components.hero.backdropExit
+import org.example.movique.ui.components.hero.backdropReveal
+import org.example.movique.ui.components.hero.rememberBackdropReveal
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -124,6 +126,7 @@ fun MediaBackdrop(
 	var containerSize by remember { mutableStateOf(IntSize.Zero) }
 	var loadedImage by remember(backdropPath) { mutableStateOf<Image?>(null) }
 	var colorUnderStatusBar by remember(backdropPath) { mutableStateOf<Color?>(null) }
+	val reveal = rememberBackdropReveal(backdropPath) // plays when the image arrives
 
 	// The backdrop's characteristic hue, for the light theme's tinted page.
 	LaunchedEffect(loadedImage) {
@@ -162,7 +165,7 @@ fun MediaBackdrop(
 
 	Box(
 		modifier = Modifier
-			.backdropEnter()
+			.backdropExit()
 			.fillMaxWidth()
 			.aspectRatio(16f / 9f)
 			.onSizeChanged { containerSize = it },
@@ -172,7 +175,7 @@ fun MediaBackdrop(
 		AsyncImage(
 			model = ImageRequest.Builder(LocalPlatformContext.current)
 				.data("https://image.tmdb.org/t/p/w1280$backdropPath") // full width on phones, far lighter than "original" (often 4K)
-				.crossfade(true)
+				.crossfade(false) // its own entrance below
 				.precision(Precision.INEXACT)
 				.build(),
 			contentDescription = when (mediaType) {
@@ -180,9 +183,12 @@ fun MediaBackdrop(
 				"tv" -> tvSeries?.name
 				else -> ""
 			},
-			modifier = Modifier.fillMaxSize(),
+			modifier = Modifier.fillMaxSize().backdropReveal(reveal),
 			contentScale = ContentScale.Crop,
-			onSuccess = { loadedImage = it.result.image }
+			onSuccess = {
+				loadedImage = it.result.image
+				reveal.play()
+			}
 		)
 
 		// Backdrop gradient overlay

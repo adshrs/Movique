@@ -11,6 +11,9 @@ import org.example.movique.ui.components.badge.LibraryStatusBadges
 import org.example.movique.ui.components.topbar.RevealTitleBar
 import org.example.movique.ui.components.topbar.FloatingBackBar
 import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -20,6 +23,7 @@ import org.example.movique.ui.components.text.ExpandableOverview
 import kotlin.math.roundToInt
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
@@ -942,11 +946,14 @@ fun FranchiseScreen(navController: NavHostController, id: Int, name: String, pos
 						itemsIndexed(films, key = { _, f -> "film:${f.id}" }, contentType = { _, _ -> "film" }) { index, film ->
 							FilmRow(
 								index + 1, film, watched = film.id in p.watchedIds, today = p.today, franchiseId = id,
+								upNext = film.id == next?.id,
 								rail = Rail(
 									first = index == 0,
 									last = index == films.lastIndex,
 									prevWatched = films.getOrNull(index - 1)?.id in p.watchedIds,
-									nextWatched = films.getOrNull(index + 1)?.id in p.watchedIds
+									nextWatched = films.getOrNull(index + 1)?.id in p.watchedIds,
+									nextUpNext = films.getOrNull(index + 1)?.id == next?.id,
+									nextOut = films.getOrNull(index + 1)?.isOut(p.today) ?: true
 								),
 								modifier = Modifier.padding(horizontal = ScreenPadding)
 							) { openFilm(film) }
@@ -1013,7 +1020,7 @@ private fun StatTiles(p: FranchiseProgress, modifier: Modifier) {
 	val rating = ratings.takeIf { it.isNotEmpty() }?.average()
 	Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 		StatTile(Modifier.weight(1f)) {
-			ProgressRing(p.fraction, complete = p.complete, Modifier.size(34.dp))
+			ProgressRing(p.fraction, complete = p.complete, Modifier.size(StatIconSize))
 			Spacer(Modifier.height(8.dp))
 			StatValue(if (p.total == 0) "–" else "${p.watchedCount}/${p.total}")
 			StatLabel(if (p.complete) "all watched" else "watched")
@@ -1037,14 +1044,17 @@ private fun StatTiles(p: FranchiseProgress, modifier: Modifier) {
 private fun StatTile(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
 	Column(
 		modifier.fillMaxHeight().appCard().padding(horizontal = 12.dp, vertical = 12.dp),
+		horizontalAlignment = Alignment.CenterHorizontally, // icon, value and label in one centred stack
 		content = content
 	)
 }
 
+private val StatIconSize = 34.dp
+
 @Composable
 private fun StatIcon(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
 	Box(
-		Modifier.size(34.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), CircleShape),
+		Modifier.size(StatIconSize).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), CircleShape),
 		contentAlignment = Alignment.Center
 	) {
 		Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
@@ -1053,7 +1063,14 @@ private fun StatIcon(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.
 
 @Composable
 private fun StatValue(text: String) {
-	Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+	// Shrinks a little rather than cutting off a long one, e.g. "2000–2025" in a narrow tile.
+	val style = MaterialTheme.typography.titleMedium
+	BasicText(
+		text,
+		style = style.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface),
+		maxLines = 1,
+		autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = style.fontSize)
+	)
 }
 
 @Composable
@@ -1061,23 +1078,31 @@ private fun StatLabel(text: String) {
 	Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
 }
 
-/** A circular progress track: gold while in progress, teal once complete. Sweeps in when shown. */
+/**
+ * How far along, in the same disc as the other tiles' icons: an eye (watched) in the middle and
+ * the progress around the disc's edge, gold while in progress; teal with a check once complete.
+ * Sweeps in when shown.
+ */
 @Composable
 private fun ProgressRing(fraction: Float, complete: Boolean, modifier: Modifier) {
 	val color = if (complete) Accent.teal else Accent.gold
-	val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+	val disc = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
 	var shown by remember { mutableStateOf(false) }
 	LaunchedEffect(Unit) { shown = true }
 	val sweep by animateFloatAsState(if (shown) fraction.coerceIn(0f, 1f) else 0f, tween(900, easing = FastOutSlowInEasing), label = "ring")
-	Box(modifier, contentAlignment = Alignment.Center) {
+	Box(modifier.background(disc, CircleShape), contentAlignment = Alignment.Center) {
 		Canvas(Modifier.fillMaxSize()) {
-			val stroke = 4.dp.toPx()
+			val stroke = 3.dp.toPx()
 			val inset = stroke / 2
 			val arc = Size(size.width - stroke, size.height - stroke)
-			drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
 			if (sweep > 0f) drawArc(color, -90f, 360f * sweep, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
 		}
-		if (complete) Icon(Icons.Rounded.Check, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+		Icon(
+			if (complete) Icons.Rounded.Check else Icons.Rounded.Visibility,
+			contentDescription = null,
+			tint = if (complete) color else MaterialTheme.colorScheme.onSurfaceVariant,
+			modifier = Modifier.size(18.dp)
+		)
 	}
 }
 
@@ -1123,23 +1148,33 @@ private fun UpNextCard(film: FranchiseFilm, started: Boolean, modifier: Modifier
 	}
 }
 
-/** Where a film sits on the checklist rail, so its line joins the ones above and below. */
-private data class Rail(val first: Boolean, val last: Boolean, val prevWatched: Boolean, val nextWatched: Boolean)
+/** Where a film sits on the timeline, so its line joins the ones above and below. */
+private data class Rail(
+	val first: Boolean,
+	val last: Boolean,
+	val prevWatched: Boolean,
+	val nextWatched: Boolean,
+	/** The film below is the one to watch next: the line runs on towards it in gold. */
+	val nextUpNext: Boolean,
+	/** The film below is out: if not, the line towards it is dashed, like its ring. */
+	val nextOut: Boolean
+)
 
-private val RailWidth = 26.dp
-private val RailGap = 10.dp
-private val RailLine = 2.dp
+private val RailWidth = 28.dp
+private val RailGap = 12.dp
+private val RailLine = 3.dp
 
 /**
- * One film: its tick on a checklist rail to the left of the card (a line joins the films in
- * release order, teal between ones watched), then the card with its place in the series,
- * poster, year and rating.
+ * One film: its mark on the timeline to the left of the card, then the card with its poster,
+ * year and rating. The timeline reads as progress: teal through the films watched, turning gold
+ * into the one to watch next (which glows), plain ahead, dashed towards films not out yet.
  */
 @Composable
 private fun FilmRow(
 	number: Int,
 	film: FranchiseFilm,
 	watched: Boolean,
+	upNext: Boolean,
 	today: LocalDate,
 	franchiseId: Int,
 	rail: Rail,
@@ -1149,6 +1184,7 @@ private fun FilmRow(
 	val out = film.isOut(today)
 	val idle = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
 	val done = Accent.teal
+	val gold = Accent.gold
 	Row(modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
 		// The rail runs the row's full height, the gap below the card included, so it meets the next one.
 		Box(
@@ -1159,13 +1195,33 @@ private fun FilmRow(
 					val line = RailLine.toPx()
 					val x = size.width / 2
 					val mid = (size.height - CardGap.toPx()) / 2
-					if (!rail.first) drawLine(if (watched && rail.prevWatched) done else idle, Offset(x, 0f), Offset(x, mid), line)
-					if (!rail.last) drawLine(if (watched && rail.nextWatched) done else idle, Offset(x, mid), Offset(x, size.height), line)
+					val dash = PathEffect.dashPathEffect(floatArrayOf(line * 1.6f, line * 1.8f))
+					// Square ends: segments of two rows meet edge to edge (round ones would overlap
+					// and, the line being translucent, leave a darker dot at every join).
+					// Above the mark: teal between watched films; teal turning gold into the next one.
+					if (!rail.first) {
+						val top = Offset(x, 0f)
+						val end = Offset(x, mid)
+						when {
+							upNext && rail.prevWatched -> drawLine(Brush.verticalGradient(listOf(done, gold), 0f, mid), top, end, line)
+							watched && rail.prevWatched -> drawLine(done, top, end, line)
+							else -> drawLine(idle, top, end, line, pathEffect = if (out) null else dash)
+						}
+					}
+					// Below it, towards the next film.
+					if (!rail.last) {
+						val start = Offset(x, mid)
+						val bottom = Offset(x, size.height)
+						when {
+							watched && (rail.nextWatched || rail.nextUpNext) -> drawLine(done, start, bottom, line)
+							else -> drawLine(idle, start, bottom, line, pathEffect = if (rail.nextOut) null else dash)
+						}
+					}
 				}
 				.padding(bottom = CardGap),
 			contentAlignment = Alignment.Center
 		) {
-			RailMark(number, watched = watched, out = out)
+			RailMark(number, watched = watched, upNext = upNext, out = out)
 		}
 		Spacer(Modifier.width(RailGap))
 		FilmCard(film, out, franchiseId, Modifier.weight(1f).padding(bottom = CardGap), onClick)
@@ -1236,31 +1292,60 @@ private fun FilmCard(film: FranchiseFilm, out: Boolean, franchiseId: Int, modifi
 private val FilmPosterWidth = 58.dp
 
 /**
- * A film's mark on the rail: its number in the series inside a ring, a teal check once watched.
- * Films not out yet get a fainter ring.
+ * A film's mark on the timeline: a teal check once watched; the next one to watch glowing gold
+ * with its number; the rest a filled disc with their number. Films not out yet get a dashed ring.
  */
 @Composable
-private fun RailMark(number: Int, watched: Boolean, out: Boolean) {
-	if (watched) {
-		Box(Modifier.size(RailWidth).background(Accent.teal, CircleShape).semantics { contentDescription = "Watched" }, contentAlignment = Alignment.Center) {
-			Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(18.dp))
-		}
-	} else {
-		val faint = if (out) 1f else 0.5f
-		// Filled with the page colour, so the rail's line doesn't run through the ring.
-		Box(
-			Modifier.size(RailWidth)
-				.background(MaterialTheme.colorScheme.background, CircleShape)
-				.border(1.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f * faint), CircleShape)
-				.semantics { contentDescription = if (out) "Film $number, not watched" else "Film $number, not out yet" },
+private fun RailMark(number: Int, watched: Boolean, upNext: Boolean, out: Boolean) {
+	val numberStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+	when {
+		watched -> Box(
+			Modifier.size(RailWidth).background(Accent.teal, CircleShape).semantics { contentDescription = "Film $number, watched" },
 			contentAlignment = Alignment.Center
 		) {
-			Text(
-				"$number",
-				style = MaterialTheme.typography.labelMedium,
-				fontWeight = FontWeight.Bold,
-				color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = faint)
-			)
+			Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(18.dp))
+		}
+		upNext -> {
+			val gold = Accent.gold
+			Box(
+				Modifier
+					.size(RailWidth)
+					// A soft halo around it: this is where you are in the series.
+					.drawBehind { drawCircle(gold.copy(alpha = 0.16f), radius = size.minDimension / 2 + 5.dp.toPx()) }
+					.background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+					.border(2.dp, gold, CircleShape)
+					.semantics { contentDescription = "Film $number, up next" },
+				contentAlignment = Alignment.Center
+			) {
+				Text("$number", style = numberStyle, color = gold)
+			}
+		}
+		else -> {
+			val ring = MaterialTheme.colorScheme.onSurface.copy(alpha = if (out) 0.16f else 0.22f)
+			Box(
+				Modifier
+					.size(RailWidth)
+					// Filled, so the line doesn't run through it.
+					.background(if (out) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.background, CircleShape)
+					.then(
+						if (out) Modifier.border(1.dp, ring, CircleShape)
+						else Modifier.drawBehind {
+							val w = 1.5.dp.toPx()
+							drawCircle(
+								ring, radius = (size.minDimension - w) / 2,
+								style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.5.dp.toPx())))
+							)
+						}
+					)
+					.semantics { contentDescription = if (out) "Film $number, not watched" else "Film $number, not out yet" },
+				contentAlignment = Alignment.Center
+			) {
+				Text(
+					"$number",
+					style = numberStyle,
+					color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (out) 0.8f else 0.4f)
+				)
+			}
 		}
 	}
 }

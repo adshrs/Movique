@@ -11,11 +11,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.animation.scaleIn
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
@@ -123,14 +121,16 @@ object RevealStep {
 	const val SIMILAR = 5
 }
 
-/** The backdrop: fades in and settles from slightly enlarged, like a camera easing back. */
+/**
+ * The backdrop leaving with the page. Its entrance is not here: it plays when the image arrives
+ * (see MediaBackdrop), which is usually after the page has opened.
+ */
 @Composable
-fun Modifier.backdropEnter(): Modifier {
+fun Modifier.backdropExit(): Modifier {
 	val scope = LocalNavAnimatedVisibilityScope.current ?: return this
 	return with(scope) {
-		this@backdropEnter.animateEnterExit(
-			enter = fadeIn(tween(durationMillis = 320, easing = LinearOutSlowInEasing)) +
-				scaleIn(tween(durationMillis = HERO_DURATION_MS, easing = HeroEasing), initialScale = 1.06f),
+		this@backdropExit.animateEnterExit(
+			enter = EnterTransition.None,
 			exit = fadeOut(tween(durationMillis = 220, easing = FastOutLinearInEasing))
 		)
 	}

@@ -66,7 +66,8 @@ fun BackdropHero(
 				model = backdropUrl,
 				waiting = waiting,
 				contentDescription = null,
-				modifier = Modifier.fillMaxSize().graphicsLayer { translationY = parallax() }
+				modifier = Modifier.fillMaxSize().graphicsLayer { translationY = parallax() },
+				reveal = rememberBackdropReveal(backdropUrl) // comes in like a title's backdrop
 			)
 			val fade = remember(background) { backdropOverlayBrush(background) }
 			Box(Modifier.fillMaxSize().background(fade))
@@ -103,18 +104,22 @@ fun BackdropHero(
 /**
  * An image that shimmers until it has loaded: while [waiting] (nothing to load yet) and while
  * [model] downloads. If it fails (or there's no image) the plain background shows instead.
+ * With a [reveal] it comes in with the backdrop entrance once loaded.
  */
 @Composable
-fun ShimmerImage(model: String?, waiting: Boolean, contentDescription: String?, modifier: Modifier) {
+fun ShimmerImage(model: String?, waiting: Boolean, contentDescription: String?, modifier: Modifier, reveal: BackdropReveal? = null) {
 	var loading by remember(model) { mutableStateOf(model != null) }
 	Box(modifier.then(if (waiting || loading) Modifier.shimmer() else Modifier)) {
 		if (model != null) AsyncImage(
 			model = model,
 			contentDescription = contentDescription,
 			contentScale = ContentScale.Crop,
-			onSuccess = { loading = false },
+			onSuccess = {
+				loading = false
+				reveal?.play()
+			},
 			onError = { loading = false },
-			modifier = Modifier.fillMaxSize()
+			modifier = Modifier.fillMaxSize().then(if (reveal != null) Modifier.backdropReveal(reveal) else Modifier)
 		)
 	}
 }
