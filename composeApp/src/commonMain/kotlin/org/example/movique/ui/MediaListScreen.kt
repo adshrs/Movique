@@ -78,7 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.basicMarquee
+import org.example.movique.ui.components.text.MarqueeText
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -285,10 +285,8 @@ fun MediaListScreen(
 					modifier = Modifier,
 					contentAlignment = Alignment.Center
 				) {
-					Text(
-						modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, velocity = 50.dp),
+					MarqueeText(
 						text = listTitle ?: list.screenTitle,
-						maxLines = 1,
 						style = MaterialTheme.typography.topBarTitle,
 						color = MaterialTheme.colorScheme.onSurface
 					)

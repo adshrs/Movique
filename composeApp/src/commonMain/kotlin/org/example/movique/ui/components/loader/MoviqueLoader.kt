@@ -42,16 +42,23 @@ fun MoviqueLoader(
 ) {
 	val gold = Accent.gold
 	val teal = Accent.teal
-	val transition = rememberInfiniteTransition(label = "loader")
-	val big = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "bigReel")
-	val small = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "smallReel")
+	// The spin exists only while spinning. Following a finger (pull-to-refresh, whose indicator
+	// sits hidden on every screen that has it) it must not run: an endless animation asks for a
+	// new frame forever, so the screen never went idle even with nothing moving.
+	if (progress == null) {
+		val transition = rememberInfiniteTransition(label = "loader")
+		val big = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "bigReel")
+		val small = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "smallReel")
+		ProjectorReels(modifier, size, gold, teal, { big.value }, { small.value })
+	} else {
+		ProjectorReels(modifier, size, gold, teal, { progress() * 0.35f }, { progress() * 0.6f })
+	}
+}
+
+@Composable
+private fun ProjectorReels(modifier: Modifier, size: Dp, gold: Color, teal: Color, bigTurns: () -> Float, smallTurns: () -> Float) {
 	Canvas(modifier.size(size * 4f / 3f, size).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
-		val pulled = progress?.invoke()
-		drawProjectorReels(
-			gold, teal,
-			bigTurns = pulled?.times(0.35f) ?: big.value,
-			smallTurns = pulled?.times(0.6f) ?: small.value
-		)
+		drawProjectorReels(gold, teal, bigTurns(), smallTurns())
 	}
 }
 

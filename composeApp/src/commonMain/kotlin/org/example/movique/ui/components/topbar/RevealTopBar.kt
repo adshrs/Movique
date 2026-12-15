@@ -11,7 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
+import org.example.movique.ui.components.text.MarqueeText
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -106,12 +106,11 @@ fun RevealTitleBar(
 				.topBarRim(),
 			title = {
 				Box(contentAlignment = Alignment.Center) {
-					Text(
-						modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE, velocity = 50.dp),
+					MarqueeText(
+						modifier = Modifier.fillMaxWidth(),
 						text = title,
 						style = MaterialTheme.typography.titleRegular.copy(fontSize = 17.sp, lineHeight = 22.sp),
-						color = MaterialTheme.colorScheme.onSurface,
-						maxLines = 1
+						color = MaterialTheme.colorScheme.onSurface
 					)
 				}
 			},

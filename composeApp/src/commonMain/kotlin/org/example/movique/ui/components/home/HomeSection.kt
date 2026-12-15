@@ -32,7 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.basicMarquee
+import org.example.movique.ui.components.text.MarqueeText
 import androidx.compose.ui.unit.dp
 import org.example.movique.data.local.MediaSummary
 import org.example.movique.data.repository.FeedPage
@@ -130,11 +130,10 @@ fun MediaRowSection(
 					.background(MaterialTheme.colorScheme.primary, shape = MaterialTheme.shapes.large)
 			)
 			Spacer(modifier = Modifier.width(8.dp))
-			Text(
+			MarqueeText(
 				// Scrolls sideways when too long, like the details page title; still otherwise.
-				modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE, velocity = 50.dp),
+				modifier = Modifier.weight(1f),
 				text = title,
-				maxLines = 1,
 				style = MaterialTheme.typography.titleMedium,
 				fontWeight = FontWeight.Bold,
 				color = MaterialTheme.colorScheme.onSurface
