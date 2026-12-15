@@ -34,9 +34,10 @@ enum class DiscoverSort(val label: String, val hint: String) {
 /** Length bands. A film's runtime and an episode's differ, so each band has both. */
 @Serializable
 enum class RuntimeBand(val label: String, val hint: String, val movie: IntRange, val tv: IntRange) {
-	SHORT("Short", "Under 1h 35m · episodes under 30m", 1..95, 1..30),
-	STANDARD("Standard", "1h 35m to 2h 20m · episodes 30m to 1h", 95..140, 30..60),
-	LONG("Long", "Over 2h 20m · episodes over 1h", 140..600, 60..600)
+	// No overlap: each length belongs to one band (a 95-minute film is Standard, not both).
+	SHORT("Short", "Under 1h 35m · episodes under 30m", 1..94, 1..29),
+	STANDARD("Standard", "1h 35m to 2h 20m · episodes 30m to 1h", 95..139, 30..59),
+	LONG("Long", "2h 20m or more · episodes 1h or more", 140..600, 60..600)
 }
 
 /**
@@ -194,11 +195,12 @@ private val OtherLanguages = mapOf(
 	"nl" to "Dutch", "da" to "Danish", "no" to "Norwegian", "fi" to "Finnish", "fa" to "Persian",
 	"ar" to "Arabic", "he" to "Hebrew", "el" to "Greek", "hu" to "Hungarian", "cs" to "Czech",
 	"ro" to "Romanian", "uk" to "Ukrainian", "vi" to "Vietnamese", "tl" to "Tagalog", "bn" to "Bengali",
-	"mr" to "Marathi", "kn" to "Kannada", "pa" to "Punjabi", "ur" to "Urdu", "ne" to "Nepali", "is" to "Icelandic"
+	"mr" to "Marathi", "kn" to "Kannada", "pa" to "Punjabi", "ur" to "Urdu", "ne" to "Nepali", "is" to "Icelandic", "af" to "Afrikaans",
+	"ms" to "Malay", "sr" to "Serbian", "hr" to "Croatian", "sk" to "Slovak", "bg" to "Bulgarian", "ca" to "Catalan"
 )
 
 /** What the filters need from the user's own data (their services and the people they follow). */
-private class DiscoverContext(val region: String, val providers: List<Int>, val people: List<Int>)
+internal class DiscoverContext(val region: String, val providers: List<Int>, val people: List<Int>)
 
 /** One page of a Discover search, with how many titles match in all. */
 data class DiscoverPage(val page: FeedPage, val totalResults: Int)
@@ -233,14 +235,18 @@ class DiscoverRepository(
 			@Suppress("UNCHECKED_CAST")
 			return@coroutineScope (results.first().second as? Result.Error) ?: Result.Error(NetworkError.UNKNOWN)
 		}
+		// The user's genres (or "only anime") take Discover's genre slot, so a mood's any-of genres
+		// can't be sent too: they're checked here instead.
+		val moodGenres = filters.mood?.genresAny?.takeIf { it.isNotEmpty() && (filters.genres.isNotEmpty() || filters.anime == AnimeMode.ONLY) }
 		val watched = if (filters.hideWatched) library.observeWatched().first().mapTo(HashSet()) { it.mediaType to it.id } else emptySet()
 		val lists = ok.map { (type, data) ->
 			data.results
 				.filter { !it.posterPath.isNullOrBlank() && (type to it.id) !in watched }
 				// The keyword misses the odd untagged title: drop Japanese animation here too.
 				.filter { filters.anime != AnimeMode.HIDE || !isAnime(it.genreIds, it.originalLanguage) }
+				.filter { moodGenres == null || Genres.canonical(it.genreIds.orEmpty()).any { g -> g in moodGenres } }
 				.mapNotNull {
-					mediaSummaryOf(it.id, type, it.title ?: it.name, it.posterPath, it.backdropPath, it.overview, it.releaseDate ?: it.firstAirDate, it.voteAverage)
+					mediaSummaryOf(it.id, type, it.title ?: it.name, it.posterPath, it.backdropPath, it.overview, it.releaseDate ?: it.firstAirDate, it.voteAverage, it.genreIds, it.originalLanguage)
 				}
 		}
 		val items = buildList {
@@ -264,7 +270,7 @@ class DiscoverRepository(
  * The Discover query for [type], or null when no title of that type can match (TV has no Horror
  * genre, people filters are films only).
  */
-private fun DiscoverFilters.params(type: String, context: DiscoverContext, ascending: Boolean, minVotes: Int?): Map<String, String>? {
+internal fun DiscoverFilters.params(type: String, context: DiscoverContext, ascending: Boolean, minVotes: Int?): Map<String, String>? {
 	val movie = type == MediaType.MOVIE
 	if (byFollowed && (!movie || context.people.isEmpty())) return null
 	val onlyAnime = anime == AnimeMode.ONLY

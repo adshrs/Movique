@@ -2,6 +2,18 @@
 
 package org.example.movique.ui
 
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FilterAltOff
+import androidx.compose.material.icons.rounded.Tune
+import org.example.movique.viewmodel.ListRefine
+import org.example.movique.viewmodel.ListSort
+import org.example.movique.ui.components.library.LibraryEmptyState
+import org.example.movique.ui.components.discover.ServicesSheet
+import org.example.movique.ui.components.discover.RefineSheet
+import org.example.movique.ui.components.discover.DiscoverFilterSheet
+import org.example.movique.ui.components.button.PillButton
+import org.example.movique.ui.components.button.FilterButton
+import org.example.movique.data.repository.DiscoverFilters
 import org.example.movique.ui.components.bottombar.noBarBottomSpace
 import org.example.movique.ui.components.topbar.topBarRim
 import org.example.movique.ui.components.scrolltotop.ScrollToTopButton
@@ -87,10 +99,22 @@ fun MediaListScreen(
 	navController: NavHostController,
 	source: ListSource,
 ) {
-	val mediaListViewModel = koinViewModel<MediaListViewModel>(key = source.key)
+	// A Discover list's filters can be changed here: the screen then shows that search instead.
+	var discoverOverride by rememberSaveable(source.key) { mutableStateOf<String?>(null) }
+	val list = discoverOverride?.let { ListSource.Discover(DiscoverFilters.decode(it)) } ?: source
+	val discoverFilters = (list as? ListSource.Discover)?.filters
+	val mediaListViewModel = koinViewModel<MediaListViewModel>(key = list.key)
+	val refine by mediaListViewModel.refine.collectAsState()
+	val refineOptions by mediaListViewModel.refineOptions.collectAsState()
+	val endReached by mediaListViewModel.endReached.collectAsState()
+	val paused by mediaListViewModel.paused.collectAsState()
+	val loadedCount = ((mediaListViewModel.items.collectAsState().value) as? Result.Success)?.data?.size ?: 0
+	val refined = discoverFilters == null && !refine.isDefault
+	var showFilters by remember { mutableStateOf(false) }
+	var showServices by remember { mutableStateOf(false) }
 	val isLoading by mediaListViewModel.isLoading.collectAsState()
 	val loadMoreError by mediaListViewModel.loadMoreError.collectAsState()
-	val itemsState by mediaListViewModel.items.collectAsState()
+	val itemsState by mediaListViewModel.visible.collectAsState()
 	val isRefreshing by mediaListViewModel.isRefreshing.collectAsState()
 	val listTitle by mediaListViewModel.title.collectAsState()
 	// Pull-to-refresh disc comes out from under the top bar.
@@ -104,9 +128,9 @@ fun MediaListScreen(
 	}
 
 	// Initial fetch (kept when coming back from Detail)
-	LaunchedEffect(source) {
+	LaunchedEffect(list) {
 		activeCardId = null
-		if (mediaListViewModel.items.value !is Result.Success) mediaListViewModel.fetch(source, append = false)
+		if (mediaListViewModel.items.value !is Result.Success) mediaListViewModel.fetch(list, append = false)
 	}
 
 	// Pagination: load next page when near bottom
@@ -117,8 +141,9 @@ fun MediaListScreen(
 				val lastVisible = visible.lastOrNull()?.index ?: return@collect
 				val total = listState.layoutInfo.totalItemsCount
 				// After a failed page, wait for the user to tap Retry instead of re-requesting on every scroll.
-				if (lastVisible >= total - 4 && !isLoading && !mediaListViewModel.loadMoreError.value) {
-					mediaListViewModel.fetch(source, append = true)
+				val waiting = mediaListViewModel.paused.value && !mediaListViewModel.refine.value.isDefault
+				if (lastVisible >= total - 4 && !isLoading && !mediaListViewModel.loadMoreError.value && !waiting) {
+					mediaListViewModel.fetch(list, append = true)
 				}
 			}
 	}
@@ -131,13 +156,22 @@ fun MediaListScreen(
 		Scaffold {
 			MoviquePullToRefresh(
 				isRefreshing = isRefreshing,
-				onRefresh = { mediaListViewModel.refresh(source) },
+				onRefresh = { mediaListViewModel.refresh(list) },
 				topPx = { contentTopPx }
 			) {
-				if (firstPageError != null) {
+				if (refined && mediaItems.isEmpty() && endReached) {
+					LibraryEmptyState(
+						icon = Icons.Rounded.Tune,
+						title = "Nothing here matches",
+						message = "None of this list's titles fit these filters.",
+						onBrowse = { mediaListViewModel.setRefine(ListRefine()) },
+						browseLabel = "Clear filters",
+						browseIcon = Icons.Rounded.FilterAltOff
+					)
+				} else if (firstPageError != null) {
 					ErrorState(
 						error = firstPageError.error,
-						onRetry = { mediaListViewModel.fetch(source, append = false) }
+						onRetry = { mediaListViewModel.fetch(list, append = false) }
 					)
 				} else LazyVerticalGrid(
 					state = listState,
@@ -159,7 +193,7 @@ fun MediaListScreen(
 						val cardId = index
 						MediaCard(
 							cardId = cardId,
-							mediaTypeEnabled = source.isMixed,
+							mediaTypeEnabled = list.isMixed,
 							titleEnabled = false,
 							mediaType = item.mediaType,
 							posterPath = item.posterPath,
@@ -167,7 +201,7 @@ fun MediaListScreen(
 							voteAverage = item.voteAverage,
 							releaseDate = item.releaseDate,
 							isActive = activeCardId == cardId,
-							heroKey = heroPosterKey("list_${source.key}", item.mediaType, item.id),
+							heroKey = heroPosterKey("list_${list.key}", item.mediaType, item.id),
 							quickActionMedia = item,
 							onCardClick = { clicked ->
 								activeCardId = if (activeCardId == clicked) null else clicked
@@ -179,16 +213,30 @@ fun MediaListScreen(
 										mediaType = item.mediaType,
 										posterPath = item.posterPath,
 										backdropPath = item.backdropPath,
-										heroKey = heroPosterKey("list_${source.key}", item.mediaType, item.id)
+										heroKey = heroPosterKey("list_${list.key}", item.mediaType, item.id)
 									)
 								)
 							}
 						)
 					}
 
+					// A rare filter: after a few thin pages the list waits instead of loading on and on.
+					if (refined && paused && !endReached && !isLoading && !loadMoreError) {
+						item(span = { GridItemSpan(maxLineSpan) }) {
+							Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+								Text(
+									"Found ${mediaItems.size} in the first $loadedCount titles",
+									style = MaterialTheme.typography.bodyMedium,
+									color = MaterialTheme.colorScheme.onSurfaceVariant
+								)
+								Spacer(Modifier.height(8.dp))
+								PillButton("Look further", onClick = mediaListViewModel::lookFurther, icon = Icons.Rounded.ExpandMore)
+							}
+						}
+					}
 					if (loadMoreError) {
 						item(span = { GridItemSpan(maxLineSpan) }) {
-							LoadMoreError(onRetry = { mediaListViewModel.fetch(source, append = true) })
+							LoadMoreError(onRetry = { mediaListViewModel.fetch(list, append = true) })
 						}
 					} else if (isLoading) {
 						item(span = { GridItemSpan(maxLineSpan) }) {
@@ -239,7 +287,7 @@ fun MediaListScreen(
 				) {
 					Text(
 						modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, velocity = 50.dp),
-						text = listTitle ?: source.screenTitle,
+						text = listTitle ?: list.screenTitle,
 						maxLines = 1,
 						style = MaterialTheme.typography.topBarTitle,
 						color = MaterialTheme.colorScheme.onSurface
@@ -261,10 +309,48 @@ fun MediaListScreen(
 					}
 				}
 			},
+			actions = {
+				Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
+					FilterButton(
+						count = discoverFilters?.count ?: refine.count,
+						onClick = { showFilters = true },
+						// A dot for a sort without filters (Discover lists sort in their own sheet).
+						dot = discoverFilters == null && refine.sort != ListSort.DEFAULT,
+						contentDescription = "Sort and filter"
+					)
+				}
+			},
 			colors = TopAppBarDefaults.topAppBarColors(
 				containerColor = Color.Transparent
 			)
 		)
+
+		if (showFilters) {
+			if (discoverFilters != null) {
+				val previewCount by mediaListViewModel.previewCount.collectAsState()
+				val followingCount by mediaListViewModel.followingCount.collectAsState()
+				val myServices by mediaListViewModel.services.selected.collectAsState()
+				DiscoverFilterSheet(
+					initial = discoverFilters,
+					previewCount = previewCount,
+					onDraftChange = mediaListViewModel::preview,
+					services = myServices,
+					followingCount = followingCount,
+					onManageServices = { showServices = true },
+					onApply = { showFilters = false; discoverOverride = it.encode() },
+					onDismiss = { showFilters = false }
+				)
+			} else {
+				RefineSheet(
+					initial = refine,
+					options = refineOptions,
+					mixed = list.isMixed,
+					onApply = { showFilters = false; mediaListViewModel.setRefine(it) },
+					onDismiss = { showFilters = false }
+				)
+			}
+		}
+		if (showServices) ServicesSheet(onDismiss = { showServices = false })
 	}
 }
 

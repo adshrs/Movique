@@ -29,6 +29,8 @@ import org.example.movique.ui.components.quickactions.QuickActionsHost
 
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -241,12 +243,13 @@ private fun MoviqueAppContent(
 							// going back (button or predictive swipe) fades it out while the poster flies back.
 							// Every other navigation stays instant.
 							// The page background replaces the previous screen quickly; its content cascades in once the poster has landed (revealStep).
-							enterTransition = { if (targetState.isDetails()) fadeIn(tween(200, easing = LinearOutSlowInEasing)) else EnterTransition.None },
+							enterTransition = { if (targetState.isHeroPage()) fadeIn(tween(200, easing = LinearOutSlowInEasing)) else EnterTransition.None },
 							exitTransition = { ExitTransition.None },
 							popEnterTransition = { EnterTransition.None },
-							popExitTransition = { if (initialState.isDetails()) fadeOut(tween(HERO_DURATION_MS, easing = HeroEasing)) else ExitTransition.None },
+							// A steady fade: the emphasized curve dropped most of the page in the first frame or two.
+							popExitTransition = { if (initialState.isHeroPage()) fadeOut(tween(BACK_FADE_MS, easing = LinearEasing)) else ExitTransition.None },
 							predictivePopEnterTransition = { EnterTransition.None },
-							predictivePopExitTransition = { if (initialState.isDetails()) fadeOut(tween(HERO_DURATION_MS, easing = HeroEasing)) else ExitTransition.None }
+							predictivePopExitTransition = { if (initialState.isHeroPage()) fadeOut(tween(BACK_FADE_MS, easing = LinearEasing)) else ExitTransition.None }
 						) {
 							heroComposable<MediaDetailsScreen> {
 								val args = it.toRoute<MediaDetailsScreen>()
@@ -291,7 +294,13 @@ private fun MoviqueAppContent(
 						}
 					}
 				}
-				if (showBottomBar) {
+				// Fades with the page above it instead of popping (e.g. back from a title's details).
+				AnimatedVisibility(
+					visible = showBottomBar,
+					modifier = Modifier.align(Alignment.BottomCenter),
+					enter = fadeIn(tween(BACK_FADE_MS, easing = LinearEasing)),
+					exit = fadeOut(tween(150, easing = LinearEasing))
+				) {
 					// Keeps the bar's icons clear of the system's bottom strip (capped on iOS, see Platform).
 					val systemBottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
 					val insetCap = remember { getPlatform().bottomBarInsetCap }
@@ -313,7 +322,7 @@ private fun MoviqueAppContent(
 						},
 						selected = tabs.indexOfFirst { currentRoute == it.first::class.qualifiedName },
 						bottomInset = insetCap?.let { minOf(systemBottom, it) } ?: systemBottom,
-						modifier = Modifier.align(Alignment.BottomCenter)
+						modifier = Modifier
 					)
 				}
 			}
@@ -321,7 +330,12 @@ private fun MoviqueAppContent(
 	}
 }
 
-private fun NavBackStackEntry.isDetails(): Boolean = destination.hasRoute<MediaDetailsScreen>()
+/** Back from a title's details: how long the page (and the bottom bar coming back) fades. */
+private const val BACK_FADE_MS = 320
+
+/** Pages a poster flies into (a title's details, a franchise): they fade in over the previous screen. */
+private fun NavBackStackEntry.isHeroPage(): Boolean =
+	destination.hasRoute<MediaDetailsScreen>() || destination.hasRoute<FranchiseScreen>()
 
 /** A NavHost destination that exposes its enter/exit animation scope for hero transitions. */
 private inline fun <reified T : Any> NavGraphBuilder.heroComposable(

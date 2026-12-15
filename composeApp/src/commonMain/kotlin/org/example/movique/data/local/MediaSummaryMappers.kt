@@ -41,7 +41,9 @@ fun mediaSummaryOf(
 	backdropPath: String?,
 	overview: String?,
 	releaseDate: String?,
-	voteAverage: Double?
+	voteAverage: Double?,
+	genreIds: List<Int>? = null,
+	originalLanguage: String? = null
 ): MediaSummary? = id?.takeIf { it > 0 }?.let {
 	MediaSummary(
 		id = it,
@@ -51,6 +53,8 @@ fun mediaSummaryOf(
 		backdropPath = backdropPath.orNullIfBlank(),
 		overview = overview.orNullIfBlank(),
 		releaseDate = releaseDate.orNullIfBlank(),
-		voteAverage = voteAverage
+		voteAverage = voteAverage,
+		genreIds = genreIds.orEmpty(),
+		originalLanguage = originalLanguage.orNullIfBlank()
 	)
 }

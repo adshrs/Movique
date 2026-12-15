@@ -39,9 +39,12 @@ data class FeedItem(
 	/** Why it's here ("Because you liked Iron Man"); for the debug sheet and future labels. */
 	val reason: String?,
 	/** How it was scored; shown by the debug "Why this?" sheet. */
-	val why: WhyThis? = null
+	val why: WhyThis? = null,
+	/** For the "View more" filters. (Defaults: snapshots saved before these existed.) */
+	val genreIds: List<Int> = emptyList(),
+	val originalLanguage: String? = null
 ) {
-	fun toSummary() = MediaSummary(id, mediaType, title, posterPath, backdropPath, overview, releaseDate, voteAverage)
+	fun toSummary() = MediaSummary(id, mediaType, title, posterPath, backdropPath, overview, releaseDate, voteAverage, genreIds, originalLanguage)
 }
 
 internal fun Ranked.toItem() = FeedItem(
@@ -53,6 +56,8 @@ internal fun Ranked.toItem() = FeedItem(
 	overview = candidate.overview,
 	releaseDate = candidate.releaseDate,
 	voteAverage = candidate.voteAverage,
+	genreIds = candidate.genreIds,
+	originalLanguage = candidate.originalLanguage,
 	reason = reason,
 	why = WhyThis(
 		score = score,

@@ -233,8 +233,10 @@ fun MediaMainInfoSection(
 				if (viewing && !fullPoster.isNullOrBlank()) {
 					PosterViewer(fullPoster, if (mediaType == "tv") tvSeries?.name else movie?.title, onDismiss = { viewing = false })
 				}
+				// The whole card flies (frame and border too), so no empty frame waits for the poster.
 				OutlinedCard(
 					modifier = Modifier
+						.heroPoster(heroKey)
 						.width(112.dp)
 						.clickable(
 							enabled = !fullPoster.isNullOrBlank(),
@@ -253,7 +255,6 @@ fun MediaMainInfoSection(
 				) {
 					Box(
 						modifier = Modifier
-							.heroPoster(heroKey)
 							.fillMaxWidth()
 							.aspectRatio(2f / 3f)
 							.background(MaterialTheme.colorScheme.surfaceVariant),

@@ -95,6 +95,9 @@ class BrowseViewModel(
 		if (!_filters.value.isDefault) loadMore()
 	}
 
+	/** Thin pages fetched in a row (see [loadMore]). */
+	private var thinPages = 0
+
 	fun loadMore() {
 		if (_isLoading.value || nextPage > totalPages || _filters.value.isDefault) return
 		val gen = generation
@@ -102,20 +105,26 @@ class BrowseViewModel(
 		_isLoading.value = true
 		_loadMoreError.value = false
 		pageJob = viewModelScope.launch {
+			var added = -1
 			val result = discover.page(filters, nextPage)
 			if (gen != generation) return@launch
 			when (result) {
 				is Result.Success -> {
 					val old = (_items.value as? Result.Success)?.data.orEmpty()
-					_items.value = Result.Success((old + result.data.page.items).distinctBy { it.mediaType to it.id })
+					val merged = (old + result.data.page.items).distinctBy { it.mediaType to it.id }
+					_items.value = Result.Success(merged)
 					_total.value = result.data.totalResults
 					totalPages = result.data.page.totalPages
 					nextPage++
+					added = merged.size - old.size
 				}
 				is Result.Error -> if (nextPage > 1) _loadMoreError.value = true else _items.value = result
 				Result.Loading -> Unit
 			}
 			_isLoading.value = false
+			// Titles dropped after loading (anime, watched, a mood's genres) can leave a page nearly
+			// empty, and an empty page never scrolls into the next one: fetch on (a few at most).
+			if (added in 0 until ThinPage && thinPages++ < MaxThinPages) loadMore() else if (added >= ThinPage) thinPages = 0
 		}
 	}
 
@@ -199,3 +208,8 @@ class BrowseViewModel(
 		fun currentYear(): Int = Clock.System.now().toString().take(4).toInt()
 	}
 }
+
+/** A page adding fewer new titles than this is "thin": the next one is fetched straight away. */
+internal const val ThinPage = 10
+/** Thin pages fetched in a row before waiting for the user to scroll. */
+internal const val MaxThinPages = 4

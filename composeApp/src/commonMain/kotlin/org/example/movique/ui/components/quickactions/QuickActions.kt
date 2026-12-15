@@ -114,8 +114,21 @@ class QuickActionsState {
 	}
 
 	fun dismiss() {
+		closeInstantly = false
 		target = null
 	}
+
+	/**
+	 * Closes at once, with no fade: for opening the title's details, whose poster flies out of the
+	 * card underneath. A closing popup would leave its copy of the card (and the blur) over the flight.
+	 */
+	fun dismissForNavigation() {
+		closeInstantly = true
+		target = null
+	}
+
+	internal var closeInstantly = false
+		private set
 }
 
 /** Null outside [QuickActionsHost] (e.g. previews): cards then hide their quick-action button's effect. */
@@ -154,6 +167,9 @@ fun QuickActionsHost(content: @Composable () -> Unit) {
 			haptics.popup()
 			shown = target
 			progress.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow))
+		} else if (state.closeInstantly) {
+			progress.snapTo(0f)
+			shown = null
 		} else {
 			progress.animateTo(0f, tween(durationMillis = 180))
 			shown = null
@@ -219,7 +235,8 @@ fun QuickActionsHost(content: @Composable () -> Unit) {
 				saved = savedMedia,
 				notInterested = notInterested,
 				viewModel = viewModel,
-				onDismiss = state::dismiss
+				onDismiss = state::dismiss,
+				onNavigate = state::dismissForNavigation
 			)
 		}
 
@@ -242,7 +259,8 @@ private fun Spotlight(
 	saved: org.example.movique.data.local.SavedMedia?,
 	notInterested: Boolean,
 	viewModel: QuickActionsViewModel,
-	onDismiss: () -> Unit
+	onDismiss: () -> Unit,
+	onNavigate: () -> Unit
 ) {
 	val density = LocalDensity.current
 	val safeTop = WindowInsets.statusBars.getTop(density) + with(density) { 8.dp.roundToPx() }
@@ -280,7 +298,7 @@ private fun Spotlight(
 				onWatchlist = { haptics.click(); viewModel.toggleWatchlist(media) },
 				notInterested = notInterested,
 				onNotInterested = { haptics.click(); viewModel.toggleNotInterested(media) },
-				onView = target.onView?.let { view -> { onDismiss(); view() } }
+				onView = target.onView?.let { view -> { onNavigate(); view() } }
 			)
 		}
 	) { measurables, constraints ->

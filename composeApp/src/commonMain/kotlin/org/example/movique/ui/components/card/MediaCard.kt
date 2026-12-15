@@ -126,7 +126,7 @@ fun MediaCard(
 					quickActionMedia = media, // its badges update live while the popup is open
 					tapOpensQuickActions = false,
 					// Tapping the lifted card opens its details too.
-					onCardClick = { quickActions.dismiss(); onDetailActionClick() },
+					onCardClick = { quickActions.dismissForNavigation(); onDetailActionClick() },
 					modifier = Modifier.fillMaxSize()
 				)
 			}

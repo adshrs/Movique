@@ -155,7 +155,9 @@ internal fun MultiSearchResponseModel.toFeedPage(mediaType: String?) = FeedPage(
 				backdropPath = it.backdropPath,
 				overview = it.overview,
 				releaseDate = it.releaseDate ?: it.firstAirDate,
-				voteAverage = it.voteAverage
+				voteAverage = it.voteAverage,
+				genreIds = it.genreIds,
+				originalLanguage = it.originalLanguage
 			)
 		},
 	totalPages = totalPages

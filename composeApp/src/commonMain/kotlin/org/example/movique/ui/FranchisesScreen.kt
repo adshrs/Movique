@@ -142,6 +142,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import coil3.compose.AsyncImage
+import coil3.size.Precision
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import kotlinx.datetime.LocalDate
 import org.example.movique.FranchiseScreen
 import org.example.movique.MediaDetailsScreen
@@ -809,7 +812,14 @@ private fun PosterBox(path: String?, description: String, modifier: Modifier) {
 			.background(MaterialTheme.colorScheme.surfaceVariant, PosterShape)
 			.clip(PosterShape)
 	) {
-		AsyncImage(model = image(path), contentDescription = description, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+		// Inexact: a copy already in memory at another size (the tile it flies from) is shown at once,
+		// so the hero poster never flies in as an empty box.
+		AsyncImage(
+			model = ImageRequest.Builder(LocalPlatformContext.current).data(image(path)).precision(Precision.INEXACT).build(),
+			contentDescription = description,
+			contentScale = ContentScale.Crop,
+			modifier = Modifier.fillMaxSize()
+		)
 	}
 }
 

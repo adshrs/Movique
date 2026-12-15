@@ -55,6 +55,10 @@ interface MediaMetadataDao {
 	@Query("SELECT * FROM media_metadata")
 	suspend fun getAll(): List<MediaMetadata>
 
+	/** Every row, again on each change (the Library's filters follow new metadata in). */
+	@Query("SELECT * FROM media_metadata")
+	fun observeAll(): kotlinx.coroutines.flow.Flow<List<MediaMetadata>>
+
 	/** Titles whose metadata is fresh enough to keep; everything else needs a fetch. */
 	@Query("SELECT id, mediaType FROM media_metadata WHERE fetchedAt >= :freshSince")
 	suspend fun freshKeys(freshSince: Long): List<MediaKey>

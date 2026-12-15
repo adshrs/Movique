@@ -110,6 +110,8 @@ import org.example.movique.ui.components.hero.heroPosterKey
 import org.example.movique.ui.components.library.LibraryEmptyState
 import org.example.movique.ui.components.tab.NoRippleTab
 import org.example.movique.viewmodel.LibraryTab
+import org.example.movique.ui.components.button.FilterButton
+import org.example.movique.viewmodel.LibraryFacets
 import org.example.movique.viewmodel.LibraryViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -215,7 +217,7 @@ fun FavoritesScreen(navController: NavHostController, innerPadding: PaddingValue
 					}
 				},
 				actions = {
-					LibraryFilterButton(filter.count, sorted = filter.sort != LibrarySort.RECENT) { showFilters = true }
+					FilterButton(count = filter.count, onClick = { showFilters = true }, dot = filter.sort != LibrarySort.RECENT, contentDescription = "Sort and filter")
 				},
 				colors = TopAppBarDefaults.topAppBarColors(
 					containerColor = Color.Transparent,
@@ -234,7 +236,9 @@ fun FavoritesScreen(navController: NavHostController, innerPadding: PaddingValue
 		if (showFilters) {
 			LibraryFilterSheet(
 				initial = filter,
-				facets = facets,
+				// Counts for the tab it was opened on (the filters themselves apply to all three).
+				facets = facets[tabs[pagerState.currentPage]] ?: LibraryFacets(),
+				countsFor = tabs[pagerState.currentPage].title,
 				services = myServices,
 				onManageServices = { showServices = true },
 				onApply = { showFilters = false; viewModel.setFilter(it) },
@@ -242,19 +246,6 @@ fun FavoritesScreen(navController: NavHostController, innerPadding: PaddingValue
 			)
 		}
 		if (showServices) ServicesSheet(onDismiss = { showServices = false })
-	}
-}
-
-/** The top bar's sort-and-filter button; a dot badge with the number of filters set. */
-@Composable
-private fun LibraryFilterButton(count: Int, sorted: Boolean, onClick: () -> Unit) {
-	IconButton(onClick = onClick) {
-		BadgedBox(badge = {
-			if (count > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) { Text("$count") }
-			else if (sorted) Badge(containerColor = MaterialTheme.colorScheme.primary)
-		}) {
-			Icon(Icons.Rounded.Tune, contentDescription = "Sort and filter", tint = MaterialTheme.colorScheme.onSurface)
-		}
 	}
 }
 

@@ -11,6 +11,13 @@ interface Platform {
      * iOS tab bars do. Android keeps the whole inset, since 3-button navigation sits in it.
      */
     val bottomBarInsetCap: Dp? get() = null
+
+    /**
+     * Whether a fade can tint each draw (CompositingStrategy.ModulateAlpha) instead of rendering into an
+     * offscreen layer. Android passes that alpha on to nested layers (cards, buttons); iOS draws those at
+     * full strength, so content meant to be hidden shows through and is faded offscreen there instead.
+     */
+    val cheapFades: Boolean get() = true
 }
 
 expect fun getPlatform(): Platform

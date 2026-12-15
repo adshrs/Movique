@@ -53,6 +53,8 @@ import org.example.movique.viewmodel.LibrarySort
 fun LibraryFilterSheet(
 	initial: LibraryFilter,
 	facets: LibraryFacets,
+	/** The tab the counts are for ("Favorites"). */
+	countsFor: String,
 	services: List<StreamingService>,
 	onManageServices: () -> Unit,
 	onApply: (LibraryFilter) -> Unit,
@@ -61,7 +63,10 @@ fun LibraryFilterSheet(
 	var draft by remember { mutableStateOf(initial) }
 	MoviqueBottomSheet(onDismissRequest = onDismiss) {
 		Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-			Text("Sort & filter", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+			Column(Modifier.weight(1f)) {
+				Text("Sort & filter", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+				Text("Counts for $countsFor · applies to all tabs", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+			}
 			TextButton(onClick = { draft = LibraryFilter() }, enabled = !draft.isDefault) { Text("Reset") }
 		}
 		Column(

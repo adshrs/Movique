@@ -3,6 +3,8 @@ package org.example.movique.ui.components.hero
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
+import org.example.movique.getPlatform
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
@@ -94,16 +96,22 @@ private const val STEP_LENGTH = 0.55f  // fraction of the reveal one step takes
 @Composable
 fun Modifier.revealStep(progress: State<Float>, step: Int, slide: Dp = 16.dp): Modifier {
 	val slidePx = with(LocalDensity.current) { slide.toPx() }
-	return graphicsLayer {
-		// Fade by tinting each draw instead of rendering the section into an extra offscreen layer:
-		// much less GPU work for big sections like the cast list.
-		compositingStrategy = CompositingStrategy.ModulateAlpha
-		val local = ((progress.value - step * STEP_DELAY) / STEP_LENGTH).coerceIn(0f, 1f)
-		val eased = HeroEasing.transform(local)
-		alpha = eased
-		translationY = (1f - eased) * slidePx
-	}
+	return this
+		// A step that hasn't started isn't drawn at all (placeholders like "n/a" never show through).
+		.drawWithContent { if (stepFraction(progress.value, step) > 0f) drawContent() }
+		.graphicsLayer {
+			// Fade by tinting each draw instead of rendering the section into an extra offscreen layer:
+			// much less GPU work for big sections like the cast list (where the platform supports it).
+			val eased = HeroEasing.transform(stepFraction(progress.value, step))
+			compositingStrategy = if (CheapFades || eased >= 1f) CompositingStrategy.ModulateAlpha else CompositingStrategy.Offscreen
+			alpha = eased
+			translationY = (1f - eased) * slidePx
+		}
 }
+
+private fun stepFraction(progress: Float, step: Int) = ((progress - step * STEP_DELAY) / STEP_LENGTH).coerceIn(0f, 1f)
+
+private val CheapFades = getPlatform().cheapFades
 
 /** Order of the reveal cascade. */
 object RevealStep {

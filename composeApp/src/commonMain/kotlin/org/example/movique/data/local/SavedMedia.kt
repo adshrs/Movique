@@ -44,7 +44,11 @@ data class MediaSummary(
 	val backdropPath: String?,
 	val overview: String?,
 	val releaseDate: String?,
-	val voteAverage: Double?
+	val voteAverage: Double?,
+	/** TMDB genre ids as the list gave them (TV ids for shows); empty when the source has none. */
+	val genreIds: List<Int> = emptyList(),
+	/** Original language (ISO 639-1), when the source gives it. */
+	val originalLanguage: String? = null
 )
 
 /** Numbers for the Profile screen. */

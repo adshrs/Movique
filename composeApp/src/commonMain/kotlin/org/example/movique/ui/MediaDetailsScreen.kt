@@ -229,7 +229,11 @@ fun MediaDetailsScreen(
 	// Back on this page (from a title opened from it): its details are still loaded, so it comes
 	// back fully built at once, scrolled where it was. Built in stages it would look like a
 	// reload, lose its scroll position, and the card the poster flies back into wouldn't exist yet.
-	val returning = remember(mediaId, mediaType) { detailsLoaded }
+	// Only a real return counts: a title opened anew whose details are already cached (seen before)
+	// must still be built in stages, or its first frame freezes (~650 ms) and the poster never flies.
+	var visited by rememberSaveable(mediaId, mediaType) { mutableStateOf(false) }
+	val returning = remember(mediaId, mediaType) { visited && detailsLoaded }
+	LaunchedEffect(mediaId, mediaType) { visited = true }
 	var landed by remember(mediaId, mediaType) { mutableStateOf(navScope == null || returning) }
 	LaunchedEffect(navScope) {
 		// Watched outside composition, so the animation starting/stopping doesn't rebuild the page.
@@ -502,7 +506,8 @@ fun MediaDetailsScreen(
 								Column(Modifier.fillMaxWidth()) {
 									if (buildStage < 2) {
 										Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-											MoviqueLoader(size = 28.dp)
+											// Only while the details are really on their way, not during every opening flight.
+											if (!detailsLoaded) MoviqueLoader(size = 28.dp)
 										}
 									} else {
 										// Wrapped: MultipleTabsSection applies its modifier to the tab row only, not the list.
