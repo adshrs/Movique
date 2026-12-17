@@ -1,5 +1,10 @@
 package org.example.movique.data.repository
 
+import kotlinx.coroutines.flow.flowOf
+import org.example.movique.data.local.derivedActivity
+import org.example.movique.data.local.activityFor
+import org.example.movique.data.local.ActivityDao
+import org.example.movique.data.local.Activity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -16,6 +21,8 @@ import kotlin.time.Clock
  */
 class UserLibraryRepository(
 	private val dao: SavedMediaDao,
+	/** Where each change is written down as history; null in tests that don't look at it. */
+	private val activity: ActivityDao? = null,
 	private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() }
 ) {
 	// Read-modify-write must not interleave (e.g. two quick taps on different buttons).
@@ -61,10 +68,14 @@ class UserLibraryRepository(
 
 	suspend fun clearRating(media: MediaSummary): LibraryChange = setRating(media, null)
 
-	/** Undo: puts back the flags and rating from before [change] (a title that wasn't saved becomes cleared). */
+	/**
+	 * Undo: puts back the flags and rating from before [change] (a title that wasn't saved becomes
+	 * cleared). The change leaves the history too, rather than being logged backwards.
+	 */
 	suspend fun restore(change: LibraryChange): LibraryChange {
 		val before = change.before
-		return update(change.after.toSummary()) {
+		activity?.deleteChange(change.after.id, change.after.mediaType, change.after.updatedAt)
+		return update(change.after.toSummary(), log = false) {
 			it.copy(
 				isFavorite = before?.isFavorite ?: false,
 				isWatched = before?.isWatched ?: false,
@@ -80,15 +91,41 @@ class UserLibraryRepository(
 	private fun SavedMedia.markedUnwatched() = copy(isWatched = false, userRating = null)
 
 	/** Settings → "Clear saved data". */
-	suspend fun clearAll() = writeLock.withLock { dao.deleteAll() }
+	suspend fun clearAll() = writeLock.withLock {
+		dao.deleteAll()
+		activity?.deleteAll()
+	}
 
-	private suspend fun update(media: MediaSummary, change: (SavedMedia) -> SavedMedia): LibraryChange =
+	/**
+	 * History starts with the library as it is: the first time, each title's current state is
+	 * written down (marked derived) at its last change. Does nothing once there's any history.
+	 */
+	suspend fun startHistory() = writeLock.withLock {
+		val log = activity ?: return@withLock
+		if (log.count() > 0) return@withLock
+		log.insertAll(dao.getActive().flatMap(::derivedActivity))
+	}
+
+	/** The history, newest first. */
+	fun observeActivity(limit: Int): Flow<List<Activity>> = activity?.observeLatest(limit) ?: flowOf(emptyList())
+
+	private suspend fun update(media: MediaSummary, log: Boolean = true, change: (SavedMedia) -> SavedMedia): LibraryChange =
 		writeLock.withLock {
 			val existing = dao.get(media.id, media.mediaType)
 			val current = existing ?: media.toNewRow()
 			val updated = change(current.withDetailsFrom(media)).copy(updatedAt = now())
 			dao.upsert(updated)
-			LibraryChange(before = existing, after = updated)
+			val result = LibraryChange(before = existing, after = updated)
+			if (log && activity != null) {
+				val entries = activityFor(result).map { (kind, rating) ->
+					Activity(
+						id = updated.id, mediaType = updated.mediaType, title = updated.title, posterPath = updated.posterPath,
+						backdropPath = updated.backdropPath, kind = kind.code, rating = rating, at = updated.updatedAt
+					)
+				}
+				if (entries.isNotEmpty()) activity.insertAll(entries)
+			}
+			result
 		}
 
 	private fun SavedMedia.toSummary() = MediaSummary(

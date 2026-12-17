@@ -1,29 +1,40 @@
 package org.example.movique.ui
 
-import org.example.movique.ui.components.bottombar.noBarBottomSpace
-import org.example.movique.ui.components.dropdown.CompactMenuItem
-import org.example.movique.ui.components.dropdown.CompactDropdownMenu
+import androidx.compose.runtime.setValue
+import org.example.movique.ui.components.text.SeeMoreRow
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material.icons.rounded.WatchLater
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,45 +42,39 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.Tag
-import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,9 +84,16 @@ import org.example.movique.MediaDetailsScreen
 import org.example.movique.data.local.GenreDial
 import org.example.movique.recommendation.TasteReport
 import org.example.movique.theme.Accent
-import org.example.movique.theme.TopBarHeight
 import org.example.movique.theme.LocalIsDarkTheme
-import org.example.movique.ui.components.topbar.BackTopBar
+import org.example.movique.ui.components.bottombar.noBarBottomSpace
+import org.example.movique.ui.components.dropdown.CompactDropdownMenu
+import org.example.movique.ui.components.dropdown.CompactMenuItem
+import org.example.movique.ui.components.profile.Label
+import org.example.movique.ui.components.profile.PosterWall
+import org.example.movique.ui.components.profile.RankBadge
+import org.example.movique.ui.components.profile.SectionLabel
+import org.example.movique.ui.components.topbar.FloatingBackBar
+import org.example.movique.ui.components.topbar.RevealTitleBar
 import org.example.movique.viewmodel.YourTasteViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
@@ -89,174 +101,276 @@ import kotlin.math.roundToInt
 /** Genres shown before "Show all genres": the ones the user watches most. */
 private const val TopGenresShown = 8
 
+/** As on the Profile and Franchises pages. */
+private val SectionGap = 28.dp
+
+/** The poster wall's height below the status bar: a little shorter than the Profile's. */
+private val WallHeight = 196.dp
+
 /**
  * What the recommendation engine has learned about the user (all worked out on the device), and
- * the genre dials that tune it: More / Normal / Less / Never per genre.
+ * the genre dials that tune it: More / Normal / Less / Never per genre. Laid out like the
+ * Profile: a wall of the titles that shape it, a sentence that sums it up, then flat sections.
  */
 @Composable
 fun YourTasteScreen(navController: NavHostController) {
 	val viewModel = koinViewModel<YourTasteViewModel>()
 	val state by viewModel.state.collectAsStateWithLifecycle()
 	val report = state.report
+	val scroll = rememberScrollState()
+	val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+	val density = LocalDensity.current
+	// The title bar slides in once the headline has gone up under it.
+	val revealAt = with(density) { (WallHeight - 24.dp).toPx() }
+	val showBar by remember { derivedStateOf { scroll.value > revealAt } }
+	val back = { navController.popBackStack(); Unit }
 
-	Box(modifier = Modifier.fillMaxSize()) {
+	Box(Modifier.fillMaxSize()) {
 		Scaffold {
 			if (report == null) {
 				Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 				return@Scaffold
 			}
-			Column(
-				modifier = Modifier
-					.fillMaxSize()
-					.verticalScroll(rememberScrollState())
-					.padding(horizontal = 16.dp),
-				verticalArrangement = Arrangement.spacedBy(24.dp)
-			) {
-				// One spacer: the column's spacing would add a gap after each.
-				Spacer(Modifier.padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TopBarHeight - 8.dp))
+			Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+				Hero(report, wallHeight = statusBar + WallHeight, parallax = { scroll.value * 0.4f })
 
-				Summary(report)
+				if (report.influences.isNotEmpty()) {
+					Section("What shapes your picks", "The titles that count most, and why.") {
+						Influences(report.influences) { influence ->
+							navController.navigate(MediaDetailsScreen(influence.id, influence.mediaType, influence.posterPath))
+						}
+					}
+				}
 
-				GenreSection(report, state.dials, viewModel::setDial)
+				Section("Genres", "Tune how often each one shows up in your recommendations.") {
+					Genres(report, state.dials, viewModel::setDial)
+				}
 
 				val themes = report.themes.mapNotNull { (id, _) -> state.themeNames[id] }
 				if (themes.isNotEmpty()) {
-					Section("Top themes", "What the titles you love tend to be about.", Icons.Rounded.Tag, SectionColors.themes) { ThemeChips(themes) }
-				}
-
-				if (report.influences.isNotEmpty()) {
-					Section("Top influences", "The titles that shape your recommendations most.", Icons.Rounded.Favorite, SectionColors.influences) {
-						val strongest = report.influences.first().share
-						report.influences.forEachIndexed { index, influence ->
-							InfluenceRow(index + 1, influence, influence.share / strongest) {
-								navController.navigate(MediaDetailsScreen(influence.id, influence.mediaType, influence.posterPath))
-							}
-						}
-					}
+					Section("Themes", "What the titles you love tend to be about.") { Themes(themes) }
 				}
 
 				if (report.decades.size >= 2) {
-					Section("Eras", "When the titles you like were made.", Icons.Rounded.History, SectionColors.eras) { EraChart(report.decades) }
-				}
-
-				if (report.languages.isNotEmpty()) {
-					Section("Languages", "Original languages of what you watch.", Icons.Rounded.Translate, SectionColors.languages) {
-						Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 4.dp)) {
-							report.languages.forEach { (code, score) ->
-								LabeledBar(languageName(code), score, SectionColors.languages)
-							}
-						}
+					Section("Eras", "When the titles you like were made.") {
+						Box(Modifier.padding(horizontal = 20.dp)) { EraChart(report.decades) }
 					}
 				}
 
+				if (report.languages.isNotEmpty()) {
+					Section("Languages", "The original languages of what you watch.") { Languages(report.languages) }
+				}
+
+				Footnote()
 				Spacer(Modifier.height(noBarBottomSpace()))
 			}
 		}
-
-		BackTopBar(title = "Your Taste", onBack = { navController.popBackStack() })
+		FloatingBackBar(onBack = back)
+		RevealTitleBar(visible = showBar, title = "Your Taste", onBack = back)
 	}
 }
 
+/* ---------------------------------------------------------------- the top */
+
 /**
- * The top card: what this screen is, how much was learned, and the movies/TV split. A soft gold
- * and teal wash with a few floating dots, in the same spirit as Random Pick's card back.
+ * The titles that shape your taste as a wall behind the status bar (a soft gold and teal wash
+ * when there are too few), then a sentence that sums it up and the numbers behind it.
  */
 @Composable
-private fun Summary(report: TasteReport) {
-	val gold = Accent.gold
-	val teal = Accent.teal
-	val base = MaterialTheme.colorScheme.surfaceContainer
-	Box(
-		modifier = Modifier
-			.fillMaxWidth()
-			.clip(RoundedCornerShape(20.dp))
-			.background(base)
-			.border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
-			.drawBehind {
-				drawRect(Brush.radialGradient(listOf(gold.copy(alpha = 0.22f), Color.Transparent), center = Offset(size.width, 0f), radius = size.width * 0.75f))
-				drawRect(Brush.radialGradient(listOf(teal.copy(alpha = 0.22f), Color.Transparent), center = Offset(0f, size.height), radius = size.width * 0.7f))
-				// Confetti
-				drawCircle(gold.copy(alpha = 0.55f), radius = 4.dp.toPx(), center = Offset(size.width - 28.dp.toPx(), 26.dp.toPx()))
-				drawCircle(teal.copy(alpha = 0.5f), radius = 3.dp.toPx(), center = Offset(size.width - 54.dp.toPx(), 44.dp.toPx()))
-				drawCircle(gold.copy(alpha = 0.35f), radius = 6.dp.toPx(), style = Stroke(1.5.dp.toPx()), center = Offset(size.width - 70.dp.toPx(), 18.dp.toPx()))
-			}
-			.padding(18.dp)
-	) {
-		Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-			Row(verticalAlignment = Alignment.CenterVertically) {
-				Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = gold, modifier = Modifier.size(20.dp))
-				Spacer(Modifier.width(8.dp))
-				Text("Your taste profile", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-			}
-			Text(
-				"Movique learns what you like from what you save, rate and open, and uses it to pick your " +
-					"recommendations. Here's what it has picked up, and you can steer it by genre.",
-				style = MaterialTheme.typography.bodyMedium,
-				color = MaterialTheme.colorScheme.onSurfaceVariant
+private fun Hero(report: TasteReport, wallHeight: androidx.compose.ui.unit.Dp, parallax: () -> Float) {
+	Box(Modifier.fillMaxWidth()) {
+		PosterWall(report.influences.mapNotNull { it.posterPath }, wallHeight, parallax)
+		Column(Modifier.fillMaxWidth().padding(top = wallHeight - 40.dp).padding(horizontal = 20.dp)) {
+			Label(
+				when (report.learnedFrom) {
+					0 -> "Your taste"
+					1 -> "Learned from 1 title"
+					else -> "Learned from ${report.learnedFrom} titles"
+				}
 			)
-			if (report.learnedFrom == 0) {
-				Text(
-					"Nothing learned yet: favourite, rate or save a few titles and your taste shows up here.",
-					style = MaterialTheme.typography.bodyMedium,
-					color = MaterialTheme.colorScheme.onSurface
-				)
-				return@Column
+			Spacer(Modifier.height(8.dp))
+			Text(
+				headline(report),
+				fontSize = 24.sp,
+				lineHeight = 31.sp,
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				modifier = Modifier.semantics { heading() }
+			)
+			val movies = report.movieShare
+			if (report.learnedFrom > 0 && movies != null) {
+				Spacer(Modifier.height(20.dp))
+				Split(movies)
 			}
-			Row(verticalAlignment = Alignment.Bottom) {
-				Text(
-					"${report.learnedFrom}",
-					style = MaterialTheme.typography.titleLarge.copy(fontSize = 34.sp, lineHeight = 38.sp),
-					fontWeight = FontWeight.Bold,
-					color = gold
-				)
-				Spacer(Modifier.width(8.dp))
-				Text(
-					if (report.learnedFrom == 1) "title learned from, all on this phone" else "titles learned from, all on this phone",
-					style = MaterialTheme.typography.bodyMedium,
-					color = MaterialTheme.colorScheme.onSurface,
-					modifier = Modifier.padding(bottom = 7.dp)
-				)
-			}
-			report.movieShare?.let { MovieTvSplit(it) }
 		}
-	}
-}
-
-@Composable
-private fun MovieTvSplit(movieShare: Double) {
-	val movies = (movieShare * 100).roundToInt()
-	val movieColor = Accent.gold
-	val tvColor = Accent.teal
-	Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-		Row(
-			Modifier.fillMaxWidth().height(10.dp).clip(CircleShape),
-			horizontalArrangement = Arrangement.spacedBy(2.dp)
-		) {
-			if (movies > 0) Box(Modifier.weight(movies.toFloat()).fillMaxHeight().background(movieColor))
-			if (movies < 100) Box(Modifier.weight((100 - movies).toFloat()).fillMaxHeight().background(tvColor))
-		}
-		Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-			LegendDot(movieColor, "Movies $movies%")
-			LegendDot(tvColor, "TV ${100 - movies}%")
-		}
-	}
-}
-
-@Composable
-private fun LegendDot(color: Color, label: String) {
-	Row(verticalAlignment = Alignment.CenterVertically) {
-		Box(Modifier.size(8.dp).background(color, CircleShape))
-		Spacer(Modifier.width(6.dp))
-		Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
 	}
 }
 
 /**
- * Every genre with how much the user watches it and its dial. The top ones show first; the rest
- * (and any the user already tuned) behind "Show all genres".
+ * "You're drawn to Drama and Action, mostly in films, with a soft spot for the 2000s." The
+ * findings stand out; the words around them stay quiet. Leaves out whatever isn't known yet.
  */
 @Composable
-private fun GenreSection(report: TasteReport, dials: Map<Int, GenreDial>, onDial: (Int, GenreDial) -> Unit) {
+private fun headline(report: TasteReport) = buildAnnotatedString {
+	val strong = SpanStyle(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+	if (report.learnedFrom == 0) {
+		append("Nothing learned yet. ")
+		withStyle(strong) { append("Favourite, rate or save") }
+		append(" a few titles and your taste shows up here.")
+		return@buildAnnotatedString
+	}
+	val names = TasteReport.tunableGenres.toMap()
+	val top = report.genres.entries.filter { it.value > 0 && it.key in names }.sortedByDescending { it.value }.take(2).map { names.getValue(it.key) }
+	val era = report.decades.maxByOrNull { it.second }?.first
+	val parts = mutableListOf<() -> Unit>()
+	if (top.isNotEmpty()) parts += {
+		append("You're drawn to ")
+		withStyle(strong) { append(top[0]) }
+		if (top.size > 1) { append(" and "); withStyle(strong) { append(top[1]) } }
+	}
+	report.movieShare?.let { share ->
+		parts += {
+			append(if (parts.size > 1) "mostly in " else "You watch mostly ")
+			when {
+				share >= 0.6 -> withStyle(strong) { append("films") }
+				share <= 0.4 -> withStyle(strong) { append("TV series") }
+				else -> { withStyle(strong) { append("films and TV") }; append(" alike") }
+			}
+		}
+	}
+	if (era != null) parts += {
+		append(if (parts.size > 1) "with a soft spot for the " else "You have a soft spot for the ")
+		withStyle(strong) { append("${era}s") }
+	}
+	parts.forEachIndexed { i, part ->
+		if (i > 0) append(", ")
+		part()
+	}
+	append(".")
+}
+
+/** Films and TV as two numbers over one bar, split where your watching splits. */
+@Composable
+private fun Split(movieShare: Double) {
+	val movies = (movieShare * 100).roundToInt()
+	Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+		Row(verticalAlignment = Alignment.Bottom) {
+			Share("$movies%", "Films", Accent.gold, Modifier.weight(1f))
+			Share("${100 - movies}%", "TV", Accent.teal, Modifier.weight(1f), end = true)
+		}
+		Row(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+			if (movies > 0) Box(Modifier.weight(movies.toFloat()).fillMaxHeight().clip(CircleShape).background(Accent.gold))
+			if (movies < 100) Box(Modifier.weight((100 - movies).toFloat()).fillMaxHeight().clip(CircleShape).background(Accent.teal))
+		}
+	}
+}
+
+@Composable
+private fun Share(value: String, label: String, color: Color, modifier: Modifier, end: Boolean = false) {
+	Column(modifier, horizontalAlignment = if (end) Alignment.End else Alignment.Start) {
+		Text(value, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			Box(Modifier.size(6.dp).background(color, CircleShape))
+			Spacer(Modifier.width(6.dp))
+			Label(label)
+		}
+	}
+}
+
+/* ---------------------------------------------------------------- sections */
+
+/** A Profile-style section: its title, a line on what it is, then the content. */
+@Composable
+private fun Section(title: String, subtitle: String, content: @Composable () -> Unit) {
+	Column(Modifier.fillMaxWidth().padding(top = SectionGap)) {
+		SectionLabel(title)
+		Text(
+			subtitle,
+			style = MaterialTheme.typography.bodyMedium,
+			color = MaterialTheme.colorScheme.onSurfaceVariant,
+			modifier = Modifier.padding(horizontal = 20.dp)
+		)
+		Spacer(Modifier.height(14.dp))
+		content()
+	}
+}
+
+/** The titles that count most, as posters with their rank, the strongest in gold. */
+@Composable
+private fun Influences(influences: List<TasteReport.Influence>, onOpen: (TasteReport.Influence) -> Unit) {
+	LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+		itemsIndexed(influences, key = { _, it -> "${it.mediaType}:${it.id}" }) { index, influence ->
+			Column(
+				Modifier
+					.width(108.dp)
+					.clip(RoundedCornerShape(12.dp))
+					.clickable(onClickLabel = "Open ${influence.title}") { onOpen(influence) }
+			) {
+				Box {
+					AsyncImage(
+						model = influence.posterPath?.let { "https://image.tmdb.org/t/p/w185$it" },
+						contentDescription = null,
+						contentScale = ContentScale.Crop,
+						modifier = Modifier
+							.fillMaxWidth()
+							.aspectRatio(2f / 3f)
+							.clip(RoundedCornerShape(12.dp))
+							.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+					)
+					RankBadge(index + 1, filled = true, modifier = Modifier.padding(6.dp))
+				}
+				Spacer(Modifier.height(8.dp))
+				Text(
+					influence.title,
+					style = MaterialTheme.typography.labelLarge,
+					color = MaterialTheme.colorScheme.onSurface,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis
+				)
+				if (influence.why.isNotEmpty()) Spacer(Modifier.height(3.dp))
+				WhyItCounts(influence.why)
+			}
+		}
+	}
+}
+
+/**
+ * Why a title counts, as the Profile's library marks in one line: a heart for a favourite, the
+ * stars you gave it, an eye if watched, a clock if it's on your watchlist. [why] is the engine's
+ * "Favourite · Rated 5★"; anything it doesn't recognise is shown as words.
+ */
+@Composable
+private fun WhyItCounts(why: String) {
+	if (why.isBlank()) return
+	val muted = MaterialTheme.colorScheme.onSurfaceVariant
+	Row(
+		Modifier.semantics(mergeDescendants = true) { contentDescription = why },
+		horizontalArrangement = Arrangement.spacedBy(8.dp),
+		verticalAlignment = Alignment.CenterVertically
+	) {
+		why.split(" · ").forEach { part ->
+			when {
+				part == "Favourite" -> Icon(Icons.Rounded.Favorite, null, tint = FavoriteRed, modifier = Modifier.size(13.dp))
+				part.startsWith("Rated ") -> Row(verticalAlignment = Alignment.CenterVertically) {
+					Icon(Icons.Rounded.Star, null, tint = Accent.gold, modifier = Modifier.size(13.dp))
+					Spacer(Modifier.width(2.dp))
+					Text(part.removePrefix("Rated ").removeSuffix("★"), style = MaterialTheme.typography.labelMedium, color = muted)
+				}
+				part == "Watched" -> Icon(Icons.Rounded.Visibility, null, tint = Accent.teal, modifier = Modifier.size(14.dp))
+				part == "On your watchlist" -> Icon(Icons.Rounded.WatchLater, null, tint = Accent.gold, modifier = Modifier.size(13.dp))
+				else -> Text(part, style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+			}
+		}
+	}
+}
+
+private val FavoriteRed = Color(0xFFE5484D)
+
+/**
+ * Every genre with how much you watch it and its dial. The top ones show first; the rest (and
+ * any you already tuned) behind "Show all genres".
+ */
+@Composable
+private fun Genres(report: TasteReport, dials: Map<Int, GenreDial>, onDial: (Int, GenreDial) -> Unit) {
 	var showAll by rememberSaveable { mutableStateOf(false) }
 	val all = remember(report) {
 		TasteReport.tunableGenres.sortedWith(
@@ -265,33 +379,43 @@ private fun GenreSection(report: TasteReport, dials: Map<Int, GenreDial>, onDial
 	}
 	val top = all.take(TopGenresShown).map { it.first }.toSet()
 	val shown = if (showAll) all else all.filter { it.first in top || it.first in dials }
-
-	Section("Genres", "Tune how often each genre shows up in your recommendations.", Icons.Rounded.Tune, SectionColors.genres) {
-		Column(Modifier.animateContentSize()) {
-			shown.forEach { (id, name) ->
-				GenreRow(name, report.genres[id] ?: 0.0, dials[id] ?: GenreDial.NORMAL) { onDial(id, it) }
-			}
-			if (shown.size < all.size || showAll) {
-				TextButton(onClick = { showAll = !showAll }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-					Text(if (showAll) "Show fewer genres" else "Show all ${all.size} genres")
-				}
-			}
+	val most = all.firstOrNull()?.let { report.genres[it.first] }?.takeIf { it > 0 } ?: 1.0
+	val leader = all.firstOrNull()?.first?.takeIf { (report.genres[it] ?: 0.0) > 0 }
+	Column(Modifier.animateContentSize()) {
+		shown.forEach { (id, name) ->
+			GenreRow(name, ((report.genres[id] ?: 0.0) / most).coerceIn(0.0, 1.0), id == leader, dials[id] ?: GenreDial.NORMAL) { onDial(id, it) }
+		}
+		if (shown.size < all.size || showAll) {
+			SeeMoreRow(
+				expanded = showAll,
+				onToggle = { showAll = !showAll },
+				modifier = Modifier.padding(top = 10.dp),
+				moreLabel = "Show all ${all.size} genres",
+				lessLabel = "Show fewer"
+			)
 		}
 	}
 }
 
+/** "Drama  ━━━━━━  [Normal ▾]": the one you watch most in gold. */
 @Composable
-private fun GenreRow(name: String, score: Double, dial: GenreDial, onDial: (GenreDial) -> Unit) {
+private fun GenreRow(name: String, fraction: Double, leader: Boolean, dial: GenreDial, onDial: (GenreDial) -> Unit) {
 	Row(
-		modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+		Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 20.dp, end = 16.dp),
 		verticalAlignment = Alignment.CenterVertically
 	) {
-		Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-			Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-			Bar(score.coerceAtLeast(0.0))
-		}
-		Spacer(Modifier.width(16.dp))
-		DialChip(dial, onDial)
+		Text(
+			name,
+			style = MaterialTheme.typography.bodyLarge,
+			fontWeight = if (leader) FontWeight.SemiBold else FontWeight.Normal,
+			color = if (dial == GenreDial.NEVER) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+			maxLines = 1,
+			overflow = TextOverflow.Ellipsis,
+			modifier = Modifier.width(112.dp)
+		)
+		Box(Modifier.weight(1f)) { Bar(fraction, if (leader) Accent.gold else Accent.teal) }
+		Spacer(Modifier.width(14.dp))
+		DialPill(dial, onDial)
 	}
 }
 
@@ -311,31 +435,36 @@ private val GenreDial.description: String
 		GenreDial.NEVER -> "Never recommend it"
 	}
 
-/** The current dial; tapping opens the four choices. */
+/**
+ * The genre's dial; tapping opens the four choices. Normal stays quiet; a changed one takes its
+ * colour (teal more, gold less, red never), so what you've tuned stands out down the list.
+ */
 @Composable
-private fun DialChip(dial: GenreDial, onDial: (GenreDial) -> Unit) {
+private fun DialPill(dial: GenreDial, onDial: (GenreDial) -> Unit) {
 	var open by remember { mutableStateOf(false) }
-	val colors = MaterialTheme.colorScheme
-	val (container, content) = when (dial) {
-		GenreDial.MORE -> colors.primary to colors.onPrimary
-		GenreDial.NORMAL -> colors.surfaceContainerHighest to colors.onSurfaceVariant
-		GenreDial.LESS -> colors.tertiaryContainer to colors.onTertiaryContainer
-		GenreDial.NEVER -> colors.errorContainer to colors.onErrorContainer
+	val tint = when (dial) {
+		GenreDial.MORE -> Accent.teal
+		GenreDial.NORMAL -> null
+		GenreDial.LESS -> Accent.gold
+		GenreDial.NEVER -> NeverRed
 	}
+	val ink = if (tint == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
 	Box {
 		Row(
-			modifier = Modifier
-				.width(112.dp)
+			Modifier
+				.width(108.dp)
 				.clip(CircleShape)
-				.background(container)
-				.clickable { open = true }
-				.padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+				.background(tint?.copy(alpha = 0.18f) ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+				.clickable(onClickLabel = "Change how often you see it") { open = true }
+				.padding(start = 10.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
 			verticalAlignment = Alignment.CenterVertically
 		) {
-			Icon(dial.icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
-			Spacer(Modifier.width(6.dp))
-			Text(dial.label, style = MaterialTheme.typography.labelLarge, color = content, modifier = Modifier.weight(1f))
-			Icon(Icons.Rounded.ExpandMore, contentDescription = "Change", tint = content, modifier = Modifier.size(18.dp))
+			if (tint != null) {
+				Icon(dial.icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+				Spacer(Modifier.width(6.dp))
+			} else Spacer(Modifier.width(4.dp))
+			Text(dial.label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
+			Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
 		}
 		CompactDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
 			GenreDial.entries.forEach { option ->
@@ -354,95 +483,91 @@ private fun DialChip(dial: GenreDial, onDial: (GenreDial) -> Unit) {
 	}
 }
 
+private val NeverRed = FavoriteRed
+
+/** The themes as words, largest first: the strongest in gold, fading as they get weaker. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ThemeChips(themes: List<String>) {
+private fun Themes(themes: List<String>) {
 	FlowRow(
-		modifier = Modifier.padding(vertical = 4.dp),
-		horizontalArrangement = Arrangement.spacedBy(8.dp),
-		verticalArrangement = Arrangement.spacedBy(8.dp)
+		Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+		horizontalArrangement = Arrangement.spacedBy(14.dp),
+		verticalArrangement = Arrangement.spacedBy(4.dp),
+		itemVerticalAlignment = Alignment.CenterVertically
 	) {
-		val tints = listOf(Accent.teal, Accent.gold)
 		themes.forEachIndexed { i, theme ->
-			val tint = tints[i % tints.size]
-			Row(
-				modifier = Modifier
-					.background(tint.copy(alpha = 0.16f), CircleShape)
-					.padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-				verticalAlignment = Alignment.CenterVertically
-			) {
-				Box(Modifier.size(6.dp).background(tint, CircleShape))
-				Spacer(Modifier.width(6.dp))
+			val size = (22 - i * 1.2f).coerceAtLeast(14f)
+			Text(
+				theme.replaceFirstChar { it.uppercase() },
+				fontSize = size.sp,
+				lineHeight = (size + 6).sp,
+				fontWeight = if (i < 3) FontWeight.SemiBold else FontWeight.Normal,
+				color = when {
+					i == 0 -> Accent.gold
+					i < 4 -> MaterialTheme.colorScheme.onSurface
+					else -> MaterialTheme.colorScheme.onSurfaceVariant
+				}
+			)
+		}
+	}
+}
+
+/** "Korean  ━━━━  12%": shares of everything learned, the top one in gold. */
+@Composable
+private fun Languages(languages: List<Pair<String, Double>>) {
+	val total = languages.sumOf { it.second }.takeIf { it > 0 } ?: 1.0
+	val most = languages.maxOf { it.second }.takeIf { it > 0 } ?: 1.0
+	Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+		languages.forEachIndexed { i, (code, score) ->
+			Row(verticalAlignment = Alignment.CenterVertically) {
 				Text(
-					text = theme.replaceFirstChar { it.uppercase() },
-					style = MaterialTheme.typography.labelLarge,
-					color = MaterialTheme.colorScheme.onSurface
+					languageName(code),
+					style = MaterialTheme.typography.bodyLarge,
+					fontWeight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal,
+					color = MaterialTheme.colorScheme.onSurface,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+					modifier = Modifier.width(112.dp)
+				)
+				Box(Modifier.weight(1f)) { Bar(score / most, if (i == 0) Accent.gold else Accent.teal) }
+				Text(
+					"${(score / total * 100).roundToInt()}%",
+					style = MaterialTheme.typography.labelMedium,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					textAlign = TextAlign.End,
+					modifier = Modifier.width(44.dp)
 				)
 			}
 		}
 	}
 }
 
+/** Where all this comes from, said once and quietly at the end. */
 @Composable
-private fun InfluenceRow(rank: Int, influence: TasteReport.Influence, strength: Double, onClick: () -> Unit) {
-	Row(
-		modifier = Modifier
-			.fillMaxWidth()
-			.clip(RoundedCornerShape(12.dp))
-			.clickable(onClick = onClick)
-			.padding(vertical = 6.dp),
-		verticalAlignment = Alignment.CenterVertically
-	) {
-		Box {
-			AsyncImage(
-				model = influence.posterPath?.let { "https://image.tmdb.org/t/p/w185$it" },
-				contentDescription = null,
-				contentScale = ContentScale.Crop,
-				modifier = Modifier
-					.padding(start = 6.dp, top = 6.dp)
-					.width(44.dp)
-					.height(66.dp)
-					.clip(RoundedCornerShape(8.dp))
-					.background(MaterialTheme.colorScheme.surfaceContainerHighest)
-			)
-			// Rank badge: the top three in gold.
-			val top = rank <= 3
-			Box(
-				Modifier
-					.size(20.dp)
-					.background(if (top) Accent.gold else MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
-				contentAlignment = Alignment.Center
-			) {
-				Text(
-					"$rank",
-					style = MaterialTheme.typography.labelSmall,
-					fontWeight = FontWeight.Bold,
-					color = if (top) RankInk else MaterialTheme.colorScheme.onSurface
-				)
+private fun Footnote() {
+	val muted = MaterialTheme.colorScheme.onSurfaceVariant
+	// The lock sits in the text itself, centred on the first line, so it stays with the words
+	// however they wrap.
+	Text(
+		buildAnnotatedString {
+			appendInlineContent("lock", "🔒")
+			append("  Worked out on this phone from what you save, rate and open.")
+		},
+		inlineContent = mapOf(
+			"lock" to InlineTextContent(Placeholder(13.sp, 13.sp, PlaceholderVerticalAlign.TextCenter)) {
+				Icon(Icons.Rounded.Lock, contentDescription = null, tint = muted, modifier = Modifier.fillMaxSize())
 			}
-		}
-		Spacer(Modifier.width(12.dp))
-		Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-			Text(
-				influence.title,
-				style = MaterialTheme.typography.bodyLarge,
-				color = MaterialTheme.colorScheme.onSurface,
-				maxLines = 1,
-				overflow = TextOverflow.Ellipsis
-			)
-			if (influence.why.isNotEmpty()) {
-				Text(influence.why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-			}
-		}
-		Spacer(Modifier.width(12.dp))
-		// How much it counts, next to the strongest influence.
-		Box(Modifier.width(56.dp)) { Bar(strength, Accent.gold) }
-	}
+		),
+		style = MaterialTheme.typography.bodySmall,
+		color = muted,
+		textAlign = TextAlign.Center,
+		modifier = Modifier.fillMaxWidth().padding(top = 36.dp, start = 32.dp, end = 32.dp)
+	)
 }
 
 /** One column per decade, as tall as how much the user likes it. */
 @Composable
-private fun EraChart(decades: List<Pair<Int, Double>>) {
+internal fun EraChart(decades: List<Pair<Int, Double>>) {
 	val first = decades.first().first
 	val last = decades.last().first
 	val all = (first..last step 10).map { decade -> decade to (decades.firstOrNull { it.first == decade }?.second ?: 0.0) }
@@ -482,24 +607,9 @@ private fun EraChart(decades: List<Pair<Int, Double>>) {
 	}
 }
 
-@Composable
-private fun LabeledBar(label: String, score: Double, color: Color) {
-	Row(verticalAlignment = Alignment.CenterVertically) {
-		Text(
-			label,
-			style = MaterialTheme.typography.bodyMedium,
-			color = MaterialTheme.colorScheme.onSurface,
-			modifier = Modifier.width(96.dp),
-			maxLines = 1,
-			overflow = TextOverflow.Ellipsis
-		)
-		Box(Modifier.weight(1f)) { Bar(score, color) }
-	}
-}
-
 /** A thin rounded bar filled to [fraction] (0..1); teal fading into [color] when given one. */
 @Composable
-private fun Bar(fraction: Double, color: Color? = null) {
+internal fun Bar(fraction: Double, color: Color? = null) {
 	val fill = color?.let { SolidColor(it) } ?: Brush.horizontalGradient(listOf(Accent.teal, Accent.gold))
 	Box(
 		Modifier
@@ -519,60 +629,6 @@ private fun Bar(fraction: Double, color: Color? = null) {
 		}
 	}
 }
-
-/**
- * A section card in its own colour: the header sits inside the card, with a slightly tilted
- * gradient tile for the icon.
- */
-@Composable
-private fun Section(title: String, subtitle: String, icon: ImageVector, accent: Color, content: @Composable () -> Unit) {
-	val dark = LocalIsDarkTheme.current
-	Column(
-		modifier = Modifier
-			.fillMaxWidth()
-			.clip(RoundedCornerShape(20.dp))
-			.background(MaterialTheme.colorScheme.surfaceContainer)
-			.border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
-			.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp)
-	) {
-		Row(verticalAlignment = Alignment.CenterVertically) {
-			Box(
-				Modifier
-					.size(38.dp)
-					.graphicsLayer { rotationZ = -8f }
-					.clip(RoundedCornerShape(12.dp))
-					.background(Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.7f)))),
-				contentAlignment = Alignment.Center
-			) {
-				Icon(
-					icon,
-					contentDescription = null,
-					tint = if (dark) RankInk else Color.White,
-					modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = 8f }
-				)
-			}
-			Spacer(Modifier.width(14.dp))
-			Column {
-				Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-				Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-			}
-		}
-		Spacer(Modifier.height(10.dp))
-		content()
-	}
-}
-
-/** One colour per section, softer in dark mode, deeper in light mode. */
-private object SectionColors {
-	val genres: Color @Composable get() = if (LocalIsDarkTheme.current) Color(0xFFE8907F) else Color(0xFFC4553F)     // coral
-	val themes: Color @Composable get() = if (LocalIsDarkTheme.current) Color(0xFFAE97E8) else Color(0xFF6B4FB8)     // violet
-	val influences: Color @Composable get() = Accent.gold                                                              // gold
-	val eras: Color @Composable get() = Accent.teal                                                                    // teal
-	val languages: Color @Composable get() = if (LocalIsDarkTheme.current) Color(0xFF7DB3E3) else Color(0xFF2D6CA8)  // sky
-}
-
-/** Numbers on the gold rank badges: the app's navy, readable on both themes' gold. */
-private val RankInk = Color(0xFF1C252C)
 
 private fun languageName(code: String): String = LanguageNames[code] ?: code.uppercase()
 

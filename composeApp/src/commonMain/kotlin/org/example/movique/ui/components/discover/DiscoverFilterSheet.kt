@@ -2,6 +2,9 @@
 
 package org.example.movique.ui.components.discover
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import org.example.movique.ui.components.text.SeeMoreRow
 import org.example.movique.ui.components.scroll.verticalScrollWithScrollbar
 import org.example.movique.data.repository.AnimeMode
 import androidx.compose.animation.AnimatedContent
@@ -25,7 +28,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,11 +54,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -350,10 +350,14 @@ private fun LanguageSection(selected: String?, onSelect: (String?) -> Unit) {
 					CountFilterChip(name, null, null, true) { onSelect(null) }
 				}
 			}
-			TextButton(onClick = { showAll = !showAll }, modifier = Modifier.height(32.dp)) {
-				Text(if (showAll) "Fewer" else "More…", style = MaterialTheme.typography.labelLarge)
-			}
 		}
+		SeeMoreRow(
+			expanded = showAll,
+			onToggle = { showAll = !showAll },
+			modifier = Modifier.padding(top = 12.dp),
+			moreLabel = "Show all ${DiscoverLanguages.size}",
+			lessLabel = "Show fewer"
+		)
 	}
 }
 

@@ -2,6 +2,12 @@
 
 package org.example.movique
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import org.example.movique.ui.components.profile.rememberProfileName
+import org.example.movique.ui.components.profile.UserAvatar
 import org.example.movique.ui.components.bottombar.BottomBarTab
 import org.example.movique.ui.components.bottombar.MoviqueBottomBar
 import org.example.movique.ui.components.bottombar.LocalBottomBarVisible
@@ -165,6 +171,7 @@ import org.example.movique.ui.NotInterestedScreen
 import org.example.movique.ui.FranchisesScreen
 import org.example.movique.ui.FranchiseScreen
 import org.example.movique.ui.FollowingScreen
+import org.example.movique.ui.ActivityScreen
 import org.example.movique.ui.PersonScreen
 import org.example.movique.ui.SplashScreen
 import org.koin.compose.getKoin
@@ -287,6 +294,7 @@ private fun MoviqueAppContent(
 								FranchiseScreen(navController, args.id, args.name, args.posterPath, args.heroKey)
 							}
 							heroComposable<FollowingScreen> { FollowingScreen(navController) }
+							heroComposable<ActivityScreen> { ActivityScreen(navController) }
 							heroComposable<PersonScreen> {
 								val args = it.toRoute<PersonScreen>()
 								PersonScreen(navController, args.id, args.name, args.profilePath)
@@ -312,7 +320,10 @@ private fun MoviqueAppContent(
 					)
 					MoviqueBottomBar(
 						tabs = tabs.map { (screen, label, icons) ->
-							BottomBarTab(label, icons.first, icons.second) {
+							BottomBarTab(
+								label, icons.first, icons.second,
+								content = if (screen == ProfileScreen) { selected -> ProfileTabAvatar(selected) } else null
+							) {
 								navController.navigate(screen) {
 									popUpTo(navController.graph.startDestinationId) { saveState = true }
 									launchSingleTop = true
@@ -344,4 +355,21 @@ private inline fun <reified T : Any> NavGraphBuilder.heroComposable(
 	composable<T> { entry ->
 		CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) { content(entry) }
 	}
+}
+
+/**
+ * The Profile tab: your avatar rather than a person icon. Unselected it sits a little dimmed with
+ * a thin ring in the icons' colour; selected it's at full strength with a ring of the text colour.
+ */
+@Composable
+private fun ProfileTabAvatar(selected: Boolean) {
+	val name = rememberProfileName()
+	val ring = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
+	UserAvatar(
+		name, size = 26.dp, fontSize = 10.sp,
+		modifier = Modifier
+			.border(1.5.dp, ring, CircleShape)
+			.padding(2.5.dp)
+			.alpha(if (selected) 1f else 0.85f)
+	)
 }

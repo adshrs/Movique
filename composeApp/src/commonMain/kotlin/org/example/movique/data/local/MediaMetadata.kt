@@ -1,6 +1,7 @@
 package org.example.movique.data.local
 
 import androidx.room3.Dao
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.Query
 import androidx.room3.Upsert
@@ -23,12 +24,19 @@ data class MediaMetadata(
 	val collectionId: Int?,
 	val originalLanguage: String?,
 	val year: Int?,
+	/** A movie's runtime; for TV, one episode's. */
 	val runtimeMinutes: Int?,
 	val voteAverage: Double?,
 	val voteCount: Int?,
 	val popularity: Double?,
 	/** Epoch millis of the fetch; old rows are refetched now and then (ratings and keywords drift). */
-	val fetchedAt: Long
+	val fetchedAt: Long,
+	/**
+	 * TV: episodes TMDB lists for the show (0 when it gives none). Null for movies, and for shows
+	 * fetched before this was kept (refetched to fill it in).
+	 */
+	@ColumnInfo(defaultValue = "NULL")
+	val episodeCount: Int? = null
 ) {
 	val genres: List<Int> get() = genreIds.toIdList()
 	val keywords: List<Int> get() = keywordIds.toIdList()
@@ -60,7 +68,8 @@ interface MediaMetadataDao {
 	fun observeAll(): kotlinx.coroutines.flow.Flow<List<MediaMetadata>>
 
 	/** Titles whose metadata is fresh enough to keep; everything else needs a fetch. */
-	@Query("SELECT id, mediaType FROM media_metadata WHERE fetchedAt >= :freshSince")
+	// A show from before episode counts were kept isn't fresh: fetched again to get its count.
+	@Query("SELECT id, mediaType FROM media_metadata WHERE fetchedAt >= :freshSince AND NOT (mediaType = 'tv' AND episodeCount IS NULL)")
 	suspend fun freshKeys(freshSince: Long): List<MediaKey>
 
 	@Query("SELECT COUNT(*) FROM media_metadata")

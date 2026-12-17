@@ -8,6 +8,7 @@ import org.example.movique.data.local.MediaKey
 import org.example.movique.data.local.ResponseCacheDao
 import org.example.movique.data.local.MediaMetadata
 import org.example.movique.data.local.MediaMetadataDao
+import org.example.movique.data.local.MediaType
 import org.example.movique.data.local.KeywordName
 import org.example.movique.data.local.TasteSettingsDao
 import org.example.movique.data.local.toIdText
@@ -112,7 +113,9 @@ private fun MetadataResponseModel.toMetadata(mediaType: String, fetchedAt: Long)
 	collectionId = collection?.id?.takeIf { it > 0 },
 	originalLanguage = originalLanguage?.takeIf { it.isNotBlank() },
 	year = (releaseDate ?: firstAirDate)?.take(4)?.toIntOrNull(),
-	runtimeMinutes = runtime ?: episodeRunTime.firstOrNull(),
+	// TMDB has stopped filling episode_run_time for many shows: the latest episode's runtime stands in.
+	runtimeMinutes = (runtime ?: episodeRunTime.firstOrNull() ?: lastEpisode?.runtime)?.takeIf { it > 0 },
+	episodeCount = if (mediaType == MediaType.TV) (numberOfEpisodes ?: 0).coerceAtLeast(0) else null,
 	voteAverage = voteAverage,
 	voteCount = voteCount,
 	popularity = popularity,

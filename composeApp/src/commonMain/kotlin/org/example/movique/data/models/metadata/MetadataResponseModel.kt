@@ -16,13 +16,18 @@ data class MetadataResponseModel(
 	@SerialName("release_date") val releaseDate: String? = null,      // movie
 	@SerialName("first_air_date") val firstAirDate: String? = null,   // TV
 	@SerialName("runtime") val runtime: Int? = null,                  // movie
-	@SerialName("episode_run_time") val episodeRunTime: List<Int> = emptyList(), // TV
+	@SerialName("episode_run_time") val episodeRunTime: List<Int> = emptyList(), // TV (often empty now)
+	@SerialName("number_of_episodes") val numberOfEpisodes: Int? = null,      // TV
+	@SerialName("last_episode_to_air") val lastEpisode: Episode? = null,     // TV
 	@SerialName("vote_average") val voteAverage: Double? = null,
 	@SerialName("vote_count") val voteCount: Int? = null,
 	@SerialName("popularity") val popularity: Double? = null,
 	@SerialName("belongs_to_collection") val collection: IdOnly? = null,
 	@SerialName("keywords") val keywords: Keywords? = null
 ) {
+	@Serializable
+	data class Episode(@SerialName("runtime") val runtime: Int? = null)
+
 	@Serializable
 	data class IdOnly(@SerialName("id") val id: Int = 0)
 

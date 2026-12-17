@@ -38,6 +38,8 @@ import org.example.movique.viewmodel.FranchisesViewModel
 import org.example.movique.viewmodel.FranchiseViewModel
 import org.example.movique.viewmodel.PersonViewModel
 import org.example.movique.viewmodel.FollowingViewModel
+import org.example.movique.viewmodel.ProfileViewModel
+import org.example.movique.viewmodel.ActivityViewModel
 import org.example.movique.recommendation.Franchises
 import org.example.movique.recommendation.People
 import org.example.movique.viewmodel.LibraryTabRequest
@@ -72,7 +74,9 @@ val sharedModule = module {
 
 	// Provide Repositories
 	single { TmdbRepository(get()) }
-	single { UserLibraryRepository(get()) }
+	single { get<MoviqueDatabase>().activityDao() }
+	single { get<MoviqueDatabase>().topPickDao() }
+	single { UserLibraryRepository(get(), get()) }
 	single { NotInterestedRepository(get()) }
 	single { FollowingRepository(get()) }
 	single { StreamingServices(get(), get(), get()) }
@@ -107,5 +111,7 @@ val sharedModule = module {
 	viewModelOf(::FranchiseViewModel)
 	viewModelOf(::PersonViewModel)
 	viewModelOf(::FollowingViewModel)
+	viewModelOf(::ProfileViewModel)
+	viewModelOf(::ActivityViewModel)
 	single { LibraryTabRequest() }
 }

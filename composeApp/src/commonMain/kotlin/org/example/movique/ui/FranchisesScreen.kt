@@ -1044,17 +1044,23 @@ private fun StatTiles(p: FranchiseProgress, modifier: Modifier) {
 private fun StatTile(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
 	Column(
 		modifier.fillMaxHeight().appCard().padding(horizontal = 12.dp, vertical = 12.dp),
-		horizontalAlignment = Alignment.CenterHorizontally, // icon, value and label in one centred stack
 		content = content
 	)
 }
 
 private val StatIconSize = 34.dp
 
+/**
+ * The disc behind a tile's icon. Clearly visible, so its edge (not the smaller icon inside it)
+ * is what lines up with the value and label below: a faint one read as an indented icon.
+ */
+@Composable
+private fun statDisc() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.11f)
+
 @Composable
 private fun StatIcon(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
 	Box(
-		Modifier.size(StatIconSize).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), CircleShape),
+		Modifier.size(StatIconSize).background(statDisc(), CircleShape),
 		contentAlignment = Alignment.Center
 	) {
 		Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
@@ -1086,7 +1092,7 @@ private fun StatLabel(text: String) {
 @Composable
 private fun ProgressRing(fraction: Float, complete: Boolean, modifier: Modifier) {
 	val color = if (complete) Accent.teal else Accent.gold
-	val disc = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+	val disc = statDisc()
 	var shown by remember { mutableStateOf(false) }
 	LaunchedEffect(Unit) { shown = true }
 	val sweep by animateFloatAsState(if (shown) fraction.coerceIn(0f, 1f) else 0f, tween(900, easing = FastOutSlowInEasing), label = "ring")

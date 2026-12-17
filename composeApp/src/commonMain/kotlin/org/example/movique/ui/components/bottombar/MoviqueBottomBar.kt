@@ -1,5 +1,7 @@
 package org.example.movique.ui.components.bottombar
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.only
@@ -65,6 +67,8 @@ class BottomBarTab(
 	val label: String,
 	val icon: ImageVector,
 	val selectedIcon: ImageVector,
+	/** Drawn in place of the icon when set (the Profile tab's avatar); told whether it's selected. */
+	val content: (@Composable (selected: Boolean) -> Unit)? = null,
 	val onClick: () -> Unit
 )
 
@@ -211,12 +215,18 @@ private fun TabIcon(tab: BottomBarTab, isSelected: Boolean, shift: Dp, modifier:
 		),
 		contentAlignment = Alignment.Center
 	) {
-		Icon(
-			imageVector = if (isSelected) tab.selectedIcon else tab.icon,
-			contentDescription = tab.label,
-			modifier = Modifier.offset(x = shift * (lift / SelectedLift), y = -lift).scale(scale).size(28.dp),
-			tint = tint
-		)
+		val place = Modifier.offset(x = shift * (lift / SelectedLift), y = -lift).scale(scale).size(28.dp)
+		val content = tab.content
+		if (content != null) {
+			Box(place.semantics { contentDescription = tab.label }, contentAlignment = Alignment.Center) { content(isSelected) }
+		} else {
+			Icon(
+				imageVector = if (isSelected) tab.selectedIcon else tab.icon,
+				contentDescription = tab.label,
+				modifier = place,
+				tint = tint
+			)
+		}
 	}
 }
 

@@ -46,15 +46,15 @@ import org.example.movique.theme.titleRegular
  * scrolls up under the bar, the full bar with the title slides in over it ([RevealTitleBar]).
  */
 
-/** Back (and [actions]) on translucent discs, over the backdrop. No bar behind them. */
+/** Back (and [actions]) on translucent discs, over the backdrop. No bar behind them. No Back when [onBack] is null (a tab). */
 @Composable
-fun FloatingBackBar(onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
+fun FloatingBackBar(onBack: (() -> Unit)?, actions: @Composable () -> Unit = {}) {
 	TopAppBar(
 		expandedHeight = TopBarHeight,
 		modifier = Modifier.background(Color.Transparent),
 		title = { },
 		navigationIcon = {
-			Box(modifier = Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
+			if (onBack != null) Box(modifier = Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
 				IconButton(
 					onClick = onBack,
 					colors = IconButtonDefaults.iconButtonColors(
@@ -77,12 +77,15 @@ fun FloatingBackBar(onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
 	)
 }
 
-/** The full bar with Back, the page's [title] (scrolling if long) and [actions]; slides in when [visible]. */
+/**
+ * The full bar with Back, the page's [title] (scrolling if long) and [actions]; slides in when
+ * [visible]. No Back when [onBack] is null (a tab).
+ */
 @Composable
 fun RevealTitleBar(
 	visible: Boolean,
 	title: String,
-	onBack: () -> Unit,
+	onBack: (() -> Unit)?,
 	actions: @Composable RowScope.() -> Unit = {}
 ) {
 	AnimatedVisibility(
@@ -115,7 +118,7 @@ fun RevealTitleBar(
 				}
 			},
 			navigationIcon = {
-				Box(modifier = Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
+				if (onBack != null) Box(modifier = Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
 					IconButton(onClick = onBack) {
 						Icon(
 							imageVector = Icons.Rounded.ChevronLeft,

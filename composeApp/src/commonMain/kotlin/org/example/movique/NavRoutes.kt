@@ -74,6 +74,10 @@ data class FranchiseScreen(
 	val heroKey: String? = null
 )
 
+/** Recent activity: the history of what the user did to titles. */
+@Serializable
+object ActivityScreen
+
 /** Actors and directors the user follows: their new releases, and the people themselves. */
 @Serializable
 object FollowingScreen

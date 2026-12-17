@@ -28,7 +28,7 @@ class UserLibraryRepositoryTest {
 	@BeforeTest
 	fun setUp() {
 		db = buildMoviqueDatabase(Room.inMemoryDatabaseBuilder<MoviqueDatabase>())
-		repo = UserLibraryRepository(db.savedMediaDao(), now = { clock++ })
+		repo = UserLibraryRepository(db.savedMediaDao(), db.activityDao(), now = { clock++ })
 	}
 
 	@AfterTest
@@ -155,5 +155,25 @@ class UserLibraryRepositoryTest {
 		repo.toggleFavorite(dune)
 		repo.clearAll()
 		assertNull(repo.observeSavedMedia(dune.id, dune.mediaType).first())
+	}
+
+	@Test
+	fun changesAreWrittenToHistoryAndUndoTakesThemBack() = runTest {
+		repo.toggleWatchlist(dune)
+		val rated = repo.setRating(dune, 4f)
+		assertEquals(listOf("rated", "watchlisted"), repo.observeActivity(10).first().map { it.kind })
+		repo.restore(rated)
+		assertEquals(listOf("watchlisted"), repo.observeActivity(10).first().map { it.kind })
+	}
+
+	@Test
+	fun historyStartsOnceFromTheLibrary() = runTest {
+		val plain = UserLibraryRepository(db.savedMediaDao(), now = { clock++ }) // no history yet
+		plain.toggleFavorite(dune)
+		plain.toggleWatched(sameIdShow)
+		repo.startHistory()
+		assertEquals(setOf("favorited", "watched"), repo.observeActivity(10).first().map { it.kind }.toSet())
+		repo.startHistory()
+		assertEquals(2, repo.observeActivity(10).first().size)
 	}
 }

@@ -31,6 +31,10 @@ interface SavedMediaDao {
 	@Query("SELECT * FROM saved_media WHERE $ACTIVE ORDER BY updatedAt DESC")
 	fun observeAll(): Flow<List<SavedMedia>>
 
+	/** Every title in the library (not cleared rows). */
+	@Query("SELECT * FROM saved_media WHERE $ACTIVE")
+	suspend fun getActive(): List<SavedMedia>
+
 	@Query("SELECT * FROM saved_media WHERE $ACTIVE ORDER BY updatedAt DESC LIMIT :limit")
 	fun observeRecent(limit: Int): Flow<List<SavedMedia>>
 
