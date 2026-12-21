@@ -1,6 +1,8 @@
 package org.example.movique.di
 
 import org.example.movique.viewmodel.BrowseViewModel
+import org.example.movique.data.repository.PROFILE_PHOTO_PATH
+import org.example.movique.data.repository.ProfilePhoto
 import org.example.movique.data.repository.StreamingServices
 import org.example.movique.data.repository.DiscoverRepository
 import org.example.movique.data.repository.BrowseRequest
@@ -80,6 +82,7 @@ val sharedModule = module {
 	single { NotInterestedRepository(get()) }
 	single { FollowingRepository(get()) }
 	single { StreamingServices(get(), get(), get()) }
+	single { ProfilePhoto(get(named(PROFILE_PHOTO_PATH))) }
 	single { DiscoverRepository(get(), get(), get(), get()) }
 	single { BrowseRequest() }
 	single { FeedRepository(get(), get(), get(), get(), get()) }

@@ -7,6 +7,31 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.window.Dialog
+import org.example.movique.util.tools.fullScreenDialogProperties
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import org.example.movique.data.repository.ProfilePhoto
+import org.example.movique.ui.components.profile.rememberPhotoPicker
+import org.example.movique.ui.components.profile.rememberProfilePhoto
+import org.example.movique.ui.components.settingsoption.SettingsRow
 import androidx.compose.material.icons.rounded.WatchLater
 import androidx.compose.material.icons.rounded.Favorite
 import org.example.movique.viewmodel.ratingText
@@ -156,6 +181,25 @@ fun ProfileScreen(navController: NavHostController, innerPadding: PaddingValues)
 	var editingName by rememberSaveable { mutableStateOf(false) }
 	if (editingName) NameSheet(state.name.orEmpty(), onSave = { viewModel.setName(it); editingName = false }, onDismiss = { editingName = false })
 
+	// The photo: chosen from the system picker, kept on this device only.
+	val profilePhoto = koinInject<ProfilePhoto>()
+	val photo = rememberProfilePhoto()
+	val photoScope = rememberCoroutineScope()
+	val pickPhoto = rememberPhotoPicker { jpeg -> photoScope.launch { profilePhoto.set(jpeg) } }
+	var photoSheet by rememberSaveable { mutableStateOf(false) }
+	var viewingPhoto by rememberSaveable { mutableStateOf(false) }
+	if (viewingPhoto) photo?.let { PhotoViewer(it, onDismiss = { viewingPhoto = false }) }
+	if (photoSheet) {
+		EditProfileSheet(
+			hasPhoto = photo != null,
+			hasName = state.name != null,
+			onChoose = { photoSheet = false; pickPhoto() },
+			onRemove = { photoSheet = false; photoScope.launch { profilePhoto.clear() } },
+			onEditName = { photoSheet = false; editingName = true },
+			onDismiss = { photoSheet = false }
+		)
+	}
+
 	// The top 5 sheet: null closed, else whether it opens straight on picking a title.
 	var topSheet by rememberSaveable { mutableStateOf<Boolean?>(null) }
 	topSheet?.let { picking ->
@@ -210,7 +254,9 @@ fun ProfileScreen(navController: NavHostController, innerPadding: PaddingValues)
 						wallHeight = statusBar + WallHeight,
 						parallax = { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset * 0.4f else 0f },
 						onNameCenter = { nameCenterPx = it },
-						onEditName = { editingName = true }
+						photo = photo,
+						onEdit = { photoSheet = true },
+						onAvatar = { if (photo != null) viewingPhoto = true else photoSheet = true }
 					)
 				}
 				if (state.loaded) {
@@ -300,14 +346,14 @@ private val SectionGap = 28.dp // as on the Franchises page
 
 /** The poster wall, and you in front of it: avatar, name, and the library in a line. */
 @Composable
-private fun Hero(state: ProfileState, wallHeight: androidx.compose.ui.unit.Dp, parallax: () -> Float, onNameCenter: (Float) -> Unit, onEditName: () -> Unit) {
+private fun Hero(state: ProfileState, wallHeight: androidx.compose.ui.unit.Dp, parallax: () -> Float, onNameCenter: (Float) -> Unit, photo: ImageBitmap?, onEdit: () -> Unit, onAvatar: () -> Unit) {
 	Box(Modifier.fillMaxWidth()) {
 		PosterWall(state.wallPosters, wallHeight, parallax)
 		Column(
 			Modifier.fillMaxWidth().padding(top = wallHeight - 84.dp).padding(horizontal = 24.dp),
 			horizontalAlignment = Alignment.CenterHorizontally
 		) {
-			Avatar(state.name, onClick = onEditName)
+			Avatar(state.name, photo, onClick = onAvatar, onEdit = onEdit)
 			Spacer(Modifier.height(10.dp))
 			Text(
 				state.name ?: "Your profile",
@@ -317,15 +363,13 @@ private fun Hero(state: ProfileState, wallHeight: androidx.compose.ui.unit.Dp, p
 				maxLines = 2,
 				overflow = TextOverflow.Ellipsis,
 				modifier = Modifier
-					.clip(RoundedCornerShape(8.dp))
-					.clickable(onClickLabel = "Edit your name", onClick = onEditName)
 					.padding(horizontal = 6.dp)
 					.onGloballyPositioned { onNameCenter(it.boundsInWindow().center.y) }
 			)
 			val s = state.stats
 			val hint = when {
 				!state.loaded -> null
-				state.name == null -> "Tap to add your name"
+				state.name == null -> "Add your name and photo with the pencil"
 				s.watched + s.watchlist + s.favorites == 0 -> "Save a few titles and this page fills in"
 				else -> null
 			}
@@ -337,22 +381,101 @@ private fun Hero(state: ProfileState, wallHeight: androidx.compose.ui.unit.Dp, p
 	}
 }
 
-/** Initials on the app's gold-to-teal, with a ring of page colour lifting it off the wall. */
+/**
+ * Your photo (a tap opens it), or initials on the app's gold-to-teal, with a ring of page colour
+ * lifting it off the wall. The pencil on its edge is where the profile is edited.
+ */
 @Composable
-private fun Avatar(name: String?, onClick: () -> Unit) {
+private fun Avatar(name: String?, photo: ImageBitmap?, onClick: () -> Unit, onEdit: () -> Unit) {
 	val initials = remember(name) { initials(name) }
-	Box(
-		Modifier
-			.size(96.dp)
-			.lightCardShadow(CircleShape)
-			.border(4.dp, MaterialTheme.colorScheme.background, CircleShape)
-			.padding(4.dp)
-			.clip(CircleShape)
-			.background(Brush.linearGradient(listOf(Accent.gold, Accent.teal)))
-			.clickable(onClickLabel = if (name == null) "Add your name" else "Edit your name", onClick = onClick),
-		contentAlignment = Alignment.Center
-	) {
-		Text(initials.ifEmpty { "+" }, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = AvatarInk)
+	Box(Modifier.size(96.dp)) {
+		Box(
+			Modifier
+				.matchParentSize()
+				.lightCardShadow(CircleShape)
+				.border(4.dp, MaterialTheme.colorScheme.background, CircleShape)
+				.padding(4.dp)
+				.clip(CircleShape)
+				.background(Brush.linearGradient(listOf(Accent.gold, Accent.teal)))
+				.clickable(onClickLabel = if (photo == null) "Edit profile" else "View your photo", onClick = onClick),
+			contentAlignment = Alignment.Center
+		) {
+			if (photo != null) Image(photo, contentDescription = "Your profile photo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+			else Text(initials.ifEmpty { "+" }, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = AvatarInk)
+		}
+		Box(
+			Modifier
+				.align(Alignment.BottomEnd)
+				.offset(x = 4.dp, y = 2.dp)
+				.size(36.dp)
+				.border(3.dp, MaterialTheme.colorScheme.background, CircleShape)
+				.padding(3.dp)
+				.clip(CircleShape)
+				.background(MaterialTheme.colorScheme.surfaceContainerHighest)
+				.clickable(role = Role.Button, onClickLabel = "Edit profile", onClick = onEdit),
+			contentAlignment = Alignment.Center
+		) {
+			Icon(Icons.Rounded.Edit, contentDescription = "Edit profile", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(16.dp))
+		}
+	}
+}
+
+/** Everything about you that can be changed: the photo and the name. */
+/** The photo full screen over a dark scrim; a tap anywhere, or back, closes it. */
+@Composable
+private fun PhotoViewer(photo: ImageBitmap, onDismiss: () -> Unit) {
+	val shown = remember { Animatable(0f) }
+	LaunchedEffect(Unit) { shown.animateTo(1f, tween(220, easing = FastOutSlowInEasing)) }
+	Dialog(onDismissRequest = onDismiss, properties = fullScreenDialogProperties()) {
+		Box(
+			Modifier
+				.fillMaxSize()
+				.graphicsLayer { alpha = shown.value }
+				.background(Color.Black.copy(alpha = 0.92f))
+				.clickable(interactionSource = null, indication = null, onClickLabel = "Close", onClick = onDismiss),
+			contentAlignment = Alignment.Center
+		) {
+			Image(
+				photo,
+				contentDescription = "Your profile photo",
+				contentScale = ContentScale.Fit,
+				modifier = Modifier
+					.padding(24.dp)
+					.fillMaxWidth()
+					.aspectRatio(1f)
+					.graphicsLayer {
+						val scale = 0.85f + 0.15f * shown.value
+						scaleX = scale; scaleY = scale
+					}
+					.clip(RoundedCornerShape(16.dp))
+			)
+			IconButton(
+				onClick = onDismiss,
+				modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars).padding(8.dp)
+			) {
+				Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
+			}
+		}
+	}
+}
+
+@Composable
+private fun EditProfileSheet(hasPhoto: Boolean, hasName: Boolean, onChoose: () -> Unit, onRemove: () -> Unit, onEditName: () -> Unit, onDismiss: () -> Unit) {
+	MoviqueBottomSheet(onDismissRequest = onDismiss) {
+		Column(Modifier.padding(bottom = 16.dp)) {
+			Text(
+				"Edit profile",
+				style = MaterialTheme.typography.titleLarge,
+				fontWeight = FontWeight.SemiBold,
+				color = MaterialTheme.colorScheme.onSurface,
+				modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp)
+			)
+			SettingsRow(Icons.Rounded.PhotoLibrary, Accent.teal, if (hasPhoto) "Choose a new photo" else "Choose a photo", "Stays on this device", onClick = onChoose, trailing = {})
+			SettingsRow(Icons.Rounded.Badge, Accent.gold, if (hasName) "Change your name" else "Add your name", divider = hasPhoto, onClick = onEditName, trailing = {})
+			if (hasPhoto) {
+				SettingsRow(Icons.Rounded.Delete, MaterialTheme.colorScheme.error, "Remove photo", divider = false, onClick = onRemove, trailing = {})
+			}
+		}
 	}
 }
 

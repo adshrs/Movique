@@ -1,28 +1,5 @@
 package org.example.movique.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.LiveTv
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextOverflow
-import org.example.movique.data.repository.StreamingServices
-import org.example.movique.ui.components.discover.ServiceLogoStack
-import org.example.movique.ui.components.discover.ServicesSheet
-import org.koin.compose.koinInject
-import org.example.movique.ui.components.bottombar.noBarBottomSpace
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,28 +7,65 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
-import org.example.movique.ui.components.settingsoption.ThemeSelector
+import org.example.movique.AboutScreen
+import org.example.movique.FollowingScreen
+import org.example.movique.NotInterestedScreen
+import org.example.movique.YourTasteScreen
+import org.example.movique.data.repository.StreamingServices
+import org.example.movique.networking.APP_VERSION
+import org.example.movique.theme.Accent
+import org.example.movique.ui.components.bottombar.noBarBottomSpace
+import org.example.movique.ui.components.discover.ServiceLogoStack
+import org.example.movique.ui.components.discover.ServicesSheet
+import org.example.movique.ui.components.drawer.aboutTint
+import org.example.movique.ui.components.drawer.followingTint
+import org.example.movique.ui.components.drawer.notInterestedTint
+import org.example.movique.ui.components.drawer.yourTasteTint
+import org.example.movique.ui.components.settingsoption.SettingsLabel
+import org.example.movique.ui.components.settingsoption.SettingsRow
+import org.example.movique.ui.components.settingsoption.ThemeChoice
 import org.example.movique.ui.components.topbar.BackTopBar
+import org.koin.compose.koinInject
+import org.koin.core.qualifier.named
 
+/**
+ * Settings: how the app looks, where you watch, the controls behind your recommendations, and
+ * About. The places listed here keep the colours they have in the drawer.
+ */
 @Composable
 fun SettingsScreen(
 	navController: NavHostController,
 	innerPadding: PaddingValues
 ) {
+	val version = koinInject<String>(named(APP_VERSION))
+	val go: (Any) -> Unit = { navController.navigate(it) { launchSingleTop = true } }
+
 	Box(modifier = Modifier.fillMaxSize()) {
 		Scaffold {
 			Column(
@@ -60,24 +74,27 @@ fun SettingsScreen(
 					.verticalScroll(rememberScrollState())
 			) {
 				Spacer(modifier = Modifier.padding(WindowInsets.statusBars.asPaddingValues()))
-				Spacer(modifier = Modifier.height(TopAppBarDefaults.TopAppBarExpandedHeight + 16.dp))
+				Spacer(modifier = Modifier.height(TopAppBarDefaults.TopAppBarExpandedHeight - 8.dp))
 
-				// General Section
-				Column(
-					modifier = Modifier
-						.fillMaxWidth()
-						.padding(horizontal = 16.dp),
-				) {
-					Text(
-						text = "General",
-						style = MaterialTheme.typography.titleSmall,
-						color = MaterialTheme.colorScheme.primary
-					)
-					Spacer(modifier = Modifier.height(8.dp))
-					ThemeSelector()
-					Spacer(modifier = Modifier.height(16.dp))
-					StreamingServicesRow()
+				SettingsLabel("Appearance")
+				ThemeChoice()
+
+				SettingsLabel("Where you watch")
+				StreamingServicesRow()
+
+				SettingsLabel("Recommendations")
+				SettingsRow(Icons.Rounded.AutoAwesome, yourTasteTint(), "Your Taste", "What it's learned, and your genre settings", onClick = { go(YourTasteScreen) })
+				SettingsRow(Icons.Rounded.ThumbDown, notInterestedTint(), "Not Interested", "Titles you've hidden, to bring back", onClick = { go(NotInterestedScreen) })
+				SettingsRow(Icons.Rounded.Group, followingTint(), "Following", "People whose new work you keep up with", divider = false, onClick = { go(FollowingScreen) })
+
+				SettingsLabel("Movique")
+				SettingsRow(Icons.Rounded.Info, aboutTint(), "About", divider = false, onClick = { go(AboutScreen) }) {
+					if (version.isNotBlank()) {
+						Text("v$version", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+					}
+					Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
 				}
+
 				Spacer(modifier = Modifier.height(noBarBottomSpace()))
 			}
 		}
@@ -86,7 +103,7 @@ fun SettingsScreen(
 	}
 }
 
-/** "Streaming services": the user's country and services, used by Search and Library filters. */
+/** Your country and streaming services, used by Search's and the Library's filters. */
 @Composable
 private fun StreamingServicesRow() {
 	val services = koinInject<StreamingServices>()
@@ -94,23 +111,20 @@ private fun StreamingServicesRow() {
 	val region by services.region.collectAsState()
 	var open by remember { mutableStateOf(false) }
 	if (open) ServicesSheet(onDismiss = { open = false })
-	Row(
-		modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { open = true }.padding(vertical = 6.dp),
-		verticalAlignment = Alignment.CenterVertically
+	SettingsRow(
+		Icons.Rounded.LiveTv,
+		Accent.teal,
+		"Streaming services",
+		if (chosen.isEmpty()) "None chosen yet · $region" else "${chosen.size} chosen · $region",
+		divider = false,
+		onClick = { open = true }
 	) {
-		Icon(Icons.Rounded.LiveTv, contentDescription = null, modifier = Modifier.size(18.dp))
-		Spacer(modifier = Modifier.width(8.dp))
-		Column(Modifier.weight(1f)) {
-			Text("Streaming services", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-			Text(
-				if (chosen.isEmpty()) "None chosen · $region" else "${chosen.joinToString { it.name }} · $region",
-				style = MaterialTheme.typography.bodySmall,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-				maxLines = 1,
-				overflow = TextOverflow.Ellipsis
-			)
-		}
 		if (chosen.isNotEmpty()) ServiceLogoStack(chosen, size = 22)
-		Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+		Icon(
+			Icons.Rounded.ChevronRight,
+			contentDescription = null,
+			tint = MaterialTheme.colorScheme.onSurfaceVariant,
+			modifier = Modifier.padding(start = 4.dp)
+		)
 	}
 }

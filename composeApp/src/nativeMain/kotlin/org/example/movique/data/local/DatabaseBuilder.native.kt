@@ -12,7 +12,7 @@ fun moviqueDatabaseBuilder(): RoomDatabase.Builder<MoviqueDatabase> =
 	Room.databaseBuilder<MoviqueDatabase>(name = documentsDirectory() + "/" + DATABASE_FILE_NAME)
 
 @OptIn(ExperimentalForeignApi::class)
-private fun documentsDirectory(): String {
+internal fun documentsDirectory(): String {
 	val url = NSFileManager.defaultManager.URLForDirectory(
 		directory = NSDocumentDirectory,
 		inDomain = NSUserDomainMask,

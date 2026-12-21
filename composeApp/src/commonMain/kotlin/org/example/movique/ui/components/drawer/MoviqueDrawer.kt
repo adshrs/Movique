@@ -106,20 +106,27 @@ private class DrawerEntry(val label: String, val icon: ImageVector, val route: A
 @Composable
 internal fun drawerTint(dark: Color, light: Color): Color = if (LocalIsDarkTheme.current) dark else light
 
+/* Each place's colour, shared with Settings so a place looks the same wherever it's listed. */
+@Composable internal fun franchisesTint() = drawerTint(Color(0xFF7FA8E8), Color(0xFF2F62B0))
+@Composable internal fun yourTasteTint() = drawerTint(Color(0xFFB59AE6), Color(0xFF6A47B8))
+@Composable internal fun followingTint() = drawerTint(FollowPinkDark, FollowPinkLight)
+@Composable internal fun notInterestedTint() = drawerTint(Color(0xFFE88080), Color(0xFFC0392B))
+@Composable internal fun aboutTint() = drawerTint(Color(0xFF8CC99A), Color(0xFF2E7D4A))
+
 // Only things not reachable from the bottom bar, Home's tabs or the Library's tabs.
 private val DiscoverEntries = listOf(
 	DrawerEntry("Coming Soon", Icons.Rounded.CalendarMonth, ComingSoonScreen) { Accent.teal },
-	DrawerEntry("Franchises", Icons.Rounded.VideoLibrary, FranchisesScreen) { drawerTint(Color(0xFF7FA8E8), Color(0xFF2F62B0)) },
+	DrawerEntry("Franchises", Icons.Rounded.VideoLibrary, FranchisesScreen) { franchisesTint() },
 	DrawerEntry("Random Pick", Icons.Rounded.Shuffle, RandomPickScreen()) { Accent.gold }
 )
 private val YouEntries = listOf(
-	DrawerEntry("Your Taste", Icons.Rounded.AutoAwesome, YourTasteScreen) { drawerTint(Color(0xFFB59AE6), Color(0xFF6A47B8)) },
-	DrawerEntry("Following", Icons.Rounded.Group, FollowingScreen) { drawerTint(FollowPinkDark, FollowPinkLight) },
-	DrawerEntry("Not Interested", Icons.Rounded.ThumbDown, NotInterestedScreen) { drawerTint(Color(0xFFE88080), Color(0xFFC0392B)) }
+	DrawerEntry("Your Taste", Icons.Rounded.AutoAwesome, YourTasteScreen) { yourTasteTint() },
+	DrawerEntry("Following", Icons.Rounded.Group, FollowingScreen) { followingTint() },
+	DrawerEntry("Not Interested", Icons.Rounded.ThumbDown, NotInterestedScreen) { notInterestedTint() }
 )
 private val AppEntries = listOf(
 	DrawerEntry("Settings", Icons.Rounded.Settings, SettingsScreen) { MaterialTheme.colorScheme.onSurfaceVariant },
-	DrawerEntry("About", Icons.Rounded.Info, AboutScreen) { drawerTint(Color(0xFF8CC99A), Color(0xFF2E7D4A)) }
+	DrawerEntry("About", Icons.Rounded.Info, AboutScreen) { aboutTint() }
 )
 
 private val DrawerCorner = 16.dp

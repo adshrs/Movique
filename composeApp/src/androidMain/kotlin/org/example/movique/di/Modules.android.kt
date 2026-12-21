@@ -2,6 +2,7 @@ package org.example.movique.di
 
 import io.ktor.client.engine.okhttp.OkHttp
 import org.example.movique.data.local.moviqueDatabaseBuilder
+import org.example.movique.data.repository.PROFILE_PHOTO_PATH
 import org.example.movique.networking.TmdbClient
 import org.example.movique.networking.createHttpClient
 import org.example.movique.networking.DEBUG_BUILD
@@ -22,4 +23,5 @@ actual val platformModule = module {
 	single { createHttpClient(get(), logRequests = get(named(DEBUG_BUILD))) } // Provides the HttpClient using the OkHttp engine
 	single { TmdbClient(get()) }
 	single { moviqueDatabaseBuilder(androidContext()) }
+	single(named(PROFILE_PHOTO_PATH)) { androidContext().filesDir.resolve("profile-photo.jpg").absolutePath }
 }
