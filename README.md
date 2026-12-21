@@ -1,6 +1,6 @@
 # Movique
 
-A movie and TV tracker for Android and iOS. It's built with Kotlin Multiplatform, so both apps run the same code and the same Compose UI.
+**A movie and TV tracker that learns your taste, explains its picks, and never sends what it learns anywhere.**
 
 <p>
   <img src="docs/screenshots/01-home.jpg" width="200" alt="Home">
@@ -9,43 +9,39 @@ A movie and TV tracker for Android and iOS. It's built with Kotlin Multiplatform
   <img src="docs/screenshots/09-coming-soon.jpg" width="200" alt="Coming Soon">
 </p>
 
-It started as a Letterboxd-style tracker that also covered TV, plus a random movie picker, and grew from there. You log what you've watched, what you love and what you want to see, and the app recommends things from that. The recommendations are worked out on the phone itself: there's no Movique server and no account, and your library never leaves the device.
+Most tracking apps are good at remembering what you watched. Movique wanted to be good at the harder question: *what should I watch next?*
 
-Movie and TV data comes from [TMDB](https://www.themoviedb.org).
+It began as a Letterboxd-style tracker that also covered TV, with a random movie picker for indecisive nights. Then it grew a recommendation engine of its own. Every favourite, rating and "not interested" teaches it something, and you can open its notes at any time to see what it thinks you like and why. All of that thinking happens on your phone. There is no Movique server, no account and no sign-up, and your library never leaves the device.
 
-## What's in it
+It runs on Android and iOS from a single Kotlin Multiplatform codebase, so both apps share every screen, every animation and the whole engine.
+
+## What makes it different
+
+- **It shows its working.** The *Your Taste* page sums you up in a sentence ("You're drawn to Adventure and Sci-Fi, mostly in films, with a soft spot for the 2020s"), lists the titles that shaped that view, and lets you turn any genre up, down or off entirely.
+- **It's private by design.** Recommendations are built on the device from your own library. Movique only asks TMDB for public movie and TV data.
+- **It knows about franchises.** Open *The Godfather Part II* and it tells you that you've seen 1 of 3 films in the series. One more tap shows the whole trilogy and which film to watch next.
+- **It thinks ahead.** *Coming Soon* gathers upcoming releases from your library, the people you follow and your taste into a timeline or a month calendar, so new seasons and sequels don't sneak past you.
+- **Every page has its own mood.** Each title's page takes its colours from the poster, so no two look quite alike. *The Godfather Part II*, for one, settles into a dark, warm brown.
+
+## A quick tour
 
 ### Home
+The top of Home belongs to you. *Recommended for You* is your main feed, *Because You Liked* follows on from one of your favourites, *More [genre] for You* leans into what you watch most, and *Something Different* deliberately steps outside your comfort zone with acclaimed titles from genres you rarely touch. The usual popular and trending rows sit underneath, with separate tabs for movies, TV and anime.
 
-Personal rows come first. *Recommended for you* is the main feed. *Because you liked* is based on one of your favourites. *More [genre] for you* comes from the genres you watch most, and *Something different* is deliberately outside them. Below those are the usual popular and trending rows, plus separate tabs for movies, TV and anime.
+### Logging without leaving the page
+Long-press any poster, anywhere in the app, and a small toolbar appears. From there you can favourite the title, mark it watched, rate it in half stars, add it to your watchlist or hide it, all without opening a new screen.
 
-### Logging
+### Search that works before you type
+With an empty search box, Search turns into a place to browse. Pick a mood such as *Mind-bending*, *Cosy night in* or *Heists & capers*, see what's streaming on your own services, or dig through hidden gems. The filters cover type, sort order, mood, genre, anime and streaming service.
 
-You can log a title from anywhere its poster shows up. Long-press a card to favourite it, mark it watched, rate it (half stars, 0.5 to 5), add it to your watchlist or say you're not interested, without opening the page.
+### When you can't decide
+*Random Pick* shuffles a single title onto a card, either from all of TMDB or from your own watchlist, with filters if you want to narrow things down. If you don't like what comes up, roll again.
 
-### Details
-
-A title's page takes its colours from the poster and shows the trailer, cast and crew, similar titles, and the franchise the title belongs to.
-
-### Search
-
-With nothing typed, Search works as a browser and shows moods ("Mind-bending", "Cosy night in", "Heists & capers"…), what's on the streaming services you picked, and hidden gems. Filters cover type, sort order, mood, genre, anime and services.
-
-### The drawer
-
-- *Coming Soon*: upcoming releases from your library, people you follow and your taste, as a timeline or a month calendar.
-- *Franchises*: every series you've started, how far through you are, and what to watch next.
-- *Random Pick*: a shuffle from TMDB or from your own watchlist, with filters.
-- *Your Taste*: what the app thinks you like and which titles taught it that. You can turn any genre up, down or off.
-- *Following*: actors and directors, and their new work.
-- *Not Interested*: everything you've hidden, in case you change your mind.
-
-### Profile
-
-Your profile shows hours watched, your top 5 (fanned out like a hand of cards), recent activity, a taste breakdown and a wall of your posters behind your name. You can set a photo; it's stored on the phone.
+### Your profile
+Your profile sits in front of a wall of your own posters. It shows how many hours of film and TV you've watched, your top five fanned out like a hand of cards, your recent activity and a breakdown of your taste. You can add a photo too, and that stays on the phone as well.
 
 <details>
-<summary>More screenshots</summary>
+<summary><b>See more screenshots</b></summary>
 <br>
 <p>
   <img src="docs/screenshots/03-quick-actions.jpg" width="200" alt="Quick actions on a long press">
@@ -66,24 +62,24 @@ Your profile shows hours watched, your top 5 (fanned out like a hand of cards), 
 </p>
 </details>
 
-## How the recommendations work
+## Inside the recommendation engine
 
-Everything here runs on the device, in the background, while the app is open.
+The engine runs in the background while the app is open and rebuilds your feed whenever your library changes or the feed is a few hours old. Each rebuild goes through five stages.
 
-1. Signals. Every title in your library gets a weight. A favourite counts more than a high rating, which counts more than a watchlist entry, which counts more than a plain "watched". A low rating counts against. Titles you opened but didn't save count a little, and fade quickly. Everything fades over time so the profile follows your taste as it changes. Favourites have a floor and never fade away completely.
-2. Taste profile. Those weights are added up over genres, TMDB keywords, language, decade and movie-vs-TV, then scaled so a 20-title library and a 2,000-title one produce comparable numbers. It's one pass over the library: around a millisecond.
-3. Candidates. TMDB recommendations for a weighted sample of your library, Discover queries built from the profile, and popular titles for exploration. Results are cached per title, so a large library gets covered over a few sessions instead of firing hundreds of requests at once.
-4. Ranking. Each candidate is scored against the profile, then the list is shuffled for variety: no more than a few titles from one franchise, no genre taking over a row, and an exploration pick every few slots. Cards you keep scrolling past are held back.
-5. Saving. The finished feed goes into the local database. If a rebuild fails halfway (no signal, TMDB having a bad day), the old feed stays.
+1. **Weighing your library.** Every title gets a weight based on what you did with it. A favourite counts for more than a high rating, which counts for more than a watchlist entry, which counts for more than a plain "watched". A low rating counts against a title. Titles you opened but never saved count a little and fade quickly. Everything fades gradually over time, so the profile keeps up as your taste changes, but favourites never fade below a floor.
+2. **Building a taste profile.** Those weights are added up across genres, TMDB keywords, languages, decades and movies versus TV. The totals are then scaled, so a library of 20 titles and one of 2,000 produce comparable numbers. The whole pass takes about a millisecond.
+3. **Gathering candidates.** Movique collects TMDB's recommendations for a weighted sample of your library, runs Discover searches built from your profile, and mixes in popular titles for exploration. Results are cached per title, so a large library is covered gradually over a few sessions rather than with hundreds of requests at once.
+4. **Ranking.** Each candidate is scored against your profile, and then the order is adjusted for variety. No franchise gets more than a few places, no single genre takes over a row, and every few slots is an exploration pick. Titles you keep scrolling past are held back.
+5. **Saving the result.** The finished feed is written to the local database. If a rebuild fails halfway, perhaps because you've lost signal or TMDB is having a bad day, your previous feed stays exactly where it was.
 
-The genre dials on *Your Taste* feed straight into step 4, and every saved title, rating and "not interested" shapes the next build.
+The genre dials on *Your Taste* plug straight into the ranking stage, so turning a genre down takes effect on the next rebuild.
 
 ## Under the hood
 
-- Kotlin 2.4 and Compose Multiplatform 1.12. All UI and logic is shared; the Android and iOS projects are thin hosts.
-- Room 3 with the bundled SQLite driver for the library, cached TMDB metadata, the feed and activity history. Schema changes go through auto-migrations only, so updating never wipes anyone's library.
-- Ktor for networking, Coil 3 for images, Koin for dependency injection, Navigation Compose for screens, and multiplatform-settings for small preferences.
-- Platform code is kept small and behind `expect`/`actual`: the photo pickers (Android's Photo Picker and iOS's PHPicker, neither of which needs a permission), haptics, reading poster pixels for the page colours, system bar icons, the device's region, and full-screen dialogs.
+- **Kotlin 2.4 and Compose Multiplatform 1.12.** All of the UI and logic is shared. The Android and iOS projects are thin hosts around it.
+- **Room 3** with the bundled SQLite driver stores the library, cached TMDB metadata, the feed and your activity history. Schema changes go through automatic migrations only, so an update never wipes anyone's library.
+- **Ktor** handles networking, **Coil 3** loads images, **Koin** provides dependency injection, **Navigation Compose** moves between screens, and **multiplatform-settings** keeps small preferences.
+- **Platform code is kept to a minimum** behind `expect`/`actual`. It covers the photo pickers (Android's Photo Picker and iOS's PHPicker, neither of which needs a permission), haptics, reading poster pixels for the page colours, system bar icons, the device's region, and full-screen dialogs.
 
 ```
 androidApp/   Android host: activity, manifest, icons
@@ -95,33 +91,33 @@ composeApp/   everything else
   iosTest/      tests (run on the iOS simulator)
 ```
 
-## Running it
+## Running it yourself
 
-You'll need Android Studio, Xcode (for iOS, on a Mac) and a free [TMDB API key](https://www.themoviedb.org/settings/api).
+You'll need Android Studio, Xcode if you want to build for iOS (which means a Mac), and a free [TMDB API key](https://www.themoviedb.org/settings/api).
 
-Put the key in `local.properties` in the project root. This file is git-ignored.
+Add your key to `local.properties` in the project root. Git ignores this file, so the key stays on your machine.
 
 ```properties
 tmdbApiKey=your_key_here
 ```
 
-On CI, set a `TMDB_API_KEY` environment variable instead.
+On a CI server, set a `TMDB_API_KEY` environment variable instead.
 
-On Android, open the project in Android Studio and run the `androidApp` configuration, or:
+**Android.** Open the project in Android Studio and run the `androidApp` configuration, or install it from the command line:
 
 ```bash
 ./gradlew :androidApp:installDebug
 ```
 
-Debug builds run with most of Android's runtime optimisations switched off, so animations can stutter. To see the app at its real speed, use the `smooth` variant. It's the debug build, just not debuggable, and it installs over debug without losing your data:
+Debug builds run with most of Android's runtime optimisations switched off, so animations can stutter. To see the app at its real speed, install the `smooth` variant instead. It's the same as the debug build, only not debuggable, and it installs over a debug build without losing your data:
 
 ```bash
 ./gradlew :androidApp:installSmooth
 ```
 
-On iOS, open `iosApp/iosApp.xcodeproj` in Xcode and run it on a simulator or a device. It needs iOS 18.2 or newer.
+**iOS.** Open `iosApp/iosApp.xcodeproj` in Xcode and run it on a simulator or a device. It needs iOS 18.2 or later.
 
-Tests run on the iOS simulator:
+**Tests.** The test suite runs on the iOS simulator:
 
 ```bash
 ./gradlew :composeApp:iosSimulatorArm64Test
@@ -129,12 +125,12 @@ Tests run on the iOS simulator:
 
 ## What's next
 
-- A website version. Compose Multiplatform can target the browser through WebAssembly, so most of the screens and the whole recommendation engine should carry over as they are. The local database and the image loading are the parts that will need real work.
-- Accounts and sync. Rows in the library are never hard-deleted, so changes from two devices can be merged later. The plan is optional sign-in that keeps the phone, and later the website, in step.
-- Release reminders: a notification when something on your watchlist comes out, or when a show you're watching gets a new episode. Coming Soon already knows the dates.
-- Your own lists alongside favourites, watched and watchlist, like "Halloween" or "To show my parents".
-- Tablet layouts. It runs on an iPad today, but as a phone layout stretched wide.
-- Releases on Google Play and the App Store.
+- **Movique on the web.** Compose Multiplatform can run in the browser through WebAssembly, so most of the screens and the entire recommendation engine should carry over largely unchanged. The local database and image loading are where the real work will be.
+- **Accounts and sync.** The library was designed for this from the start: rows are never hard-deleted, so changes made on different devices can be merged later. The plan is an optional sign-in that keeps your phone, and eventually the website, in step.
+- **Release reminders.** A notification when something on your watchlist comes out, or when a show you're following gets a new episode. *Coming Soon* already knows the dates.
+- **Your own lists.** Beyond favourites, watched and watchlist, you'll be able to make lists of your own, like "Halloween marathon" or "Ones to show my parents".
+- **Proper tablet layouts.** Movique already runs on an iPad, but for now it's a phone layout stretched wide.
+- **Store releases** on Google Play and the App Store.
 
 ## Credits
 
