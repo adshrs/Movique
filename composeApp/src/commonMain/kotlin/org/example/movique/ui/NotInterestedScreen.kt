@@ -1,5 +1,7 @@
 package org.example.movique.ui
 
+import org.example.movique.util.tools.goBack
+
 import org.example.movique.ui.components.bottombar.noBarBottomSpace
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -168,7 +170,7 @@ fun NotInterestedScreen(navController: NavHostController) {
 			visible = rememberScrolledFar(listState),
 			onClick = rememberScrollToTop { listState.scrollToTop() }
 		)
-		BackTopBar(title = "Not Interested", onBack = { navController.popBackStack() })
+		BackTopBar(title = "Not Interested", onBack = { navController.goBack() })
 
 		SnackbarHost(
 			hostState = snackbarHostState,

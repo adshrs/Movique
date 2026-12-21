@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.util.tools.goBack
+
 import org.example.movique.SearchScreen
 import org.example.movique.data.repository.BrowseRequest
 import org.example.movique.data.repository.DiscoverFilters
@@ -412,7 +414,7 @@ fun MediaDetailsScreen(
 						}
 					)
 				}
-				FloatingBackBar(onBack = { navController.popBackStack() })
+				FloatingBackBar(onBack = { navController.goBack() })
 			} else if ((isLoading || detailsResult == null) && !hasPreview) {
 				// Loading Indicator
 				Scaffold(
@@ -424,7 +426,7 @@ fun MediaDetailsScreen(
 						MoviqueLoader(modifier = Modifier.align(Alignment.Center), size = 44.dp)
 					}
 				}
-				FloatingBackBar(onBack = { navController.popBackStack() })
+				FloatingBackBar(onBack = { navController.goBack() })
 			} else {
 				// Screen Content (transparent container: the page background is painted below, draw-phase)
 				Scaffold(modifier = Modifier.pageBackground(), containerColor = Color.Transparent) {
@@ -599,7 +601,7 @@ fun MediaDetailsScreen(
 
 				// Static Top Bar (Only Icon Buttons)
 				FloatingBackBar(
-					onBack = { navController.popBackStack() },
+					onBack = { navController.goBack() },
 					actions = {
 						if (mediaSummary != null) MoreMenuButton(notInterested, round = true) {
 							mediaSummary?.let(mediaDetailsViewModel::toggleNotInterested)
@@ -616,7 +618,7 @@ fun MediaDetailsScreen(
 							"tv" -> tvSeries?.name ?: "Tv Series Title"
 							else -> ""
 						},
-						onBack = { navController.popBackStack() },
+						onBack = { navController.goBack() },
 						actions = {
 							if (mediaSummary != null) Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
 								MoreMenuButton(notInterested, round = false) {

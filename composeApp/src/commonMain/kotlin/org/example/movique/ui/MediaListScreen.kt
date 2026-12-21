@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.util.tools.goBack
+
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FilterAltOff
 import androidx.compose.material.icons.rounded.Tune
@@ -297,7 +299,7 @@ fun MediaListScreen(
 					modifier = Modifier.fillMaxHeight(),
 					contentAlignment = Alignment.Center
 				) {
-					IconButton(onClick = { navController.popBackStack() }) {
+					IconButton(onClick = { navController.goBack() }) {
 						Icon(
 							imageVector = Icons.Rounded.ChevronLeft,
 							contentDescription = "Back",

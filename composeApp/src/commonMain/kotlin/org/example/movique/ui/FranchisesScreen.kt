@@ -1,5 +1,7 @@
 package org.example.movique.ui
 
+import org.example.movique.util.tools.goBack
+
 import org.example.movique.ui.components.bottombar.noBarBottomSpace
 import org.example.movique.ui.components.topbar.topBarRim
 import org.example.movique.ui.components.text.SectionHeader
@@ -338,7 +340,7 @@ fun FranchisesScreen(navController: NavHostController) {
 		) {
 			TabbedBackTopBar(
 				title = "Franchises",
-				onBack = { if (searching) closeSearch() else navController.popBackStack() },
+				onBack = { if (searching) closeSearch() else navController.goBack() },
 				scrollBehavior = if (searching) null else scrollBehavior,
 				titleContent = if (searching) {
 					{ TopBarSearchField(query, viewModel::setQuery, "Search franchises") }
@@ -967,8 +969,8 @@ fun FranchiseScreen(navController: NavHostController, id: Int, name: String, pos
 			onClick = rememberScrollToTop { filmsState.scrollToTop() }
 		)
 		// Over the hero, just a floating Back; the full bar with the title slides in over it.
-		FloatingBackBar(onBack = { navController.popBackStack() })
-		RevealTitleBar(visible = showTopBar, title = loaded?.franchise?.name ?: name, onBack = { navController.popBackStack() })
+		FloatingBackBar(onBack = { navController.goBack() })
+		RevealTitleBar(visible = showTopBar, title = loaded?.franchise?.name ?: name, onBack = { navController.goBack() })
 	}
 }
 

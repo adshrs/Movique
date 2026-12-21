@@ -1,5 +1,7 @@
 package org.example.movique.ui
 
+import org.example.movique.util.tools.goBack
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -130,7 +132,7 @@ fun ActivityScreen(navController: NavHostController) {
 			visible = rememberScrolledFar(listState, threshold = 12),
 			onClick = rememberScrollToTop { listState.scrollToTop() }
 		)
-		BackTopBar(title = "Recent activity", onBack = { navController.popBackStack() })
+		BackTopBar(title = "Recent activity", onBack = { navController.goBack() })
 	}
 }
 

@@ -1,5 +1,7 @@
 package org.example.movique.ui
 
+import org.example.movique.util.tools.goBack
+
 import org.example.movique.ui.components.bottombar.noBarBottomSpace
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -201,7 +203,7 @@ fun ComingSoonScreen(navController: NavHostController) {
 		)
 		BackTopBar(
 			title = "Coming Soon",
-			onBack = { navController.popBackStack() },
+			onBack = { navController.goBack() },
 			actions = {
 				IconButton(onClick = { calendar = !calendar }) {
 					Icon(

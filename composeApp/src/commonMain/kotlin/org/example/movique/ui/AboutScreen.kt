@@ -1,5 +1,7 @@
 package org.example.movique.ui
 
+import org.example.movique.util.tools.goBack
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -152,7 +154,7 @@ fun AboutScreen(navController: NavHostController) {
 			}
 		}
 
-		BackTopBar(title = "About", onBack = { navController.popBackStack() })
+		BackTopBar(title = "About", onBack = { navController.goBack() })
 	}
 }
 

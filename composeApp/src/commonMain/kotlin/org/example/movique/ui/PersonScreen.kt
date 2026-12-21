@@ -1,5 +1,7 @@
 package org.example.movique.ui
 
+import org.example.movique.util.tools.goBack
+
 import org.example.movique.ui.components.bottombar.noBarBottomSpace
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -203,8 +205,8 @@ fun PersonScreen(navController: NavHostController, id: Int, name: String, profil
 			visible = rememberScrolledFar(listState, threshold = 8),
 			onClick = rememberScrollToTop { listState.scrollToTop() }
 		)
-		FloatingBackBar(onBack = { navController.popBackStack() })
-		RevealTitleBar(visible = showTopBar, title = person?.name ?: name, onBack = { navController.popBackStack() })
+		FloatingBackBar(onBack = { navController.goBack() })
+		RevealTitleBar(visible = showTopBar, title = person?.name ?: name, onBack = { navController.goBack() })
 	}
 }
 

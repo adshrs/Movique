@@ -2,6 +2,8 @@
 
 package org.example.movique.ui
 
+import org.example.movique.util.tools.goBack
+
 import androidx.compose.material.icons.rounded.Tune
 import org.example.movique.data.repository.DiscoverFilters
 import org.example.movique.data.repository.FollowingRepository
@@ -413,7 +415,7 @@ fun RandomPickScreen(navController: NavHostController, initialFilters: DiscoverF
 
 		BackTopBar(
 			title = "Random Pick",
-			onBack = { navController.popBackStack() },
+			onBack = { navController.goBack() },
 			actions = {
 				// Discover picks follow the full filters; the watchlist only by kind.
 				if (state.source == PickSource.ANYTHING) FiltersPill(state.filters.count) { showFilters = true }

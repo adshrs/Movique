@@ -1,5 +1,7 @@
 package org.example.movique.ui
 
+import org.example.movique.util.tools.goBack
+
 import androidx.compose.runtime.setValue
 import org.example.movique.ui.components.text.SeeMoreRow
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -123,7 +125,7 @@ fun YourTasteScreen(navController: NavHostController) {
 	// The title bar slides in once the headline has gone up under it.
 	val revealAt = with(density) { (WallHeight - 24.dp).toPx() }
 	val showBar by remember { derivedStateOf { scroll.value > revealAt } }
-	val back = { navController.popBackStack(); Unit }
+	val back = { navController.goBack() }
 
 	Box(Modifier.fillMaxSize()) {
 		Scaffold {

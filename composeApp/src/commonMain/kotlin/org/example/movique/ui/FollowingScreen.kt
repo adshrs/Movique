@@ -1,5 +1,7 @@
 package org.example.movique.ui
 
+import org.example.movique.util.tools.goBack
+
 import org.example.movique.ui.components.bottombar.noBarBottomSpace
 import org.example.movique.ui.components.topbar.topBarRim
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -186,7 +188,7 @@ fun FollowingScreen(navController: NavHostController) {
 				)
 				.topBarRim(glowAt = { (pagerState.currentPage + pagerState.currentPageOffsetFraction + 0.5f) / tabs.size })
 		) {
-			TabbedBackTopBar(title = "Following", onBack = { navController.popBackStack() }, scrollBehavior = scrollBehavior)
+			TabbedBackTopBar(title = "Following", onBack = { navController.goBack() }, scrollBehavior = scrollBehavior)
 			CollapsedTabsGap(topBarState)
 			TwoToneTabRow(
 				tabs = tabs.mapIndexed { index, tab -> TwoToneTab(tab.title, tab.icon(selected = pagerState.currentPage == index)) },

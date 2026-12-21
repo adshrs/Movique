@@ -1,5 +1,7 @@
 package org.example.movique.ui
 
+import org.example.movique.util.tools.goBack
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -99,7 +101,7 @@ fun SettingsScreen(
 			}
 		}
 
-		BackTopBar(title = "Settings", onBack = { navController.popBackStack() })
+		BackTopBar(title = "Settings", onBack = { navController.goBack() })
 	}
 }
 
