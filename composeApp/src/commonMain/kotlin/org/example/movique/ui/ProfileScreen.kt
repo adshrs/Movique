@@ -161,7 +161,7 @@ import org.koin.core.qualifier.named
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 
-private const val RepoUrl = "https://github.com/adshrs/Movique"
+private const val RepoUrl = "https://github.com/adshrs/Scenedot"
 
 /** How tall the poster wall is, under the status bar. */
 private val WallHeight = 236.dp

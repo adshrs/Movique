@@ -1,6 +1,13 @@
-# Movique
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+    <img src="docs/logo-light.svg" width="320" alt="Scenedot">
+  </picture>
+</h1>
 
-**A movie and TV tracker that learns your taste, explains its picks, and never sends what it learns anywhere.**
+**The best way to find what to watch, and remember what you loved.**
+
+Scenedot is where your next favourite finds you. Log what you watch in a second, and every rating makes the next suggestion better. No account, no ads, and your taste profile stays on your phone.
 
 <p>
   <img src="docs/screenshots/01-home.jpg" width="200" alt="Home">
@@ -9,16 +16,14 @@
   <img src="docs/screenshots/09-coming-soon.jpg" width="200" alt="Coming Soon">
 </p>
 
-Most tracking apps are good at remembering what you watched. Movique wanted to be good at the harder question: *what should I watch next?*
-
-It began as a Letterboxd-style tracker that also covered TV, with a random movie picker for indecisive nights. Then it grew a recommendation engine of its own. Every favourite, rating and "not interested" teaches it something, and you can open its notes at any time to see what it thinks you like and why. All of that thinking happens on your phone. There is no Movique server, no account and no sign-up, and your library never leaves the device.
+It began as a film diary that also covered TV, with a random movie picker for indecisive nights. Then it grew a recommendation engine of its own. Every favourite, rating and "not interested" teaches it something, and you can open its notes at any time to see what it thinks you like and why. All of that thinking happens on your phone. There is no Scenedot server behind it, and your library is kept on the device.
 
 It runs on Android and iOS from a single Kotlin Multiplatform codebase, so both apps share every screen, every animation and the whole engine.
 
 ## What makes it different
 
 - **It shows its working.** The *Your Taste* page sums you up in a sentence ("You're drawn to Sci-Fi and Adventure, mostly in films, with a soft spot for the 2020s"), lists the titles that shaped that view, and lets you turn any genre up, down or off entirely.
-- **It's private by design.** Recommendations are built on the device from your own library. Movique only asks TMDB for public movie and TV data.
+- **It's private by design.** Recommendations are built on the device from your own library. Scenedot only asks TMDB for public movie and TV data.
 - **It knows about franchises.** Open *Dune: Part Two* and it tells you that you've seen 2 of the 3 films. One more tap shows the whole trilogy and which film to watch next.
 - **It thinks ahead.** *Coming Soon* gathers upcoming releases from your library, the people you follow and your taste into a timeline or a month calendar, so new seasons and sequels don't sneak past you.
 - **Every page has its own mood.** Each title's page takes its colours from the poster, so no two look quite alike. *Across the Spider-Verse*, for one, sits on a deep, dark red.
@@ -69,7 +74,7 @@ The engine runs in the background while the app is open and rebuilds your feed w
 
 1. **Weighing your library.** Every title gets a weight based on what you did with it. A favourite counts for more than a high rating, which counts for more than a watchlist entry, which counts for more than a plain "watched". A low rating counts against a title. Titles you opened but never saved count a little and fade quickly. Everything fades gradually over time, so the profile keeps up as your taste changes, but favourites never fade below a floor.
 2. **Building a taste profile.** Those weights are added up across genres, TMDB keywords, languages, decades and movies versus TV. The totals are then scaled, so a library of 20 titles and one of 2,000 produce comparable numbers. The whole pass takes about a millisecond.
-3. **Gathering candidates.** Movique collects TMDB's recommendations for a weighted sample of your library, runs Discover searches built from your profile, and mixes in popular titles for exploration. Results are cached per title, so a large library is covered gradually over a few sessions rather than with hundreds of requests at once.
+3. **Gathering candidates.** Scenedot collects TMDB's recommendations for a weighted sample of your library, runs Discover searches built from your profile, and mixes in popular titles for exploration. Results are cached per title, so a large library is covered gradually over a few sessions rather than with hundreds of requests at once.
 4. **Ranking.** Each candidate is scored against your profile, and then the order is adjusted for variety. No franchise gets more than a few places, no single genre takes over a row, and every few slots is an exploration pick. Titles you keep scrolling past are held back.
 5. **Saving the result.** The finished feed is written to the local database. If a rebuild fails halfway, perhaps because you've lost signal or TMDB is having a bad day, your previous feed stays exactly where it was.
 
@@ -91,6 +96,8 @@ composeApp/   everything else
   iosMain/      iOS-only pieces
   iosTest/      tests (run on the iOS simulator)
 ```
+
+Scenedot was called Movique until recently. The package names and app IDs still use the old name, so existing installs update in place and keep their library.
 
 ## Running it yourself
 
@@ -126,11 +133,11 @@ Debug builds run with most of Android's runtime optimisations switched off, so a
 
 ## What's next
 
-- **Movique on the web.** Compose Multiplatform can run in the browser through WebAssembly, so most of the screens and the entire recommendation engine should carry over largely unchanged. The local database and image loading are where the real work will be.
+- **Scenedot on the web.** Compose Multiplatform can run in the browser through WebAssembly, so most of the screens and the entire recommendation engine should carry over largely unchanged. The local database and image loading are where the real work will be.
 - **Accounts and sync.** The library was designed for this from the start: rows are never hard-deleted, so changes made on different devices can be merged later. The plan is an optional sign-in that keeps your phone, and eventually the website, in step.
 - **Release reminders.** A notification when something on your watchlist comes out, or when a show you're following gets a new episode. *Coming Soon* already knows the dates.
 - **Your own lists.** Beyond favourites, watched and watchlist, you'll be able to make lists of your own, like "Halloween marathon" or "Ones to show my parents".
-- **Proper tablet layouts.** Movique already runs on an iPad, but for now it's a phone layout stretched wide.
+- **Proper tablet layouts.** Scenedot already runs on an iPad, but for now it's a phone layout stretched wide.
 - **Store releases** on Google Play and the App Store.
 
 ## Credits

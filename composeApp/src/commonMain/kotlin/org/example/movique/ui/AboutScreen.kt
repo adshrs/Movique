@@ -58,7 +58,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.koinInject
 import org.koin.core.qualifier.named
 
-private const val RepoUrl = "https://github.com/adshrs/Movique"
+private const val RepoUrl = "https://github.com/adshrs/Scenedot"
 private const val TmdbUrl = "https://www.themoviedb.org"
 
 /**
@@ -99,7 +99,7 @@ fun AboutScreen(navController: NavHostController) {
 					}
 					Spacer(Modifier.height(14.dp))
 					Text(
-						"Keep track of the movies and shows you love, and find what to watch next.",
+						"The best way to find what to watch, and remember what you loved.",
 						style = MaterialTheme.typography.bodyLarge,
 						color = MaterialTheme.colorScheme.onSurface,
 						textAlign = TextAlign.Center
