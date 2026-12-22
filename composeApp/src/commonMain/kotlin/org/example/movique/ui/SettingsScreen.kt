@@ -89,7 +89,7 @@ fun SettingsScreen(
 				SettingsRow(Icons.Rounded.ThumbDown, notInterestedTint(), "Not Interested", "Titles you've hidden, to bring back", onClick = { go(NotInterestedScreen) })
 				SettingsRow(Icons.Rounded.Group, followingTint(), "Following", "People whose new work you keep up with", divider = false, onClick = { go(FollowingScreen) })
 
-				SettingsLabel("Movique")
+				SettingsLabel("Scenedot")
 				SettingsRow(Icons.Rounded.Info, aboutTint(), "About", divider = false, onClick = { go(AboutScreen) }) {
 					if (version.isNotBlank()) {
 						Text("v$version", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

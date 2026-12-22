@@ -5,13 +5,13 @@ package org.example.movique.ui
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Spring
+import org.example.movique.ui.components.logo.AppLogo
 import org.example.movique.ui.components.topbar.topBarRim
 import org.example.movique.ui.components.scrolltotop.ScrollToTopButton
 import org.example.movique.ui.components.scrolltotop.rememberScrolledFar
 import org.example.movique.ui.components.scrolltotop.scrollToTop
 import org.example.movique.ui.components.loader.MoviquePullToRefresh
 import org.example.movique.theme.TopBarHeight
-import org.example.movique.theme.topBarTitle
 
 import org.example.movique.ui.components.topbar.CollapsedTabsGap
 import org.example.movique.ui.components.topbar.collapsingHeaderSpace
@@ -41,7 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -60,14 +59,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.launch
 import org.example.movique.MediaDetailsScreen
 import org.example.movique.MediaListScreen
 import org.example.movique.theme.barColor
-import org.example.movique.theme.logoBrush
 import org.example.movique.ui.components.hero.heroPosterKey
 import org.example.movique.ui.components.home.HomeSection
 import org.example.movique.ui.components.tab.BarTab
@@ -201,13 +198,7 @@ fun HomeScreen(
 			CenterAlignedTopAppBar(
 				expandedHeight = TopBarHeight,
 				scrollBehavior = scrollBehavior,
-				title = {
-					Text(
-						text = "Movique",
-						style = MaterialTheme.typography.topBarTitle.copy(brush = MaterialTheme.logoBrush),
-						textAlign = TextAlign.Center
-					)
-				},
+				title = { AppLogo(height = 17.dp) },
 				navigationIcon = {
 					Box(modifier = Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
 						IconButton(onClick = { scope.launch { drawerState.open() } }) {

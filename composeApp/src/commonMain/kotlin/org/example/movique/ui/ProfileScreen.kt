@@ -690,7 +690,7 @@ private fun Links(followingCount: Int, onFollowing: () -> Unit, onFranchises: ()
 		LinkRow("Following", if (followingCount > 0) "$followingCount" else null, onClick = onFollowing)
 		LinkRow("Franchises", null, onClick = onFranchises)
 		LinkRow("Your Taste", null, onClick = onYourTaste)
-		LinkRow("About Movique", version.takeIf { it.isNotBlank() }?.let { "v$it" }, onClick = onAbout)
+		LinkRow("About Scenedot", version.takeIf { it.isNotBlank() }?.let { "v$it" }, onClick = onAbout)
 		LinkRow("Source code", "GitHub", divider = false) { uriHandler.openUri(RepoUrl) }
 	}
 }

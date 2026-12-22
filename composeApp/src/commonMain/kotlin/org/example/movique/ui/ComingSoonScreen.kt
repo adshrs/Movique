@@ -478,7 +478,7 @@ private fun EmptyState(filter: ComingSoonFilter) {
 			when (filter) {
 				ComingSoonFilter.LIBRARY -> "Save upcoming movies or the shows you follow, and their release dates show up here."
 				ComingSoonFilter.FOLLOWING -> "Nothing announced yet from the actors and directors you follow."
-				ComingSoonFilter.FOR_YOU -> "Favourite or rate a few titles so Movique can pick upcoming releases for you."
+				ComingSoonFilter.FOR_YOU -> "Favourite or rate a few titles so Scenedot can pick upcoming releases for you."
 				ComingSoonFilter.ALL -> "Nothing is scheduled yet. Pull down to check again."
 			},
 			style = MaterialTheme.typography.bodyMedium,

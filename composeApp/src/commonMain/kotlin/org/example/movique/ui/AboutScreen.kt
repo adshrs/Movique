@@ -43,14 +43,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import movique.composeapp.generated.resources.Res
 import movique.composeapp.generated.resources.tmdb_logo
 import org.example.movique.networking.APP_VERSION
 import org.example.movique.theme.Accent
-import org.example.movique.theme.logoBrush
-import org.example.movique.theme.topBarTitle
+import org.example.movique.ui.components.logo.AppLogo
 import org.example.movique.ui.components.bottombar.noBarBottomSpace
 import org.example.movique.ui.components.drawer.yourTasteTint
 import org.example.movique.ui.components.settingsoption.SettingsLabel
@@ -87,14 +85,9 @@ fun AboutScreen(navController: NavHostController) {
 					Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp),
 					horizontalAlignment = Alignment.CenterHorizontally
 				) {
-					Text(
-						text = "Movique",
-						style = MaterialTheme.typography.topBarTitle.copy(brush = MaterialTheme.logoBrush),
-						fontSize = 40.sp,
-						lineHeight = 48.sp
-					)
+					AppLogo(height = 30.dp, modifier = Modifier.padding(top = 6.dp))
 					if (version.isNotBlank()) {
-						Spacer(Modifier.height(6.dp))
+						Spacer(Modifier.height(16.dp))
 						Text(
 							"Version $version",
 							style = MaterialTheme.typography.labelMedium,
@@ -122,7 +115,7 @@ fun AboutScreen(navController: NavHostController) {
 				Feature(
 					Icons.Rounded.Lock, Accent.teal,
 					"Private by design",
-					"Your library and your taste stay on this device. Movique only asks TMDB for public movie and TV data."
+					"Your library and your taste stay on this device. Scenedot only asks TMDB for public movie and TV data."
 				)
 				Feature(
 					Icons.Rounded.Devices, Accent.gold,

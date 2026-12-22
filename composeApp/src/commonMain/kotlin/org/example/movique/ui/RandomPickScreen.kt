@@ -810,7 +810,7 @@ private fun CardBack(shuffling: Boolean, modifier: Modifier = Modifier) {
 					fontSize = MaterialTheme.typography.headlineSmall.fontSize
 				)
 				Text(
-					text = if (shuffling) "Shuffling the deck…" else "Movique · Random Pick",
+					text = if (shuffling) "Shuffling the deck…" else "Scenedot · Random Pick",
 					style = MaterialTheme.typography.labelLarge,
 					color = ink.copy(alpha = 0.6f)
 				)

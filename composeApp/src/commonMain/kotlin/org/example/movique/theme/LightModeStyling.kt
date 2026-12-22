@@ -5,8 +5,6 @@ import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
@@ -51,18 +49,3 @@ val BottomBarShape = RoundedCornerShape(topStart = BarCornerRadius, topEnd = Bar
 
 /** Height of the top bars' title row (Material's default is 64dp). */
 val TopBarHeight = 50.dp
-
-/**
- * The "Movique" wordmark: a diagonal sweep from the theme's steel blue into its teal, built only
- * from colours already in the palette. Light steel -> teal in dark mode; deep steel -> deep teal in
- * light mode so it reads on the light steel bar.
- */
-val MaterialTheme.logoBrush: Brush
-	@Composable get() = Brush.linearGradient(
-		colors = if (LocalIsDarkTheme.current) DarkLogoSteelTeal else LightLogoSteelTeal,
-		start = Offset.Zero,
-		end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
-	)
-
-private val DarkLogoSteelTeal = listOf(Color(0xFFB7C8D0), Color(0xFF90A4AE), Color(0xFF6FA5A0))
-private val LightLogoSteelTeal = listOf(Color(0xFF55707C), Color(0xFF3E525C), Color(0xFF3F6E6A))
