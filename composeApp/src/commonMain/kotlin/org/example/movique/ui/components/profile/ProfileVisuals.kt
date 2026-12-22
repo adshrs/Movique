@@ -2,7 +2,6 @@
 
 package org.example.movique.ui.components.profile
 
-import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.Easing
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
@@ -60,7 +59,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -76,7 +74,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -98,7 +98,7 @@ import kotlin.math.abs
  * activity along a timeline.
  */
 
-private fun poster(path: String, size: String = "w342") = "https://image.tmdb.org/t/p/$size$path"
+internal fun poster(path: String, size: String = "w342") = "https://image.tmdb.org/t/p/$size$path"
 
 /** Slow out, no bounce: how things settle on this screen. */
 private val Settle = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
@@ -130,10 +130,17 @@ private fun rememberEntrance(key: Any?, ready: Boolean, durationMs: Int, easing:
 fun PosterWall(posters: List<String>, height: Dp, parallax: () -> Float) {
 	val background = MaterialTheme.colorScheme.background
 	val enough = posters.size >= 4
-	val entrance = rememberEntrance("wall", ready = enough, durationMs = 1300, easing = SettleShort)
+	val posterWidth = 96.dp
+	// A thin line in the page colour round each poster keeps the overlapping ones apart.
+	val edge = background.copy(alpha = 0.85f)
+	val style = with(LocalDensity.current) {
+		val width = posterWidth.roundToPx()
+		TileStyle(width, width * 3 / 2, corner = 8.dp.toPx(), stroke = 1.5.dp.toPx(), edge = edge)
+	}
+	val tiles = rememberWallTiles(if (enough) posters else emptyList(), style)
+	val entrance = rememberEntrance("wall", ready = enough && tiles.ready, durationMs = 1300, easing = SettleShort)
 	BoxWithConstraints(Modifier.fillMaxWidth().height(height).clipToBounds()) {
 		if (enough) {
-			val posterWidth = 96.dp
 			// Posters overlap their neighbours by the same amount: each sits this far along from the last.
 			val step = posterWidth * 0.7f
 			val perRow = ((maxWidth * 1.9f) / step).toInt() + 2
@@ -141,9 +148,8 @@ fun PosterWall(posters: List<String>, height: Dp, parallax: () -> Float) {
 			// by the same amount everywhere; one extra row above and below covers the tilt's corners.
 			val rowPitch = height / 3
 			val rows = 5
-			// A thin line in the page colour round each poster keeps the overlapping ones apart.
-			val edge = background.copy(alpha = 0.85f)
-			Box(
+			// One drawing of finished tiles, so a frame of the slide is only pictures being moved.
+			Canvas(
 				Modifier
 					.fillMaxSize()
 					.graphicsLayer {
@@ -151,37 +157,23 @@ fun PosterWall(posters: List<String>, height: Dp, parallax: () -> Float) {
 						scaleX = 1.12f
 						scaleY = 1.12f
 						translationY = parallax()
-					},
-				contentAlignment = Alignment.Center
+					}
 			) {
+				val stepPx = step.toPx()
+				val rowWidth = stepPx * (perRow - 1) + style.width
+				val slide = (1f - entrance.value) * 90.dp.toPx()
 				repeat(rows) { row ->
 					// Each row starts an even step further through the posters (so even a short
 					// list doesn't repeat a row), and sits half a step across from the last.
 					val start = row * posters.size / rows
 					val direction = if (row % 2 == 0) -1f else 1f
-					Box(
-						Modifier
-							.requiredWidth(step * (perRow - 1) + posterWidth)
-							.graphicsLayer {
-								translationY = (row - (rows - 1) / 2f) * rowPitch.toPx()
-								translationX = ((if (row % 2 == 0) 0f else 0.5f) * step.toPx()) +
-									direction * (1f - entrance.value) * 90.dp.toPx()
-							}
-					) {
-						repeat(perRow) { i ->
-							AsyncImage(
-								model = poster(posters[(start + i) % posters.size], "w185"),
-								contentDescription = null,
-								contentScale = ContentScale.Crop,
-								modifier = Modifier
-									.offset(x = step * i)
-									.width(posterWidth)
-									.aspectRatio(2f / 3f)
-									.clip(RoundedCornerShape(8.dp))
-									.background(edge)
-									.border(1.5.dp, edge, RoundedCornerShape(8.dp))
-							)
-						}
+					val left = (size.width - rowWidth) / 2 + (if (row % 2 == 0) 0f else 0.5f) * stepPx + direction * slide
+					val top = (size.height - style.height) / 2 + (row - (rows - 1) / 2f) * rowPitch.toPx()
+					repeat(perRow) { i ->
+						val at = Offset(left + stepPx * i, top)
+						val tile = tiles.images[posters[(start + i) % posters.size]]
+						if (tile != null) drawImage(tile, at - Offset(TileMargin.toFloat(), TileMargin.toFloat()))
+						else drawRoundRect(edge, at, Size(style.width.toFloat(), style.height.toFloat()), CornerRadius(style.corner))
 					}
 				}
 			}
