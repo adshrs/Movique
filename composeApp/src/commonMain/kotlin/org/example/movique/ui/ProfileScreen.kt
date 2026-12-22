@@ -2,6 +2,7 @@
 
 package org.example.movique.ui
 
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -516,18 +517,19 @@ private val HeartRed = Color(0xFFE5484D)
 @Composable
 private fun Number(value: String, label: String, modifier: Modifier, star: Boolean = false) {
 	Column(modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
-		Text(
-			buildAnnotatedString {
-				append(value)
-				if (star) withStyle(SpanStyle(color = Accent.gold, fontSize = 16.sp)) { append(" ★") }
-			},
-			fontSize = 24.sp,
-			lineHeight = 28.sp,
-			fontWeight = FontWeight.Bold,
-			color = MaterialTheme.colorScheme.onSurface,
-			maxLines = 1,
-			softWrap = false
-		)
+		// The star is an icon, not a "★" character: that one falls back to a taller font and pushes the label down.
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			Text(
+				value,
+				fontSize = 24.sp,
+				lineHeight = 28.sp,
+				fontWeight = FontWeight.Bold,
+				color = MaterialTheme.colorScheme.onSurface,
+				maxLines = 1,
+				softWrap = false
+			)
+			if (star) Icon(Icons.Rounded.Star, contentDescription = null, tint = Accent.gold, modifier = Modifier.padding(start = 4.dp).size(18.dp))
+		}
 		Spacer(Modifier.height(4.dp))
 		Label(label)
 	}

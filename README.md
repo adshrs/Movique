@@ -17,11 +17,11 @@ It runs on Android and iOS from a single Kotlin Multiplatform codebase, so both 
 
 ## What makes it different
 
-- **It shows its working.** The *Your Taste* page sums you up in a sentence ("You're drawn to Adventure and Sci-Fi, mostly in films, with a soft spot for the 2020s"), lists the titles that shaped that view, and lets you turn any genre up, down or off entirely.
+- **It shows its working.** The *Your Taste* page sums you up in a sentence ("You're drawn to Sci-Fi and Adventure, mostly in films, with a soft spot for the 2020s"), lists the titles that shaped that view, and lets you turn any genre up, down or off entirely.
 - **It's private by design.** Recommendations are built on the device from your own library. Movique only asks TMDB for public movie and TV data.
-- **It knows about franchises.** Open *The Godfather Part II* and it tells you that you've seen 1 of 3 films in the series. One more tap shows the whole trilogy and which film to watch next.
+- **It knows about franchises.** Open *Dune: Part Two* and it tells you that you've seen 2 of the 3 films. One more tap shows the whole trilogy and which film to watch next.
 - **It thinks ahead.** *Coming Soon* gathers upcoming releases from your library, the people you follow and your taste into a timeline or a month calendar, so new seasons and sequels don't sneak past you.
-- **Every page has its own mood.** Each title's page takes its colours from the poster, so no two look quite alike. *The Godfather Part II*, for one, settles into a dark, warm brown.
+- **Every page has its own mood.** Each title's page takes its colours from the poster, so no two look quite alike. *Across the Spider-Verse*, for one, sits on a deep, dark red.
 
 ## A quick tour
 
@@ -56,6 +56,7 @@ Your profile sits in front of a wall of your own posters. It shows how many hour
   <img src="docs/screenshots/13-library.jpg" width="200" alt="My Library">
 </p>
 <p>
+  <img src="docs/screenshots/16-franchises.jpg" width="200" alt="Franchises in progress">
   <img src="docs/screenshots/11-drawer.jpg" width="200" alt="The drawer">
   <img src="docs/screenshots/14-home-light.jpg" width="200" alt="Home in light mode">
   <img src="docs/screenshots/15-profile-light.jpg" width="200" alt="Profile in light mode">
