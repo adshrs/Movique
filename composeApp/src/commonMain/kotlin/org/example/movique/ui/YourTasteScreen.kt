@@ -1,5 +1,6 @@
 package org.example.movique.ui
 
+import org.example.movique.theme.mediaCardTitle
 import org.example.movique.util.tools.goBack
 
 import androidx.compose.runtime.setValue
@@ -323,7 +324,7 @@ private fun Influences(influences: List<TasteReport.Influence>, onOpen: (TasteRe
 				Spacer(Modifier.height(8.dp))
 				Text(
 					influence.title,
-					style = MaterialTheme.typography.labelLarge,
+					style = MaterialTheme.typography.mediaCardTitle,
 					color = MaterialTheme.colorScheme.onSurface,
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis

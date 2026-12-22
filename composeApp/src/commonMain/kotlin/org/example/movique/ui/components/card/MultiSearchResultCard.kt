@@ -1,5 +1,6 @@
 package org.example.movique.ui.components.card
 
+import org.example.movique.theme.mediaCardTitle
 import org.example.movique.ui.components.badge.savedStatusOf
 
 import org.example.movique.ui.components.badge.LibraryStatusBadges
@@ -188,7 +189,7 @@ fun MultiSearchResultCard(
 					Text(
 						text = (if (result.mediaType == "movie") result.title else result.name)
 							?: "No Title",
-						style = MaterialTheme.typography.titleSmall,
+						style = MaterialTheme.typography.mediaCardTitle,
 						color = MaterialTheme.colorScheme.onSurface,
 						minLines = 1,
 						maxLines = 2,

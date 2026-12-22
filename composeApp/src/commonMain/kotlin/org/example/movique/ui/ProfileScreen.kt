@@ -262,7 +262,7 @@ fun ProfileScreen(navController: NavHostController, innerPadding: PaddingValues)
 				}
 				if (state.loaded) {
 					if (state.stats.hasAny) {
-						item(key = "numbers") { Numbers(state.stats, onLibrary = ::openLibrary, modifier = Modifier.padding(top = 20.dp)) }
+						item(key = "numbers") { Numbers(state.stats, onLibrary = ::openLibrary, modifier = Modifier.padding(top = 14.dp)) }
 					}
 					item(key = "top5") {
 						Column(Modifier.padding(top = SectionGap)) {
@@ -503,8 +503,8 @@ private fun Numbers(stats: ProfileStats, onLibrary: (LibraryTab) -> Unit, modifi
 			Number(stats.tvMinutes?.let(::hoursText) ?: "–", "Hours of TV", Modifier.weight(1f))
 			Number(stats.averageRating?.let(::ratingText) ?: "–", "Avg rating", Modifier.weight(1f), star = stats.averageRating != null)
 		}
-		Spacer(Modifier.height(16.dp))
-		Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+		Spacer(Modifier.height(12.dp))
+		Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 			LibraryTile(Icons.Rounded.Visibility, Accent.teal, stats.watched, "Watched", Modifier.weight(1f)) { onLibrary(LibraryTab.WATCHED) }
 			LibraryTile(Icons.Rounded.Favorite, HeartRed, stats.favorites, "Favorites", Modifier.weight(1f)) { onLibrary(LibraryTab.FAVORITES) }
 			LibraryTile(Icons.Rounded.WatchLater, Accent.gold, stats.watchlist, "Watchlist", Modifier.weight(1f)) { onLibrary(LibraryTab.WATCHLIST) }
@@ -521,16 +521,16 @@ private fun Number(value: String, label: String, modifier: Modifier, star: Boole
 		Row(verticalAlignment = Alignment.CenterVertically) {
 			Text(
 				value,
-				fontSize = 24.sp,
-				lineHeight = 28.sp,
+				fontSize = 20.sp,
+				lineHeight = 24.sp,
 				fontWeight = FontWeight.Bold,
 				color = MaterialTheme.colorScheme.onSurface,
 				maxLines = 1,
 				softWrap = false
 			)
-			if (star) Icon(Icons.Rounded.Star, contentDescription = null, tint = Accent.gold, modifier = Modifier.padding(start = 4.dp).size(18.dp))
+			if (star) Icon(Icons.Rounded.Star, contentDescription = null, tint = Accent.gold, modifier = Modifier.padding(start = 3.dp).size(16.dp))
 		}
-		Spacer(Modifier.height(4.dp))
+		Spacer(Modifier.height(2.dp))
 		Label(label)
 	}
 }
@@ -540,26 +540,26 @@ private fun Number(value: String, label: String, modifier: Modifier, star: Boole
 private fun LibraryTile(icon: ImageVector, tint: Color, count: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
 	Column(
 		modifier
-			.clip(RoundedCornerShape(18.dp))
+			.clip(RoundedCornerShape(14.dp))
 			.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
 			.clickable(onClickLabel = "Open $label", onClick = onClick)
 			.semantics(mergeDescendants = true) {}
-			.padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)
+			.padding(start = 12.dp, end = 8.dp, top = 9.dp, bottom = 9.dp)
 	) {
 		Row(verticalAlignment = Alignment.CenterVertically) {
-			Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-			Spacer(Modifier.width(8.dp))
+			Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+			Spacer(Modifier.width(6.dp))
 			Text(
 				compactCount(count),
-				fontSize = 20.sp,
-				lineHeight = 24.sp,
+				fontSize = 17.sp,
+				lineHeight = 20.sp,
 				fontWeight = FontWeight.Bold,
 				color = MaterialTheme.colorScheme.onSurface,
 				maxLines = 1,
 				softWrap = false
 			)
 		}
-		Spacer(Modifier.height(4.dp))
+		Spacer(Modifier.height(2.dp))
 		Row(verticalAlignment = Alignment.CenterVertically) {
 			Text(
 				label,
@@ -569,7 +569,7 @@ private fun LibraryTile(icon: ImageVector, tint: Color, count: Int, label: Strin
 				overflow = TextOverflow.Ellipsis,
 				modifier = Modifier.weight(1f, fill = false)
 			)
-			Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+			Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
 		}
 	}
 }

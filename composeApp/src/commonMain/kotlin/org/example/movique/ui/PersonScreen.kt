@@ -1,5 +1,6 @@
 package org.example.movique.ui
 
+import org.example.movique.theme.mediaCardTitle
 import org.example.movique.util.tools.goBack
 
 import org.example.movique.ui.components.bottombar.noBarBottomSpace
@@ -428,7 +429,7 @@ internal fun CreditRow(c: PersonCredit, personId: Int, origin: String, today: Lo
 		}
 		Spacer(Modifier.width(12.dp))
 		Column(Modifier.weight(1f)) {
-			Text(c.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+			Text(c.title, style = MaterialTheme.typography.mediaCardTitle, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
 			Spacer(Modifier.height(2.dp))
 			val kind = if (c.mediaType == MediaType.TV) "Series" else "Movie"
 			val whenText = when {

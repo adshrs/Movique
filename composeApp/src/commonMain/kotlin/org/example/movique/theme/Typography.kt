@@ -151,6 +151,11 @@ val Typography.topBarTitle: TextStyle
 	@Composable
 	get() = titleLarge.copy(fontSize = 19.sp, lineHeight = 24.sp)
 
+/** A movie or show's name on its card, wherever the card is: titleSmall, a touch smaller. */
+val Typography.mediaCardTitle: TextStyle
+	@Composable
+	get() = titleSmall.copy(fontSize = 13.sp, lineHeight = 18.sp)
+
 val Poppins @Composable get() = FontFamily(
 	Font(Res.font.Poppins_Regular, FontWeight.Normal),
 	Font(Res.font.Poppins_Medium, FontWeight.Medium),

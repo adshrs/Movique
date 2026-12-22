@@ -1,5 +1,6 @@
 package org.example.movique.ui
 
+import org.example.movique.theme.mediaCardTitle
 import org.example.movique.util.tools.goBack
 
 import org.example.movique.ui.components.bottombar.noBarBottomSpace
@@ -220,7 +221,7 @@ private fun HiddenRow(row: NotInterested, modifier: Modifier, onOpen: () -> Unit
 			) {
 				Text(
 					row.title,
-					style = MaterialTheme.typography.titleSmall,
+					style = MaterialTheme.typography.mediaCardTitle,
 					color = MaterialTheme.colorScheme.onSurface,
 					maxLines = 2,
 					overflow = TextOverflow.Ellipsis

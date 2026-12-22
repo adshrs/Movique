@@ -1,5 +1,6 @@
 package org.example.movique.ui.components.cardshimmer
 
+import org.example.movique.theme.mediaCardTitle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,8 +67,8 @@ fun ShimmerMediaCard(modifier: Modifier = Modifier) {
 			verticalArrangement = Arrangement.spacedBy(10.dp)
 		) {
 			Column {
-				ShimmerLine(MaterialTheme.typography.titleSmall, fraction = 0.92f)
-				ShimmerLine(MaterialTheme.typography.titleSmall, fraction = 0.6f)
+				ShimmerLine(MaterialTheme.typography.mediaCardTitle, fraction = 0.92f)
+				ShimmerLine(MaterialTheme.typography.mediaCardTitle, fraction = 0.6f)
 			}
 			Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 				Box(Modifier.size(16.dp).padding(1.dp).shimmer(CircleShape))

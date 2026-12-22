@@ -1,5 +1,6 @@
 package org.example.movique.ui
 
+import org.example.movique.theme.mediaCardTitle
 import org.example.movique.util.tools.goBack
 
 import org.example.movique.ui.components.bottombar.noBarBottomSpace
@@ -1262,7 +1263,7 @@ private fun FilmCard(film: FranchiseFilm, out: Boolean, franchiseId: Int, modifi
 			Modifier.weight(1f).padding(start = 6.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
 			verticalArrangement = Arrangement.Center
 		) {
-			Text(film.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+			Text(film.title, style = MaterialTheme.typography.mediaCardTitle, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
 			Spacer(Modifier.height(3.dp))
 			Row(verticalAlignment = Alignment.CenterVertically) {
 				Text(
